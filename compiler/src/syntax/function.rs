@@ -9,6 +9,7 @@ pub struct Function {
     pub name: Span,
     pub specification: Option<Specification>,
     pub parameters: Vec<Parameter>,
+    pub parameter_list: Span,
     pub result: Option<TypeId>,
     pub body: Block,
 }

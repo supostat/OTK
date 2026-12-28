@@ -1,4 +1,5 @@
 use crate::formatter::layout::Layout;
+use crate::formatter::lists::list_on_one_line;
 use crate::source_file::SourceFile;
 use crate::span::Span;
 use crate::syntax::condition_set::ConditionSet;
@@ -31,8 +32,34 @@ impl Layout {
             }
         }
         self.text("@spec");
-        self.append(list_layout(&keys, ["(", ")"], "", specification.body));
+        self.set(["(", ")"], "", specification.body, keys);
         self.end_line(specification.span.end);
+    }
+
+    fn set(
+        &mut self,
+        delimiters: [&str; 2],
+        padding: &str,
+        body: Span,
+        items: Vec<(Layout, usize)>,
+    ) {
+        let one_line = if items.len() == 1 {
+            list_on_one_line(delimiters, padding, &items)
+        } else {
+            None
+        };
+        if let Some(one_line) = &one_line
+            && items[0].0.is_plain_text()
+        {
+            self.text(one_line);
+            return;
+        }
+        let [opening, closing] = delimiters;
+        let mut several_lines = Layout::new();
+        several_lines.open_block(opening, body);
+        several_lines.lines_of_items(items);
+        several_lines.close_block(closing, body);
+        self.choose(one_line, several_lines, body);
     }
 }
 
@@ -61,37 +88,6 @@ fn condition_set_layout(
     }
     let mut layout = Layout::new();
     layout.text(key);
-    layout.append(list_layout(&conditions, ["{", "}"], " ", set.body));
-    layout
-}
-
-fn list_layout(
-    items: &[(Layout, usize)],
-    [opening, closing]: [&str; 2],
-    padding: &str,
-    body: Span,
-) -> Layout {
-    let mut several_lines = Layout::new();
-    several_lines.open_block(opening, body);
-    for (item, source_end) in items {
-        several_lines.append(item.clone());
-        several_lines.text(",");
-        several_lines.end_line(*source_end);
-    }
-    several_lines.close_block(closing, body);
-    let [(only_item, _)] = items else {
-        return several_lines;
-    };
-    let mut one_line = Layout::new();
-    one_line.text(opening);
-    one_line.text(padding);
-    one_line.append(only_item.clone());
-    one_line.text(padding);
-    one_line.text(closing);
-    if one_line.is_plain_text() {
-        return one_line;
-    }
-    let mut layout = Layout::new();
-    layout.choose(one_line, several_lines);
+    layout.set(["{", "}"], " ", set.body, conditions);
     layout
 }

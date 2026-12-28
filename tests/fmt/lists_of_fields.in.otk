@@ -1,0 +1,33 @@
+const ORIGIN: Point = Point {
+    x: 0,
+    y: 0,
+}
+
+fn f() -> Token {
+    // too long for one line
+    let token = Token { kind: the_kind_of_the_token, line: the_line_of_the_token, column: the_column_of_the_token,
+        text: the_text_of_the_token }
+    // short enough to be joined
+    let point = Point {
+        x: 1,
+        y: 2
+    }
+    // 100 columns
+    let token = Token {
+        kind: the_kind_of_the_token,
+        line: the_line_of_the_token,
+        text: the_string,
+    }
+    // 101 columns
+    let token = Token { kind: the_kind_of_the_token, line: the_line_of_the_token, text: the_strings }
+    // 100 columns with the code after the list
+    let b = Token {
+        kind: the_kind_of_the_token,
+        line: the_line_of_the_token,
+        text: text,
+    }.end() + 1
+    // 101 columns with the code after the list
+    let bc = Token { kind: the_kind_of_the_token, line: the_line_of_the_token, text: text }.end() + 1
+    return Token {
+        kind: Eof, line: 1 }
+}

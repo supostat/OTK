@@ -14,13 +14,17 @@ enum Shape {
     Line(Point, Point),
 }
 
-// inside a signature
-fn f(a: i64, b: i64) -> i64 {
+fn f(
+    a: i64, // inside a signature
+    b: i64,
+) -> i64 {
     // before the call
-    // first
-    // second
-    // third
-    let x = g(a, b) // after the call
+    let x = g(
+        // first
+        a,
+        // second
+        b, // third
+    ) // after the call
     // between the links
     h.i()
     // inside an assignment
@@ -31,15 +35,20 @@ fn f(a: i64, b: i64) -> i64 {
     }
     if a {
         b()
+    } else if c(
         // inside a second condition
-    } else if c(d) {
+        d,
+    ) {
         e()
     }
-    if a {
+    if a {} else if c(
         // after an empty block
-    } else if c(d) {}
-    // inside a subject
-    match g(a) {
+        d,
+    ) {}
+    match g(
+        // inside a subject
+        a,
+    ) {
         // inside a pattern
         B | C => d,
         // inside an arm

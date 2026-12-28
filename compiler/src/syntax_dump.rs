@@ -299,7 +299,7 @@ fn expression_node(source: &SourceFile, tree: &SyntaxTree, id: ExpressionId) -> 
         ExpressionKind::Parenthesized(inner) => {
             DumpNode::new("paren").node(expression_node(source, tree, *inner))
         }
-        ExpressionKind::StructLiteral { name, fields } => {
+        ExpressionKind::StructLiteral { name, fields, .. } => {
             let mut node = DumpNode::new("struct-literal").atom(source.text_of(*name));
             for field in fields {
                 node = node.node(
@@ -321,7 +321,9 @@ fn expression_node(source: &SourceFile, tree: &SyntaxTree, id: ExpressionId) -> 
         ExpressionKind::Unary { operator, operand } => DumpNode::new("unary")
             .atom(operator.symbol())
             .node(expression_node(source, tree, *operand)),
-        ExpressionKind::Call { callee, arguments } => {
+        ExpressionKind::Call {
+            callee, arguments, ..
+        } => {
             let mut node = DumpNode::new("call").node(expression_node(source, tree, *callee));
             for argument in arguments {
                 node = node.node(argument_node(source, tree, argument));

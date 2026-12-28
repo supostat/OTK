@@ -206,11 +206,12 @@ impl Parser {
             .expect(source, TokenKind::Ident, "a function name")?
             .span;
         let mut parameters = Vec::new();
-        self.expect(source, TokenKind::LParen, "`(`")?;
+        let list_start = self.expect(source, TokenKind::LParen, "`(`")?.span.start;
         while !self.consume(TokenKind::RParen) {
             parameters.push(self.parse_parameter(source, parameters.is_empty())?);
             self.separate(source, TokenKind::RParen, "`,` or `)`")?;
         }
+        let parameter_list = self.span_from(list_start);
         let result = if self.consume(TokenKind::Arrow) {
             Some(self.parse_type(source)?)
         } else if self.kind() == TokenKind::LBrace {
@@ -223,6 +224,7 @@ impl Parser {
             name,
             specification,
             parameters,
+            parameter_list,
             result,
             body,
         }))

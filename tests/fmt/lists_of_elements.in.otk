@@ -1,0 +1,25 @@
+const KEYWORDS: Vec<Str> = ["assert", "break", "const", "continue", "else", "enum", "fail", "false", "fn", "for", "if"]
+
+const DIGITS: Vec<i64> = [
+    0, 1,
+    2, 3,
+]
+
+fn f() {
+    // 100 columns
+    let names = [
+        "the name of the first column",
+        "the name of the second column",
+        "the third names",
+    ]
+    // 101 columns
+    let names = ["the name of the first column", "the name of the second column", "the third column"]
+    // 100 columns with the code after the list
+    for name in [
+        "the name of the first column",
+        "the name of the second column",
+        "the last one",
+    ] {}
+    // 101 columns with the code after the list
+    for name in ["the name of the first column", "the name of the second column", "the last name"] {}
+}

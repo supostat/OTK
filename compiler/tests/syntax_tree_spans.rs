@@ -162,6 +162,39 @@ fn fields_and_variants_span_from_their_documentation_to_their_types() {
 }
 
 #[test]
+fn lists_span_from_their_opening_to_their_closing_delimiter() {
+    let text = "\
+fn f ( // first
+    a: i64,
+) -> i64 {
+    g ( // second
+        [ 1, 2, ], Point { x: 1, // third
+        }
+    ) . h ( )
+}
+";
+    let (source, tree) = parsed(text);
+    let function = function_of(&tree);
+    assert_eq!(
+        source.text_of(function.parameter_list),
+        "( // first\n    a: i64,\n)"
+    );
+    let mut lists = Vec::new();
+    for expression in tree.expressions() {
+        match &expression.kind {
+            ExpressionKind::Call { body, .. } | ExpressionKind::StructLiteral { body, .. } => {
+                lists.push(source.text_of(*body));
+            }
+            ExpressionKind::Vector(_) => lists.push(source.text_of(expression.span)),
+            _ => {}
+        }
+    }
+    let fields = "{ x: 1, // third\n        }";
+    let arguments = format!("( // second\n        [ 1, 2, ], Point {fields}\n    )");
+    assert_eq!(lists, ["[ 1, 2, ]", fields, &arguments, "( )"]);
+}
+
+#[test]
 fn a_set_of_names_spans_from_brace_to_brace() {
     let (source, tree) = parsed("@spec(needs: { io, fs, }, fails: { E })\nfn f() {}\n");
     let specification = function_of(&tree).specification.as_ref();

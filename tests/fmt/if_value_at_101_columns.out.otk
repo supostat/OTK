@@ -4,11 +4,10 @@ fn f() {
     } else {
         the_value_of_the_seconds
     }
-    store(if the_condition {
-        the_value_of_the_first_branch
-    } else {
-        the_second_branch
-    }, the_suffixe)
+    store(
+        if the_condition { the_value_of_the_first_branch } else { the_second_branch },
+        the_suffixe,
+    )
     let texts = if the_condition {
         "é"
     } else {
@@ -19,16 +18,14 @@ fn f() {
     } else {
         the_second_half
     } // a comments
-    store("жук", if the_condition {
-        the_value_of_the_first_branch
-    } else {
-        the_value_of_the_second
-    })
-    store(if the_condition {
-        the_value_of_the_first_branch
-    } else {
-        the_value_of_the_second
-    }, "жук")
+    store(
+        "жук",
+        if the_condition { the_value_of_the_first_branch } else { the_value_of_the_second },
+    )
+    store(
+        if the_condition { the_value_of_the_first_branch } else { the_value_of_the_second },
+        "жук",
+    )
     let y = if the_condition {
         the_value_of_the_first_branch
     } else {

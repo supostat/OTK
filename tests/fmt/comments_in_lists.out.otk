@@ -1,0 +1,138 @@
+pub fn declare(
+    // after the opening delimiter
+    a: i64, // at the end of a line
+    // on its own line
+    mut b: Vec<i64>,
+    // inside a parameter
+    c: i64,
+    // after the last parameter
+) -> i64 { // after the brace of the body
+    g(
+        // after the opening delimiter
+        // on its own line
+        a, // at the end of a line
+        label: b, // before a comma
+        // inside an argument
+        c + d, // after the last argument
+    ) // after the list
+    let point = Point {
+        // after the opening delimiter
+        x: 1, // at the end of a line
+        // on its own line
+        // inside a field
+        y: 2,
+        // after the last field
+    }
+    let numbers = [
+        // after the opening delimiter
+        1,
+        2, // after two elements on a line
+        // on its own line
+        3, // after the last element
+        // before the closing delimiter
+    ]
+    g(
+        [
+            a, // in the inner list
+            b,
+        ],
+        h(c),
+    )
+    g(
+        h(a), // in the outer list
+        if b { // in a branch
+            c
+        } else {
+            d
+        },
+    )
+    // before the list
+    return a + g(
+        // in the list
+        b,
+    )
+}
+
+fn chains() {
+    // after a short list
+    source.slice(a, b).trim()
+    // after a long list
+    let text = source.slice(
+        the_first_column_of_the_first_line,
+        the_last_column_of_the_last_line,
+        trimmed,
+    ).trim()
+    source.slice(
+        a, // in the list
+        b,
+        // after a list with a comment
+    ).trim()
+    source.slice(
+        a, // in the first list
+        b,
+        // between the lists
+    ).replace(
+        c, // in the second list
+        d,
+    )
+    // before a long list
+    // after the long list
+    let size = the_width + measure(
+        the_window_of_the_program,
+        the_first_point_of_the_shape,
+        the_second_point_of_it,
+    ) + the_height
+    // after a long value
+    let size = if the_window_is_open {
+        the_border_of_the_window
+    } else {
+        the_border_of_the_screen
+    } + the_height
+}
+
+fn conditions() {
+    while is_inside(
+        a, // in the list of a loop
+        b,
+    ) {}
+    if a {} else if is_inside(
+        // in the list
+        b,
+    ) {}
+    if a {
+        // before the list
+    } else if b && is_inside(
+        // in the list
+        c,
+    ) {}
+    if a {} else if is_inside(
+        b, // in the list
+        c,
+        // after a list with a comment
+    ) && d {}
+    if a {
+        b()
+        // after a long list
+    } else if is_inside(
+        the_window_of_the_program,
+        the_first_point_of_the_shape,
+        the_second_point,
+    ) && c {}
+    if a {
+        // after a long list
+    } else if is_inside(
+        the_window_of_the_program,
+        the_first_point_of_the_shape,
+        the_second_point,
+    ) && c {}
+    match is_inside(
+        a, // in the list of a subject
+        b,
+    ) {
+        true => g(
+            // in the list of an arm
+            c,
+        ),
+        false => d,
+    }
+}

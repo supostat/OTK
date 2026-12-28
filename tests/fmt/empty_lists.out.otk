@@ -1,0 +1,25 @@
+struct Nothing {}
+
+fn f() {
+    let nothing = Nothing {}
+    let numbers = []
+    g()
+    g([], Nothing {}, h())
+    // an empty list never breaks, whatever the length of its line is
+    the_window_of_the_program_with_a_long_name.the_surface_of_the_window_with_a_long_name.measured_again()
+    // a comment breaks it
+    g(
+        // no argument
+    )
+    let numbers = [
+        // no number
+        // at all
+    ]
+    let nothing = Nothing {
+        // no field
+    }
+}
+
+fn g(
+    // no parameter
+) {}

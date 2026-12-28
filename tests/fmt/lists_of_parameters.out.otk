@@ -1,0 +1,48 @@
+// too long for one line
+pub fn parse_declaration(
+    self: Parser,
+    mut the_tokens_of_the_file: Vec<Token>,
+    move the_names_of_the_file: Map<Str, i64>,
+) -> Declaration {
+    return a
+}
+
+// short enough to be joined
+fn add(mut a: i64, move b: Vec<i64>) -> i64 {
+    return a
+}
+
+// 100 columns
+fn copy(the_text_of_the_file: Str, the_first_line: i64, the_last_line: i64, the_width: i64) -> Str {
+    return a
+}
+
+// 101 columns
+fn copy(
+    the_text_of_the_file: Str,
+    the_first_line: i64,
+    the_last_line: i64,
+    the_widths: i64,
+) -> Str {
+    return a
+}
+
+// 100 columns with an empty body
+fn skip(the_text_of_the_file: Str, the_first_line: i64, the_last_line: i64, the_width_of_it: i64) {}
+
+// 101 columns with an empty body
+fn skip(
+    the_text_of_the_file: Str,
+    the_first_line: i64,
+    the_last_line: i64,
+    the_widths_of_it: i64,
+) {}
+
+// 101 columns with the comment after the code
+fn copy(
+    the_text_of_the_file: Str,
+    the_first_line: i64,
+    the_last_line: i64,
+) -> Str { // lines of text
+    return a
+}

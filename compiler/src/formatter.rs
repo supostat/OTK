@@ -4,6 +4,7 @@ mod expressions;
 mod layout;
 mod layout_piece;
 mod line_writer;
+mod lists;
 mod patterns;
 mod specifications;
 mod statements;

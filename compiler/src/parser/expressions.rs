@@ -177,10 +177,14 @@ impl Parser {
                     index,
                 }
             }
-            TokenKind::LParen => ExpressionKind::Call {
-                callee: base,
-                arguments: self.parse_arguments(source)?,
-            },
+            TokenKind::LParen => {
+                let body_start = self.start();
+                ExpressionKind::Call {
+                    callee: base,
+                    arguments: self.parse_arguments(source)?,
+                    body: self.span_from(body_start),
+                }
+            }
             TokenKind::Question => {
                 self.advance();
                 ExpressionKind::Propagate(base)
@@ -305,7 +309,7 @@ impl Parser {
     fn parse_struct_literal(&mut self, source: &SourceFile) -> Result<ExpressionKind, SyntaxError> {
         let name = self.advance().span;
         let mut fields = Vec::new();
-        self.advance();
+        let body_start = self.advance().span.start;
         while !self.consume(TokenKind::RBrace) {
             let field_name = self
                 .expect(source, TokenKind::Ident, "a field name or `}`")?
@@ -319,7 +323,11 @@ impl Parser {
             });
             self.separate(source, TokenKind::RBrace, "`,` or `}`")?;
         }
-        Ok(ExpressionKind::StructLiteral { name, fields })
+        Ok(ExpressionKind::StructLiteral {
+            name,
+            fields,
+            body: self.span_from(body_start),
+        })
     }
 
     fn parse_vector(&mut self, source: &SourceFile) -> Result<ExpressionKind, SyntaxError> {

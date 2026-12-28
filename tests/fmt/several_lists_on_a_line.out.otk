@@ -1,0 +1,41 @@
+fn f() {
+    // the first list stays, because the line up to the second one fits
+    let size = measure(the_first_point, the_second_point).scaled(
+        the_width_of_the_window,
+        the_height_of_the_window,
+    )
+    // 100 columns up to the second list
+    let size = measure(the_first_point_of_the_shape, the_second_point_of_the_shape, "texts").scaled(
+        the_width,
+        the_height,
+    )
+    // 101 columns up to the second list
+    let size = measure(
+        the_first_point_of_the_shape,
+        the_second_point_of_the_shape,
+        "a text",
+    ).scaled(the_width, the_height)
+    // both are too long
+    let size = measure(
+        the_first_point_of_the_shape,
+        the_second_point_of_the_shape,
+        the_third_point_of_the_shape,
+    ).scaled(
+        the_width_of_the_window_with_its_border,
+        the_height_of_the_window_with_its_border,
+        the_scale,
+    ).rounded()
+    // from left to right between operators
+    let size = width(the_first_point, the_second_point) * height(
+        the_first_point,
+        the_second_point,
+    ) + border(the_window)
+    // a list without items never breaks
+    let size = the_window_of_the_program().the_surface_of_the_window().the_size_of_the_surface().scaled(
+        the_width,
+    )
+    // a call on the result of a call
+    the_functions[index(the_name)](the_first_point_of_the_shape, the_second_point_of_the_shape)(
+        the_third_point,
+    )
+}

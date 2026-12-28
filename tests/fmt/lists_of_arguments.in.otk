@@ -1,0 +1,37 @@
+fn f() {
+    // too long for one line
+    draw(the_first_point_of_the_shape, label: the_name_of_the_shape, mut the_canvas_of_the_window, move the_brush_of_the_painter)
+    // short enough to be joined
+    draw(
+        a,
+        label: b,
+        mut c,
+        move d,
+    )
+    // 100 columns
+    let size = measure(
+        the_first_point_of_the_shape,
+        the_second_point_of_the_shape,
+        the_third_point,
+    )
+    // 101 columns
+    let size = measure(the_first_point_of_the_shape, the_second_point_of_the_shape, the_third_points)
+    // 100 columns with the code after the list
+    while is_inside(
+        the_first_point_of_the_shape,
+        the_second_point_of_the_shape,
+        the_window,
+    )? > 1 {}
+    // 101 columns with the code after the list
+    while is_inside(the_first_point_of_the_shape, the_second_point_of_the_shape, the_windows)? > 1 {}
+    // 100 columns with the comment after the code
+    return measure(
+        the_first_point_of_the_shape,
+        the_second_point_of_the_shape,
+        "жук",
+    ) // the result
+    // 101 columns with the comment after the code
+    return measure(the_first_point_of_the_shape, the_second_point_of_the_shape, "жуки") // the result
+    // one item that is too long for every line
+    print("a text of more than eighty columns stays on the line of its item, because a text never breaks")
+}

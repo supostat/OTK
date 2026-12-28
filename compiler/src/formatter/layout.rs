@@ -1,7 +1,6 @@
 use crate::formatter::layout_piece::LayoutPiece;
 use crate::span::Span;
 
-#[derive(Clone)]
 pub struct Layout {
     pub pieces: Vec<LayoutPiece>,
 }
@@ -34,9 +33,11 @@ impl Layout {
     }
 
     pub fn open_block(&mut self, delimiter: &str, body: Span) {
-        self.text(delimiter);
-        self.end_line(body.start + delimiter.len());
-        self.pieces.push(LayoutPiece::BlockStart);
+        self.open_lines(delimiter, body.start + delimiter.len());
+    }
+
+    pub fn open_list(&mut self, delimiter: &str, body: Span) {
+        self.open_lines(delimiter, body.start);
     }
 
     pub fn close_block(&mut self, delimiter: &str, body: Span) {
@@ -46,14 +47,19 @@ impl Layout {
         self.text(delimiter);
     }
 
-    pub fn choose(&mut self, one_line: Layout, several_lines: Layout) {
-        match one_line.text_of_one_line() {
+    pub fn choose(&mut self, one_line: Option<String>, several_lines: Layout, body: Span) {
+        match one_line {
             Some(one_line) => self.pieces.push(LayoutPiece::Choice {
                 one_line,
                 several_lines: several_lines.pieces,
+                body,
             }),
             None => self.append(several_lines),
         }
+    }
+
+    pub fn first_line_end(&self) -> Option<usize> {
+        LayoutPiece::first_line_end(&self.pieces)
     }
 
     pub fn is_plain_text(&self) -> bool {
@@ -62,7 +68,7 @@ impl Layout {
             .all(|piece| matches!(piece, LayoutPiece::Text(_)))
     }
 
-    fn text_of_one_line(&self) -> Option<String> {
+    pub fn text_of_one_line(&self) -> Option<String> {
         let mut line = String::new();
         for piece in &self.pieces {
             match piece {
@@ -74,5 +80,11 @@ impl Layout {
             }
         }
         Some(line)
+    }
+
+    fn open_lines(&mut self, delimiter: &str, source_end: usize) {
+        self.text(delimiter);
+        self.end_line(source_end);
+        self.pieces.push(LayoutPiece::BlockStart);
     }
 }

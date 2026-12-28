@@ -20,6 +20,7 @@ pub enum ExpressionKind {
     StructLiteral {
         name: Span,
         fields: Vec<FieldInitializer>,
+        body: Span,
     },
     Binary {
         operator: BinaryOperator,
@@ -33,6 +34,7 @@ pub enum ExpressionKind {
     Call {
         callee: ExpressionId,
         arguments: Vec<Argument>,
+        body: Span,
     },
     Member {
         object: ExpressionId,

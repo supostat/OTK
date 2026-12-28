@@ -71,6 +71,40 @@ fn formatting_is_stable_and_keeps_the_tree_of_every_source() {
 }
 
 #[test]
+fn the_deepest_lists_are_written_one_item_per_line() {
+    for (name, deepest, opening, closing, label) in [
+        ("deepest_calls.otk", 63, "g(", ")", ""),
+        ("deepest_vectors.otk", 127, "[", "]", ""),
+        ("deepest_struct_literals.otk", 127, "P {", "}", "x: "),
+    ] {
+        let file = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
+        let path = file.to_str().expect("a path in UTF-8");
+        let nested = |depth: usize| {
+            let lists = format!("{opening}{label}").repeat(depth);
+            format!("const A: B = {lists}a{}\n", closing.repeat(depth))
+        };
+        fs::write(&file, nested(deepest + 1)).expect("the file is writable");
+        let refusal = format(&[path]);
+        assert!(String::from_utf8_lossy(&refusal.stderr).contains("error[E0111]"));
+        fs::write(&file, nested(deepest)).expect("the file is writable");
+        let output = format(&[path]);
+        assert_eq!(String::from_utf8_lossy(&output.stderr), "");
+        assert_eq!(output.status.code(), Some(0));
+        let mut expected = String::from("const A: B = ");
+        for level in 1..=deepest {
+            expected.push_str(&format!("{opening}\n{}{label}", "    ".repeat(level)));
+        }
+        expected.push('a');
+        for level in (0..deepest).rev() {
+            expected.push_str(&format!(",\n{}{closing}", "    ".repeat(level)));
+        }
+        expected.push('\n');
+        assert_eq!(fs::read_to_string(&file).expect("the file"), expected);
+        assert_eq!(format(&[path, "--check"]).status.code(), Some(0));
+    }
+}
+
+#[test]
 fn a_broken_file_is_reported_and_left_untouched() {
     for (name, text, problem) in [
         (

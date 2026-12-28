@@ -3,6 +3,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
+use otk0::formatter::formatted_text;
 use otk0::lexer::lex;
 use otk0::parser::parse;
 use otk0::source_file::SourceFile;
@@ -14,6 +15,13 @@ use otk0::syntax_dump::syntax_dump;
 
 const PROGRAMS: &str = "100";
 const SEED: &str = "1";
+const MAXIMUM_WIDTH: usize = 100;
+const KINDS_OF_LISTS: [&str; 4] = [
+    "call arguments",
+    "function parameters",
+    "struct literal fields",
+    "vector elements",
+];
 
 fn repository_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("..")
@@ -73,27 +81,33 @@ fn node_names(dump: &str) -> BTreeSet<String> {
     names
 }
 
-fn lists_of(tree: &SyntaxTree) -> Vec<(&'static str, Vec<Span>)> {
+fn lists_of(tree: &SyntaxTree) -> Vec<(&'static str, Span, Vec<Span>)> {
     let mut lists = Vec::new();
     for declaration in &tree.declarations {
         if let DeclarationKind::Function(function) = &declaration.kind {
             let items = function.parameters.iter().map(|parameter| parameter.span);
-            lists.push(("function parameters", items.collect()));
+            lists.push((
+                "function parameters",
+                function.parameter_list,
+                items.collect(),
+            ));
         }
     }
     for expression in tree.expressions() {
         match &expression.kind {
-            ExpressionKind::Call { arguments, .. } => {
+            ExpressionKind::Call {
+                arguments, body, ..
+            } => {
                 let items = arguments.iter().map(|argument| argument.span);
-                lists.push(("call arguments", items.collect()));
+                lists.push(("call arguments", *body, items.collect()));
             }
-            ExpressionKind::StructLiteral { fields, .. } => {
+            ExpressionKind::StructLiteral { fields, body, .. } => {
                 let items = fields.iter().map(|field| field.span);
-                lists.push(("struct literal fields", items.collect()));
+                lists.push(("struct literal fields", *body, items.collect()));
             }
             ExpressionKind::Vector(elements) => {
                 let items = elements.iter().map(|id| tree.expression(*id).span);
-                lists.push(("vector elements", items.collect()));
+                lists.push(("vector elements", expression.span, items.collect()));
             }
             _ => {}
         }
@@ -153,21 +167,48 @@ fn random_programs_hold_a_comment_inside_each_kind_of_list() {
         "otk",
     ) {
         let (_, tree) = parsed(text);
-        for (kind, items) in lists_of(&tree) {
+        for (kind, _, items) in lists_of(&tree) {
             if has_comment_between_items(&tree, &items) {
                 commented_lists.insert(kind);
             }
         }
     }
-    assert_eq!(
-        commented_lists,
-        BTreeSet::from([
-            "call arguments",
-            "function parameters",
-            "struct literal fields",
-            "vector elements",
-        ])
-    );
+    assert_eq!(commented_lists, BTreeSet::from(KINDS_OF_LISTS));
+}
+
+#[test]
+fn formatted_random_programs_hold_each_kind_of_list_on_one_line_and_broken() {
+    let mut layouts = BTreeSet::new();
+    for text in texts_in(
+        &directory_of_random_programs("random_programs_to_lay_out"),
+        "otk",
+    ) {
+        let (source, tree) = parsed(text);
+        let (source, tree) = parsed(formatted_text(&source, &tree));
+        for (kind, body, items) in lists_of(&tree) {
+            if items.is_empty() {
+                continue;
+            }
+            let line = source.line_of(body.start);
+            if source.line_of(body.end) == line {
+                let text = source.line_text(line);
+                assert!(text.chars().count() <= MAXIMUM_WIDTH, "{text}");
+                layouts.insert((kind, "on one line"));
+            } else {
+                let closing_delimiter = body.end - 1;
+                let has_own_lines = items.iter().all(|item| source.starts_line(item.start))
+                    && source.starts_line(closing_delimiter);
+                assert!(has_own_lines, "{}", source.text_of(body));
+                layouts.insert((kind, "broken"));
+            }
+        }
+    }
+    let mut expected = BTreeSet::new();
+    for kind in KINDS_OF_LISTS {
+        expected.insert((kind, "on one line"));
+        expected.insert((kind, "broken"));
+    }
+    assert_eq!(layouts, expected);
 }
 
 #[test]

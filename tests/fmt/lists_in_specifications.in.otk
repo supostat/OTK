@@ -1,0 +1,45 @@
+@spec(
+    requires: {
+        is_inside(
+            a,
+            b,
+        ),
+    },
+)
+fn a_short_condition(a: Rect, b: Point) {}
+
+@spec(requires: { is_inside(the_window_of_the_program, the_first_point) && is_open(the_next_window) })
+fn a_block_that_breaks() {}
+
+@spec(requires: { is_inside(the_window_of_the_program, the_first_points) && is_open(the_next_window) })
+fn a_set_that_breaks() {}
+
+@spec(requires: { is_inside(the_window_of_the_program, the_first_point_of_the_shape, the_second_point_of_the_shape) })
+fn a_list_that_breaks() {}
+
+@spec(needs: { io }, requires: { is_inside(the_window_of_the_program, the_first_point_of_the_shape, the_second_point) }, ensures: {
+    is_inside(result, a), result.size() == size(the_window_of_the_program, the_first_point_of_the_shape, the_second_point) })
+fn several_keys() {}
+
+@spec(requires: { the_window_of_the_program.the_first_line().size() < the_window_of_the_program.the_last_line().size() })
+fn a_condition_without_items_in_its_lists( ) {}
+
+@spec(requires: { is_inside(a, // in a list
+    b) })
+fn a_comment_in_a_list() {}
+
+@spec(
+    ensures: { is_inside( // after the opening delimiter
+        result, a) || // after a list with a comment
+        b, // after a condition
+        is_inside(a, b) && // inside a condition
+            c },
+)
+fn comments_in_several_conditions() {}
+
+@spec( // after the parenthesis
+    requires: { // after the brace
+        is_inside(the_window_of_the_program, the_first_point_of_the_shape, the_second_point) && // inside the condition
+            a },
+)
+fn comments_beside_a_list() {}

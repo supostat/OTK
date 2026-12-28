@@ -117,12 +117,13 @@ impl Layout {
     fn function(&mut self, source: &SourceFile, tree: &SyntaxTree, function: &Function) {
         self.text("fn ");
         self.text(source.text_of(function.name));
-        self.text("(");
-        for (index, parameter) in function.parameters.iter().enumerate() {
-            self.separate(index, ", ");
-            self.parameter(source, tree, parameter);
+        let mut parameters = Vec::new();
+        for parameter in &function.parameters {
+            let mut layout = Layout::new();
+            layout.parameter(source, tree, parameter);
+            parameters.push((layout, parameter.span.end));
         }
-        self.text(")");
+        self.list(tree, ["(", ")"], "", function.parameter_list, parameters);
         if let Some(result) = function.result {
             self.text(" -> ");
             self.type_reference(source, tree, result);

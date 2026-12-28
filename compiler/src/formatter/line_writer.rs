@@ -94,10 +94,13 @@ impl LineWriter {
                 LayoutPiece::Choice {
                     one_line,
                     several_lines,
+                    body,
                 } => {
-                    if self.fits_on_the_line(source, one_line, &pieces[index + 1..]) {
+                    let following = &pieces[index + 1..];
+                    if self.fits_on_the_line(source, one_line, following) {
                         self.extend_line(one_line);
                     } else {
+                        self.write_comments_outside(source, *body, following);
                         self.write_pieces(source, several_lines);
                     }
                 }
@@ -124,6 +127,20 @@ impl LineWriter {
         self.text.push('\n');
         self.line_width = 0;
         self.comment_indentation = self.indentation;
+    }
+
+    fn write_comments_outside(
+        &mut self,
+        source: &SourceFile,
+        body: Span,
+        following: &[LayoutPiece],
+    ) {
+        self.write_comments_before(source, body.start, self.comment_indentation);
+        let next_comment = self.comments.get(self.next_comment);
+        let has_comment_in_body = next_comment.is_some_and(|comment| comment.start < body.end);
+        if !has_comment_in_body && let Some(line_end) = LayoutPiece::first_line_end(following) {
+            self.write_comments_before(source, line_end, self.comment_indentation);
+        }
     }
 
     fn write_comments_before(&mut self, source: &SourceFile, offset: usize, indentation: usize) {

@@ -1,0 +1,52 @@
+fn f() {
+    // the outer list breaks first, then the inner lists fit
+    draw(
+        Point { x: the_first_column, y: the_first_line },
+        [the_first_colour, the_second_colour, the_third_colour],
+        measure(the_width, the_height),
+    )
+    // the inner list is still too long
+    draw(
+        the_first_point,
+        Point {
+            x: the_first_column_of_the_window,
+            y: the_first_line_of_the_window,
+            z: the_first_layer_of_the_window,
+        },
+        [a, b],
+    )
+    // 100 columns with the comma after the inner list
+    draw(
+        measure(the_first_point_of_the_shape, the_second_point_of_the_shape, the_third_point, true),
+        a,
+    )
+    // 101 columns with the comma after the inner list
+    draw(
+        measure(
+            the_first_point_of_the_shape,
+            the_second_point_of_the_shape,
+            the_third_point,
+            false,
+        ),
+        a,
+    )
+    // an item of several lines breaks every list around it
+    draw(
+        [
+            Point {
+                x: match a {
+                    A => 1,
+                },
+                y: 2,
+            },
+        ],
+        b,
+    )
+    draw(
+        if a {
+            b
+        },
+    )
+    // short enough to be joined
+    draw([Point { x: 1, y: size(a, b) }], c)
+}

@@ -9,6 +9,8 @@ use crate::syntax::expression_kind::ExpressionKind;
 use crate::syntax::statement_kind::StatementKind;
 use crate::syntax::syntax_tree::SyntaxTree;
 
+type Branch<'tree> = (Option<ExpressionId>, &'tree Block);
+
 impl Layout {
     pub(super) fn conditional(
         &mut self,
@@ -18,9 +20,8 @@ impl Layout {
         is_value: bool,
     ) {
         let branches = branches_of(tree, id);
-        let may_stand_on_one_line = is_value && chooses_between_expressions(tree, &branches);
-        let mut one_line = Layout::new();
-        let mut several_lines = Layout::new();
+        let mut heads = Vec::new();
+        let mut bodies = Vec::new();
         for (index, (condition, block)) in branches.iter().enumerate() {
             let mut head = Layout::new();
             head.separate(index, " else ");
@@ -29,34 +30,64 @@ impl Layout {
                 head.value(source, tree, *condition);
                 head.text(" ");
             }
-            let statements = statement_layouts(source, tree, block, is_value);
-            if may_stand_on_one_line {
-                one_line.append(head.clone());
-                one_line.text("{ ");
-                for (statement, _) in &statements {
-                    one_line.append(statement.clone());
-                }
-                one_line.text(" }");
-            }
-            let place_of_comments = Span {
-                start: block.span.start,
-                end: match branches.get(index + 1) {
-                    Some((_, next_block)) => next_block.span.start,
-                    None => block.span.end,
-                },
-            };
-            several_lines.append(head);
-            several_lines.block_of(tree, block.span, statements, place_of_comments);
+            heads.push(head);
+            bodies.push(statement_layouts(source, tree, block, is_value));
         }
-        if may_stand_on_one_line {
-            self.choose(one_line, several_lines);
+        let place_of_branches = place_of(&branches);
+        let one_line = if is_value && chooses_between_expressions(tree, &branches) {
+            text_of_branches(&heads, &bodies)
         } else {
-            self.append(several_lines);
+            None
+        };
+        let places_of_comments = places_of_comments(&branches, &heads);
+        let mut several_lines = Layout::new();
+        for (index, (head, body)) in heads.into_iter().zip(bodies).enumerate() {
+            let (_, block) = branches[index];
+            several_lines.append(head);
+            several_lines.block_of(tree, block.span, body, places_of_comments[index]);
         }
+        self.choose(one_line, several_lines, place_of_branches);
     }
 }
 
-fn branches_of(tree: &SyntaxTree, id: ExpressionId) -> Vec<(Option<ExpressionId>, &Block)> {
+fn text_of_branches(heads: &[Layout], bodies: &[Vec<(Layout, usize)>]) -> Option<String> {
+    let mut line = String::new();
+    for (head, body) in heads.iter().zip(bodies) {
+        line.push_str(&head.text_of_one_line()?);
+        line.push_str("{ ");
+        for (statement, _) in body {
+            line.push_str(&statement.text_of_one_line()?);
+        }
+        line.push_str(" }");
+    }
+    Some(line)
+}
+
+fn places_of_comments(branches: &[Branch], heads: &[Layout]) -> Vec<Span> {
+    let mut places = Vec::new();
+    for (index, (_, block)) in branches.iter().enumerate() {
+        let end = match branches.get(index + 1) {
+            Some((_, next_block)) => heads[index + 1]
+                .first_line_end()
+                .unwrap_or(next_block.span.start),
+            None => block.span.end,
+        };
+        places.push(Span {
+            start: block.span.start,
+            end,
+        });
+    }
+    places
+}
+
+fn place_of(branches: &[Branch]) -> Span {
+    Span {
+        start: branches[0].1.span.start,
+        end: branches[branches.len() - 1].1.span.end,
+    }
+}
+
+fn branches_of(tree: &SyntaxTree, id: ExpressionId) -> Vec<Branch<'_>> {
     let mut branches = Vec::new();
     let mut next = Some(id);
     while let Some(id) = next.take()
@@ -76,18 +107,10 @@ fn branches_of(tree: &SyntaxTree, id: ExpressionId) -> Vec<(Option<ExpressionId>
     branches
 }
 
-fn chooses_between_expressions(
-    tree: &SyntaxTree,
-    branches: &[(Option<ExpressionId>, &Block)],
-) -> bool {
-    let [(_, first), .., (None, last)] = branches else {
-        return false;
-    };
-    let place_of_branches = Span {
-        start: first.span.start,
-        end: last.span.end,
-    };
-    !tree.has_comment_within(place_of_branches)
+fn chooses_between_expressions(tree: &SyntaxTree, branches: &[Branch]) -> bool {
+    let has_final_else = matches!(branches, [_, .., (None, _)]);
+    has_final_else
+        && !tree.has_comment_within(place_of(branches))
         && branches
             .iter()
             .all(|(_, block)| is_single_expression(tree, block))

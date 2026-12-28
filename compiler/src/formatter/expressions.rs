@@ -29,21 +29,23 @@ impl Layout {
             | ExpressionKind::Continue => self.text(source.text_of(expression.span)),
             ExpressionKind::Type(id) => self.type_reference(source, tree, *id),
             ExpressionKind::Vector(elements) => {
-                self.text("[");
-                for (index, element) in elements.iter().enumerate() {
-                    self.separate(index, ", ");
-                    self.value(source, tree, *element);
+                let mut layouts = Vec::new();
+                for element in elements {
+                    let mut layout = Layout::new();
+                    layout.value(source, tree, *element);
+                    layouts.push((layout, tree.expression(*element).span.end));
                 }
-                self.text("]");
+                self.list(tree, ["[", "]"], "", expression.span, layouts);
             }
             ExpressionKind::Parenthesized(inner) => {
                 self.text("(");
                 self.value(source, tree, *inner);
                 self.text(")");
             }
-            ExpressionKind::StructLiteral { name, fields } => {
+            ExpressionKind::StructLiteral { name, fields, body } => {
                 self.text(source.text_of(*name));
-                self.field_initializers(source, tree, fields);
+                self.text(" ");
+                self.field_initializers(source, tree, fields, *body);
             }
             ExpressionKind::Binary {
                 operator,
@@ -60,9 +62,13 @@ impl Layout {
                 self.text(operator.symbol());
                 self.value(source, tree, *operand);
             }
-            ExpressionKind::Call { callee, arguments } => {
+            ExpressionKind::Call {
+                callee,
+                arguments,
+                body,
+            } => {
                 self.value(source, tree, *callee);
-                self.arguments(source, tree, arguments);
+                self.arguments(source, tree, arguments, *body);
             }
             ExpressionKind::Member { object, name } => {
                 self.value(source, tree, *object);
@@ -116,33 +122,38 @@ impl Layout {
         source: &SourceFile,
         tree: &SyntaxTree,
         fields: &[FieldInitializer],
+        body: Span,
     ) {
-        if fields.is_empty() {
-            self.text(" {}");
-            return;
+        let mut layouts = Vec::new();
+        for field in fields {
+            let mut layout = Layout::new();
+            layout.text(source.text_of(field.name));
+            layout.text(": ");
+            layout.value(source, tree, field.value);
+            layouts.push((layout, field.span.end));
         }
-        self.text(" { ");
-        for (index, field) in fields.iter().enumerate() {
-            self.separate(index, ", ");
-            self.text(source.text_of(field.name));
-            self.text(": ");
-            self.value(source, tree, field.value);
-        }
-        self.text(" }");
+        self.list(tree, ["{", "}"], " ", body, layouts);
     }
 
-    fn arguments(&mut self, source: &SourceFile, tree: &SyntaxTree, arguments: &[Argument]) {
-        self.text("(");
-        for (index, argument) in arguments.iter().enumerate() {
-            self.separate(index, ", ");
+    fn arguments(
+        &mut self,
+        source: &SourceFile,
+        tree: &SyntaxTree,
+        arguments: &[Argument],
+        body: Span,
+    ) {
+        let mut layouts = Vec::new();
+        for argument in arguments {
+            let mut layout = Layout::new();
             if let Some(label) = argument.label {
-                self.text(source.text_of(label));
-                self.text(": ");
+                layout.text(source.text_of(label));
+                layout.text(": ");
             }
-            self.passing_mode(argument.mode);
-            self.value(source, tree, argument.value);
+            layout.passing_mode(argument.mode);
+            layout.value(source, tree, argument.value);
+            layouts.push((layout, argument.span.end));
         }
-        self.text(")");
+        self.list(tree, ["(", ")"], "", body, layouts);
     }
 
     fn match_arms(
