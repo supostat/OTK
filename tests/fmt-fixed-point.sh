@@ -28,16 +28,36 @@ has_syntax_errors() {
     [ $? -eq 1 ]
 }
 
+comments_of() {
+    awk '
+        {
+            rest = $0
+            while (match(rest, /"([^"\\]|\\.)*"|\047([^\047\\]|\\.)*\047|\/\/.*/)) {
+                found = substr(rest, RSTART, RLENGTH)
+                rest = substr(rest, RSTART + RLENGTH)
+                if (found ~ /^\/\//) {
+                    sub(/[ \t\r]+$/, "", found)
+                    print found
+                }
+            }
+        }
+    ' "$1"
+}
+
 check_file() {
     require_success parse "$work/source.otk" || return 1
     cp "$work/stdout" "$work/source.tree"
+    comments_of "$work/source.otk" > "$work/source.comments"
     cp "$work/source.otk" "$work/formatted.otk"
     require_success fmt "$work/formatted.otk" || return 1
     cp "$work/formatted.otk" "$work/formatted_twice.otk"
     require_success fmt "$work/formatted_twice.otk" || return 1
     require_equal "$work/formatted.otk" "$work/formatted_twice.otk" 'a second fmt changes the file' || return 1
     require_success parse "$work/formatted.otk" || return 1
-    sorts_names "$1" || require_equal "$work/source.tree" "$work/stdout" 'fmt changes the tree'
+    sorts_names "$1" && return
+    require_equal "$work/source.tree" "$work/stdout" 'fmt changes the tree' || return 1
+    comments_of "$work/formatted.otk" > "$work/formatted.comments"
+    require_equal "$work/source.comments" "$work/formatted.comments" 'fmt changes the list of comments'
 }
 
 [ $# -ge 2 ] || usage_error 'a compiler and at least one path are required'

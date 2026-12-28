@@ -168,7 +168,8 @@ expect 'R12 the suite is unchanged by a formatter that rewrites its input' \
 
 programs=$work/programs
 mkdir -p "$programs/tests/harness" "$programs/tests/fmt" "$programs/right" "$programs/broken" \
-    "$programs/mixed" "$programs/unsorted" "$programs/empty"
+    "$programs/mixed" "$programs/unsorted" "$programs/empty" "$programs/commented" \
+    "$programs/quoted" "$programs/blanks"
 cp "$harness/../fmt-fixed-point.sh" "$programs/tests/fmt-fixed-point.sh"
 cp "$harness/compiler-checks.sh" "$programs/tests/harness/compiler-checks.sh"
 printf '// a program\nopen  file\nclose  file\n' > "$programs/right/spaced.otk"
@@ -176,6 +177,22 @@ printf 'broken program\n' > "$programs/broken/broken.otk"
 cp "$programs/right/spaced.otk" "$programs/broken/broken.otk" "$programs/mixed"
 printf 'import b\nimport a\n' > "$programs/unsorted/imports.otk"
 cp "$programs/unsorted/imports.otk" "$programs/tests/fmt/imports.otk"
+printf '// second\n// first\nopen file\n' > "$programs/commented/two_comments.otk"
+cat > "$programs/quoted/slashes_in_string.otk" <<'EOF'
+open "a // b"  file
+open '"' "a // b"  file
+open "\"" "a // b"  file
+open '\'' '"' "a // b"  file
+EOF
+cat > "$programs/quoted/comment_after_quote.otk" <<'EOF'
+open '"' // a quote
+EOF
+cat > "$programs/quoted/comment_after_backslash.otk" <<'EOF'
+open "\\" '\\' // a backslash
+EOF
+printf 'open file\n// a comment  \n// another \t\r\n' > "$programs/blanks/after_comments.otk"
+mkdir "$programs/tests/fmt/commented"
+cp "$programs/commented/two_comments.otk" "$programs/tests/fmt/commented/two_comments.otk"
 untouched_programs=$(checksums "$programs")
 
 expect_fixed_point() {
@@ -206,7 +223,7 @@ exit 1' \
 expect_fixed_point 'P2 sorted names are allowed in tests/fmt' \
     '1 passed, 0 failed, 0 skipped
 exit 0' \
-    formatter-with-fixed-point.sh tests/fmt
+    formatter-with-fixed-point.sh tests/fmt/imports.otk
 
 expect_fixed_point 'P3 a run over broken files only is red' \
     '0 passed, 0 failed, 1 skipped
@@ -226,6 +243,35 @@ expect_fixed_point 'P3 a parser that crashes is not taken for a broken file' \
 exit 1' \
     parser-that-crashes.sh right
 
+expect_fixed_point 'P5 a formatter that drops a comment fails' \
+    'FAIL commented/two_comments.otk: fmt changes the list of comments at line 1
+0 passed, 1 failed, 0 skipped
+exit 1' \
+    formatter-that-drops-comment-lines.sh commented
+expect_fixed_point 'P5 a formatter that swaps two comments fails' \
+    'FAIL commented/two_comments.otk: fmt changes the list of comments at line 1
+0 passed, 1 failed, 0 skipped
+exit 1' \
+    formatter-that-swaps-comments.sh commented
+expect_fixed_point 'P6 slashes in a string are no comment' \
+    '1 passed, 0 failed, 0 skipped
+exit 0' \
+    formatter-with-fixed-point.sh quoted/slashes_in_string.otk
+expect_fixed_point 'P6 a quote or a backslash in a literal does not hide the comment after it' \
+    'FAIL quoted/comment_after_backslash.otk: fmt changes the list of comments at line 1
+FAIL quoted/comment_after_quote.otk: fmt changes the list of comments at line 1
+1 passed, 2 failed, 0 skipped
+exit 1' \
+    formatter-that-drops-comments-after-code.sh quoted
+expect_fixed_point 'P7 blanks at the end of a comment do not count' \
+    '1 passed, 0 failed, 0 skipped
+exit 0' \
+    formatter-with-fixed-point.sh blanks
+expect_fixed_point 'P8 comments may move with sorted names in tests/fmt' \
+    '1 passed, 0 failed, 0 skipped
+exit 0' \
+    formatter-that-swaps-comments.sh tests/fmt/commented
+
 expect_fixed_point 'a missing path of the fixed-point script is a usage error' \
     'fmt-fixed-point: no such path: absent
 exit 2' \
@@ -237,6 +283,60 @@ exit 2' \
 
 expect 'P4 the sources are unchanged by formatters that rewrite their input' \
     "$untouched_programs" "$(checksums "$programs")"
+
+random_programs=$work/random-programs
+mkdir -p "$random_programs/first" "$random_programs/again" "$random_programs/other-seed" \
+    "$random_programs/occupied"
+printf 'a file of the user\n' > "$random_programs/occupied/notes.txt"
+
+generate() {
+    (cd "$random_programs" && sh "$harness/../random-programs.sh" "$@" 2>&1)
+}
+
+expect_generator_error() {
+    output=$(generate "$3" "$4" "$5")
+    status=$?
+    expect "$1" "random-programs: $2
+exit 2" "$(printf '%s\n' "$output" | sed '/^usage:/,$d')
+exit $status"
+}
+
+generate first 3 7
+generate again 3 7
+generate other-seed 3 8
+
+expect 'G1 the same arguments give the same bytes' \
+    "$(checksums "$random_programs/first")" "$(checksums "$random_programs/again")"
+expect 'G2 another seed gives other bytes in every file' \
+    '' "$({ checksums "$random_programs/first"; checksums "$random_programs/other-seed"; } | sort | uniq -d)"
+expect 'G3 the bytes do not depend on the awk of the machine' \
+    '3775086235 19395' "$(cat "$random_programs"/first/*.otk | cksum)"
+
+untouched_directory=$(checksums "$random_programs/occupied")
+expect_generator_error 'G4 a missing directory is a usage error' \
+    'no such directory: absent' absent 3 7
+expect_generator_error 'G4 a directory with a file is a usage error' \
+    'the directory is not empty: occupied' occupied 3 7
+expect 'G4 a directory with a file stays unchanged' \
+    "$untouched_directory" "$(checksums "$random_programs/occupied")"
+
+output=$(generate)
+status=$?
+expect 'G5 a run without arguments is a usage error' \
+    'random-programs: a directory, a number of files and a seed are required
+exit 2' "$(printf '%s\n' "$output" | sed '/^usage:/,$d')
+exit $status"
+for number in 0 -1 1.5 seven 1000000000 ''; do
+    expect_generator_error "G5 '$number' files are a usage error" \
+        "the number of files is no whole number from 1 to 999999999: $number" absent "$number" 7
+    expect_generator_error "G5 the seed '$number' is a usage error" \
+        "the seed is no whole number from 1 to 999999999: $number" absent 3 "$number"
+done
+
+expect 'G6 exactly the asked number of programs is written' \
+    'program_1.otk
+program_2.otk
+program_3.otk' "$(ls -A "$random_programs/first")"
 
 print_specification() {
     printf '# A specification\n\n## Appendix A: examples/lexer.otk\n\nA lexer.\n\n```\n'

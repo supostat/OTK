@@ -66,6 +66,10 @@ impl SyntaxTree {
         TypeId(self.types.len() - 1)
     }
 
+    pub fn expressions(&self) -> &[Expression] {
+        &self.expressions
+    }
+
     pub fn expression(&self, id: ExpressionId) -> &Expression {
         &self.expressions[id.0]
     }
