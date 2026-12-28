@@ -2,7 +2,7 @@ mod otk0_command;
 mod source_directory;
 
 use std::ffi::OsStr;
-use std::fs::{self, File, Permissions};
+use std::fs::{self, File, OpenOptions, Permissions};
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
@@ -293,6 +293,10 @@ fn a_file_that_cannot_be_written_is_a_usage_error() {
     let directory = directory_with("fmt_read_only", &[("a.otk", "fn  f( ) { }")]);
     let file = directory.join("a.otk");
     fs::set_permissions(&file, Permissions::from_mode(0o444)).expect("the mode is settable");
+    if OpenOptions::new().write(true).open(&file).is_ok() {
+        eprintln!("skipped: this user may write a read-only file");
+        return;
+    }
     assert_usage_error(
         &run_in(&directory, &["fmt", "a.otk"]),
         "cannot write `a.otk`: Permission denied (os error 13)",
