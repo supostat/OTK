@@ -1,0 +1,126 @@
+use std::path::Path;
+
+use otk0::diagnostic::Diagnostic;
+use otk0::diagnostic_code::DiagnosticCode;
+use otk0::fix::Fix;
+use otk0::source_reader::{read_source, source_paths};
+
+const MARKER: &str = "// expect-error: ";
+
+fn marked_codes() -> Vec<String> {
+    let suite = Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/compile-fail");
+    let mut codes = Vec::new();
+    for path in source_paths(&suite).expect("compile-fail cases") {
+        let bytes = read_source(&path).expect("the case is readable");
+        let text = String::from_utf8_lossy(&bytes);
+        for line in text.lines() {
+            if let Some((_, code)) = line.split_once(MARKER) {
+                codes.push(String::from(code));
+            }
+        }
+    }
+    codes
+}
+
+fn diagnostic(message: &str, fix: Option<Fix>) -> Diagnostic {
+    Diagnostic {
+        code: DiagnosticCode::UnexpectedCharacter,
+        file: String::from("src/main.otk"),
+        line: 3,
+        col: 14,
+        message: String::from(message),
+        fix,
+    }
+}
+
+fn semicolon_fix() -> Option<Fix> {
+    Some(Fix {
+        line: 3,
+        replace: String::from(";"),
+        with: String::new(),
+    })
+}
+
+#[test]
+fn codes_and_kinds_are_permanent() {
+    let mut catalogue = Vec::new();
+    for code in DiagnosticCode::ALL {
+        catalogue.push((code.code(), code.kind()));
+    }
+    assert_eq!(
+        catalogue,
+        [
+            ("E0001", "unexpected_character"),
+            ("E0002", "unterminated_string"),
+            ("E0003", "invalid_escape"),
+            ("E0004", "invalid_byte_literal"),
+            ("E0005", "invalid_interpolation"),
+            ("E0006", "integer_out_of_range"),
+            ("E0007", "malformed_number"),
+            ("E0008", "invalid_utf8"),
+        ]
+    );
+}
+
+#[test]
+fn every_code_has_a_compile_fail_case() {
+    let marked_codes = marked_codes();
+    for code in DiagnosticCode::ALL {
+        assert!(
+            marked_codes.iter().any(|marked| marked == code.code()),
+            "{} has no compile-fail case",
+            code.code()
+        );
+    }
+}
+
+#[test]
+fn json_has_the_fields_of_the_specification_in_their_order() {
+    assert_eq!(
+        diagnostic("unexpected `;`", semicolon_fix()).to_json(),
+        concat!(
+            r#"{"code":"E0001","kind":"unexpected_character","severity":"error","#,
+            r#""file":"src/main.otk","line":3,"col":14,"message":"unexpected `;`","#,
+            r#""fix":{"line":3,"replace":";","with":""}}"#
+        )
+    );
+}
+
+#[test]
+fn json_without_a_fix_has_no_fix_field() {
+    assert_eq!(
+        diagnostic("unexpected `#`", None).to_json(),
+        concat!(
+            r#"{"code":"E0001","kind":"unexpected_character","severity":"error","#,
+            r#""file":"src/main.otk","line":3,"col":14,"message":"unexpected `#`"}"#
+        )
+    );
+}
+
+#[test]
+fn json_strings_are_escaped() {
+    let json = diagnostic("\" \\ \n \t \r \u{0} \u{1f} ж", None).to_json();
+    assert!(
+        json.ends_with(r#""message":"\" \\ \n \t \r \u0000 \u001f ж"}"#),
+        "{json}"
+    );
+}
+
+#[test]
+fn text_form_names_place_code_kind_and_message() {
+    assert_eq!(
+        diagnostic("unexpected `#`", None).to_text(),
+        "src/main.otk:3:14: error[E0001] unexpected_character: unexpected `#`"
+    );
+}
+
+#[test]
+fn text_form_shows_the_fix_on_its_own_line() {
+    assert_eq!(
+        diagnostic("unexpected `;`", semicolon_fix()).to_text(),
+        concat!(
+            "src/main.otk:3:14: error[E0001] unexpected_character: unexpected `;`\n",
+            "  fix: on line 3 replace `;` with ``"
+        )
+    );
+}

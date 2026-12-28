@@ -1,0 +1,16 @@
+1:1 Ident a
+2:5 Dot
+2:6 Ident b
+2:7 LParen
+2:8 RParen
+2:9 Newline
+3:1 Ident c
+6:5 Dot
+6:6 Ident d
+6:7 Newline
+7:1 Ident e
+7:2 Newline
+8:1 DotDot
+8:3 Ident f
+8:4 Newline
+9:1 Eof

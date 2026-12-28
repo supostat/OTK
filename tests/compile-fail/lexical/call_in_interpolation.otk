@@ -1,0 +1,4 @@
+fn main() -> i64 {
+    let value = "${f(x)}" // expect-error: E0005
+    return 0
+}

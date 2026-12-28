@@ -1,0 +1,1670 @@
+10:1 KwImport
+10:8 Ident lexer
+10:13 Newline
+11:1 KwImport
+11:8 Ident lexer
+11:13 Dot
+11:14 Ident Token
+11:19 Newline
+12:1 KwImport
+12:8 Ident lexer
+12:13 Dot
+12:14 Ident TokenKind
+12:23 Newline
+14:1 KwPub
+14:5 KwEnum
+14:10 Ident Expr
+14:15 LBrace
+15:5 Ident Int
+15:8 LParen
+15:9 Ident i64
+15:12 RParen
+15:13 Comma
+16:5 Ident Name
+16:9 LParen
+16:10 Ident Str
+16:13 RParen
+16:14 Comma
+17:5 Ident Add
+17:8 LParen
+17:9 Ident Id
+17:11 Less
+17:12 Ident Expr
+17:16 Greater
+17:17 Comma
+17:19 Ident Id
+17:21 Less
+17:22 Ident Expr
+17:26 Greater
+17:27 RParen
+17:28 Comma
+18:5 Ident Mul
+18:8 LParen
+18:9 Ident Id
+18:11 Less
+18:12 Ident Expr
+18:16 Greater
+18:17 Comma
+18:19 Ident Id
+18:21 Less
+18:22 Ident Expr
+18:26 Greater
+18:27 RParen
+18:28 Comma
+19:5 Ident Call
+19:9 LParen
+19:10 Ident Str
+19:13 Comma
+19:15 Ident Vec
+19:18 Less
+19:19 Ident Id
+19:21 Less
+19:22 Ident Expr
+19:26 Greater
+19:27 Greater
+19:28 RParen
+19:29 Comma
+20:1 RBrace
+20:2 Newline
+22:1 KwPub
+22:5 KwEnum
+22:10 Ident ParseError
+22:21 LBrace
+23:5 Ident UnexpectedToken
+23:20 LParen
+23:21 Ident TokenKind
+23:30 Comma
+23:32 Ident i64
+23:35 RParen
+23:36 Comma
+24:5 Ident BadInt
+24:11 LParen
+24:12 Ident i64
+24:15 RParen
+24:16 Comma
+25:1 RBrace
+25:2 Newline
+27:1 KwPub
+27:5 KwStruct
+27:12 Ident Parser
+27:19 LBrace
+28:5 Ident tokens
+28:11 Colon
+28:13 Ident Vec
+28:16 Less
+28:17 Ident Token
+28:22 Greater
+28:23 Comma
+29:5 Ident pos
+29:8 Colon
+29:10 Ident i64
+29:13 Comma
+30:5 Ident exprs
+30:10 Colon
+30:12 Ident Pool
+30:16 Less
+30:17 Ident Expr
+30:21 Greater
+30:22 Comma
+31:1 RBrace
+31:2 Newline
+33:1 KwPub
+33:5 KwFn
+33:8 Ident parser_for
+33:18 LParen
+33:19 KwMove
+33:24 Ident tokens
+33:30 Colon
+33:32 Ident Vec
+33:35 Less
+33:36 Ident Token
+33:41 Greater
+33:42 RParen
+33:44 Arrow
+33:47 Ident Parser
+33:54 LBrace
+34:5 KwReturn
+34:12 Ident Parser
+34:19 LBrace
+34:21 Ident tokens
+34:27 Colon
+34:29 Ident tokens
+34:35 Comma
+34:37 Ident pos
+34:40 Colon
+34:42 Int 0
+34:43 Comma
+34:45 Ident exprs
+34:50 Colon
+34:52 Ident Pool
+34:56 Less
+34:57 Ident Expr
+34:61 Greater
+34:62 Dot
+34:63 Ident new
+34:66 LParen
+34:67 RParen
+34:69 RBrace
+34:70 Newline
+35:1 RBrace
+35:2 Newline
+39:1 At
+39:2 Ident spec
+39:6 LParen
+39:7 Ident requires
+39:15 Colon
+39:17 LBrace
+39:19 KwSelf
+39:23 Dot
+39:24 Ident pos
+39:28 Less
+39:30 KwSelf
+39:34 Dot
+39:35 Ident tokens
+39:41 Dot
+39:42 Ident len
+39:45 LParen
+39:46 RParen
+39:48 RBrace
+39:49 RParen
+39:50 Newline
+40:1 KwFn
+40:4 Ident peek
+40:8 LParen
+40:9 KwSelf
+40:13 Colon
+40:15 Ident Parser
+40:21 RParen
+40:23 Arrow
+40:26 Ident TokenKind
+40:36 LBrace
+41:5 KwReturn
+41:12 KwSelf
+41:16 Dot
+41:17 Ident tokens
+41:23 LBracket
+41:24 KwSelf
+41:28 Dot
+41:29 Ident pos
+41:32 RBracket
+41:33 Dot
+41:34 Ident kind
+41:38 Newline
+42:1 RBrace
+42:2 Newline
+44:1 At
+44:2 Ident spec
+44:6 LParen
+45:5 Ident requires
+45:13 Colon
+45:15 LBrace
+45:17 KwSelf
+45:21 Dot
+45:22 Ident pos
+45:26 Less
+45:28 KwSelf
+45:32 Dot
+45:33 Ident tokens
+45:39 Dot
+45:40 Ident len
+45:43 LParen
+45:44 RParen
+45:46 RBrace
+45:47 Comma
+46:5 Ident ensures
+46:12 Colon
+46:14 LBrace
+46:16 KwSelf
+46:20 Dot
+46:21 Ident pos
+46:25 Eq
+46:28 Ident old
+46:31 LParen
+46:32 KwSelf
+46:36 Dot
+46:37 Ident pos
+46:40 RParen
+46:42 Plus
+46:44 Int 1
+46:46 RBrace
+46:47 Comma
+47:1 RParen
+47:2 Newline
+48:1 KwFn
+48:4 Ident advance
+48:11 LParen
+48:12 KwMut
+48:16 KwSelf
+48:20 Colon
+48:22 Ident Parser
+48:28 RParen
+48:30 Arrow
+48:33 Ident Token
+48:39 LBrace
+49:5 KwLet
+49:9 Ident token
+49:15 Assign
+49:17 KwSelf
+49:21 Dot
+49:22 Ident tokens
+49:28 LBracket
+49:29 KwSelf
+49:33 Dot
+49:34 Ident pos
+49:37 RBracket
+49:38 Newline
+50:5 KwSelf
+50:9 Dot
+50:10 Ident pos
+50:14 Assign
+50:16 KwSelf
+50:20 Dot
+50:21 Ident pos
+50:25 Plus
+50:27 Int 1
+50:28 Newline
+51:5 KwReturn
+51:12 Ident token
+51:17 Newline
+52:1 RBrace
+52:2 Newline
+54:1 At
+54:2 Ident spec
+54:6 LParen
+55:5 Ident fails
+55:10 Colon
+55:12 LBrace
+55:14 Ident ParseError
+55:25 RBrace
+55:26 Comma
+56:5 Ident requires
+56:13 Colon
+56:15 LBrace
+56:17 KwSelf
+56:21 Dot
+56:22 Ident pos
+56:26 Less
+56:28 KwSelf
+56:32 Dot
+56:33 Ident tokens
+56:39 Dot
+56:40 Ident len
+56:43 LParen
+56:44 RParen
+56:46 RBrace
+56:47 Comma
+57:1 RParen
+57:2 Newline
+58:1 KwFn
+58:4 Ident expect
+58:10 LParen
+58:11 KwMut
+58:15 KwSelf
+58:19 Colon
+58:21 Ident Parser
+58:27 Comma
+58:29 Ident kind
+58:33 Colon
+58:35 Ident TokenKind
+58:44 RParen
+58:46 Arrow
+58:49 Ident Token
+58:55 LBrace
+59:5 KwLet
+59:9 Ident token
+59:15 Assign
+59:17 KwSelf
+59:21 Dot
+59:22 Ident tokens
+59:28 LBracket
+59:29 KwSelf
+59:33 Dot
+59:34 Ident pos
+59:37 RBracket
+59:38 Newline
+60:5 KwIf
+60:8 Ident token
+60:13 Dot
+60:14 Ident kind
+60:19 NotEq
+60:22 Ident kind
+60:27 LBrace
+61:9 KwFail
+61:14 Ident ParseError
+61:24 Dot
+61:25 Ident UnexpectedToken
+61:40 LParen
+61:41 Ident token
+61:46 Dot
+61:47 Ident kind
+61:51 Comma
+61:53 Ident token
+61:58 Dot
+61:59 Ident start
+61:64 RParen
+61:65 Newline
+62:5 RBrace
+62:6 Newline
+63:5 KwSelf
+63:9 Dot
+63:10 Ident pos
+63:14 Assign
+63:16 KwSelf
+63:20 Dot
+63:21 Ident pos
+63:25 Plus
+63:27 Int 1
+63:28 Newline
+64:5 KwReturn
+64:12 Ident token
+64:17 Newline
+65:1 RBrace
+65:2 Newline
+67:1 KwFn
+67:4 Ident text_of
+67:11 LParen
+67:12 Ident source
+67:18 Colon
+67:20 Ident Str
+67:23 Comma
+67:25 Ident token
+67:30 Colon
+67:32 Ident Token
+67:37 RParen
+67:39 Arrow
+67:42 Ident Str
+67:46 LBrace
+68:5 KwReturn
+68:12 Ident source
+68:18 Dot
+68:19 Ident slice
+68:24 LParen
+68:25 Ident token
+68:30 Dot
+68:31 Ident start
+68:36 Comma
+68:38 Ident token
+68:43 Dot
+68:44 Ident start
+68:50 Plus
+68:52 Ident token
+68:57 Dot
+68:58 Ident len
+68:61 RParen
+68:62 Newline
+69:1 RBrace
+69:2 Newline
+73:1 At
+73:2 Ident spec
+73:6 LParen
+73:7 Ident fails
+73:12 Colon
+73:14 LBrace
+73:16 Ident ParseError
+73:27 RBrace
+73:28 RParen
+73:29 Newline
+74:1 KwPub
+74:5 KwFn
+74:8 Ident parse_expr
+74:18 LParen
+74:19 KwMut
+74:23 KwSelf
+74:27 Colon
+74:29 Ident Parser
+74:35 Comma
+74:37 Ident source
+74:43 Colon
+74:45 Ident Str
+74:48 RParen
+74:50 Arrow
+74:53 Ident Id
+74:55 Less
+74:56 Ident Expr
+74:60 Greater
+74:62 LBrace
+75:5 KwVar
+75:9 Ident left
+75:14 Assign
+75:16 KwSelf
+75:20 Dot
+75:21 Ident parse_product
+75:34 LParen
+75:35 Ident source
+75:41 RParen
+75:42 Question
+75:43 Newline
+76:5 KwWhile
+76:11 KwSelf
+76:15 Dot
+76:16 Ident peek
+76:20 LParen
+76:21 RParen
+76:23 Eq
+76:26 Ident TokenKind
+76:35 Dot
+76:36 Ident Plus
+76:41 LBrace
+77:9 KwLet
+77:13 Underscore
+77:15 Assign
+77:17 KwSelf
+77:21 Dot
+77:22 Ident advance
+77:29 LParen
+77:30 RParen
+77:31 Newline
+78:9 KwLet
+78:13 Ident right
+78:19 Assign
+78:21 KwSelf
+78:25 Dot
+78:26 Ident parse_product
+78:39 LParen
+78:40 Ident source
+78:46 RParen
+78:47 Question
+78:48 Newline
+79:9 Ident left
+79:14 Assign
+79:16 KwSelf
+79:20 Dot
+79:21 Ident exprs
+79:26 Dot
+79:27 Ident add
+79:30 LParen
+79:31 Ident Expr
+79:35 Dot
+79:36 Ident Add
+79:39 LParen
+79:40 Ident left
+79:44 Comma
+79:46 Ident right
+79:51 RParen
+79:52 RParen
+79:53 Newline
+80:5 RBrace
+80:6 Newline
+81:5 KwReturn
+81:12 Ident left
+81:16 Newline
+82:1 RBrace
+82:2 Newline
+84:1 At
+84:2 Ident spec
+84:6 LParen
+84:7 Ident fails
+84:12 Colon
+84:14 LBrace
+84:16 Ident ParseError
+84:27 RBrace
+84:28 RParen
+84:29 Newline
+85:1 KwFn
+85:4 Ident parse_product
+85:17 LParen
+85:18 KwMut
+85:22 KwSelf
+85:26 Colon
+85:28 Ident Parser
+85:34 Comma
+85:36 Ident source
+85:42 Colon
+85:44 Ident Str
+85:47 RParen
+85:49 Arrow
+85:52 Ident Id
+85:54 Less
+85:55 Ident Expr
+85:59 Greater
+85:61 LBrace
+86:5 KwVar
+86:9 Ident left
+86:14 Assign
+86:16 KwSelf
+86:20 Dot
+86:21 Ident parse_atom
+86:31 LParen
+86:32 Ident source
+86:38 RParen
+86:39 Question
+86:40 Newline
+87:5 KwWhile
+87:11 KwSelf
+87:15 Dot
+87:16 Ident peek
+87:20 LParen
+87:21 RParen
+87:23 Eq
+87:26 Ident TokenKind
+87:35 Dot
+87:36 Ident Star
+87:41 LBrace
+88:9 KwLet
+88:13 Underscore
+88:15 Assign
+88:17 KwSelf
+88:21 Dot
+88:22 Ident advance
+88:29 LParen
+88:30 RParen
+88:31 Newline
+89:9 KwLet
+89:13 Ident right
+89:19 Assign
+89:21 KwSelf
+89:25 Dot
+89:26 Ident parse_atom
+89:36 LParen
+89:37 Ident source
+89:43 RParen
+89:44 Question
+89:45 Newline
+90:9 Ident left
+90:14 Assign
+90:16 KwSelf
+90:20 Dot
+90:21 Ident exprs
+90:26 Dot
+90:27 Ident add
+90:30 LParen
+90:31 Ident Expr
+90:35 Dot
+90:36 Ident Mul
+90:39 LParen
+90:40 Ident left
+90:44 Comma
+90:46 Ident right
+90:51 RParen
+90:52 RParen
+90:53 Newline
+91:5 RBrace
+91:6 Newline
+92:5 KwReturn
+92:12 Ident left
+92:16 Newline
+93:1 RBrace
+93:2 Newline
+95:1 At
+95:2 Ident spec
+95:6 LParen
+95:7 Ident fails
+95:12 Colon
+95:14 LBrace
+95:16 Ident ParseError
+95:27 RBrace
+95:28 RParen
+95:29 Newline
+96:1 KwFn
+96:4 Ident parse_atom
+96:14 LParen
+96:15 KwMut
+96:19 KwSelf
+96:23 Colon
+96:25 Ident Parser
+96:31 Comma
+96:33 Ident source
+96:39 Colon
+96:41 Ident Str
+96:44 RParen
+96:46 Arrow
+96:49 Ident Id
+96:51 Less
+96:52 Ident Expr
+96:56 Greater
+96:58 LBrace
+97:5 KwLet
+97:9 Ident token
+97:15 Assign
+97:17 KwSelf
+97:21 Dot
+97:22 Ident advance
+97:29 LParen
+97:30 RParen
+97:31 Newline
+98:5 KwReturn
+98:12 KwMatch
+98:18 Ident token
+98:23 Dot
+98:24 Ident kind
+98:29 LBrace
+99:9 Ident TokenKind
+99:18 Dot
+99:19 Ident Int
+99:23 FatArrow
+99:26 LBrace
+100:13 KwLet
+100:17 Ident text
+100:22 Assign
+100:24 Ident text_of
+100:31 LParen
+100:32 Ident source
+100:38 Comma
+100:40 Ident token
+100:45 RParen
+100:46 Newline
+101:13 KwMatch
+101:19 Ident text
+101:23 Dot
+101:24 Ident parse_i64
+101:33 LParen
+101:34 RParen
+101:36 LBrace
+102:17 Ident Some
+102:21 LParen
+102:22 Ident value
+102:27 RParen
+102:29 FatArrow
+102:32 KwSelf
+102:36 Dot
+102:37 Ident exprs
+102:42 Dot
+102:43 Ident add
+102:46 LParen
+102:47 Ident Expr
+102:51 Dot
+102:52 Ident Int
+102:55 LParen
+102:56 Ident value
+102:61 RParen
+102:62 RParen
+102:63 Comma
+103:17 Ident None
+103:22 FatArrow
+103:25 KwFail
+103:30 Ident ParseError
+103:40 Dot
+103:41 Ident BadInt
+103:47 LParen
+103:48 Ident token
+103:53 Dot
+103:54 Ident start
+103:59 RParen
+103:60 Comma
+104:13 RBrace
+104:14 Newline
+105:9 RBrace
+105:10 Comma
+106:9 Ident TokenKind
+106:18 Dot
+106:19 Ident Ident
+106:25 FatArrow
+106:28 LBrace
+107:13 KwLet
+107:17 Ident name
+107:22 Assign
+107:24 Ident text_of
+107:31 LParen
+107:32 Ident source
+107:38 Comma
+107:40 Ident token
+107:45 RParen
+107:46 Newline
+108:13 KwIf
+108:16 KwSelf
+108:20 Dot
+108:21 Ident peek
+108:25 LParen
+108:26 RParen
+108:28 Eq
+108:31 Ident TokenKind
+108:40 Dot
+108:41 Ident LParen
+108:48 LBrace
+109:17 KwSelf
+109:21 Dot
+109:22 Ident parse_call
+109:32 LParen
+109:33 Ident source
+109:39 Comma
+109:41 KwMove
+109:46 Ident name
+109:50 RParen
+109:51 Question
+109:52 Newline
+110:13 RBrace
+110:15 KwElse
+110:20 LBrace
+111:17 KwSelf
+111:21 Dot
+111:22 Ident exprs
+111:27 Dot
+111:28 Ident add
+111:31 LParen
+111:32 Ident Expr
+111:36 Dot
+111:37 Ident Name
+111:41 LParen
+111:42 Ident name
+111:46 RParen
+111:47 RParen
+111:48 Newline
+112:13 RBrace
+112:14 Newline
+113:9 RBrace
+113:10 Comma
+114:9 Ident TokenKind
+114:18 Dot
+114:19 Ident LParen
+114:26 FatArrow
+114:29 LBrace
+115:13 KwLet
+115:17 Ident inner
+115:23 Assign
+115:25 KwSelf
+115:29 Dot
+115:30 Ident parse_expr
+115:40 LParen
+115:41 Ident source
+115:47 RParen
+115:48 Question
+115:49 Newline
+116:13 KwLet
+116:17 Underscore
+116:19 Assign
+116:21 KwSelf
+116:25 Dot
+116:26 Ident expect
+116:32 LParen
+116:33 Ident TokenKind
+116:42 Dot
+116:43 Ident RParen
+116:49 RParen
+116:50 Question
+116:51 Newline
+117:13 Ident inner
+117:18 Newline
+118:9 RBrace
+118:10 Comma
+119:9 Underscore
+119:11 FatArrow
+119:14 KwFail
+119:19 Ident ParseError
+119:29 Dot
+119:30 Ident UnexpectedToken
+119:45 LParen
+119:46 Ident token
+119:51 Dot
+119:52 Ident kind
+119:56 Comma
+119:58 Ident token
+119:63 Dot
+119:64 Ident start
+119:69 RParen
+119:70 Comma
+120:5 RBrace
+120:6 Newline
+121:1 RBrace
+121:2 Newline
+123:1 At
+123:2 Ident spec
+123:6 LParen
+123:7 Ident fails
+123:12 Colon
+123:14 LBrace
+123:16 Ident ParseError
+123:27 RBrace
+123:28 RParen
+123:29 Newline
+124:1 KwFn
+124:4 Ident parse_call
+124:14 LParen
+124:15 KwMut
+124:19 KwSelf
+124:23 Colon
+124:25 Ident Parser
+124:31 Comma
+124:33 Ident source
+124:39 Colon
+124:41 Ident Str
+124:44 Comma
+124:46 KwMove
+124:51 Ident name
+124:55 Colon
+124:57 Ident Str
+124:60 RParen
+124:62 Arrow
+124:65 Ident Id
+124:67 Less
+124:68 Ident Expr
+124:72 Greater
+124:74 LBrace
+125:5 KwLet
+125:9 Underscore
+125:11 Assign
+125:13 KwSelf
+125:17 Dot
+125:18 Ident expect
+125:24 LParen
+125:25 Ident TokenKind
+125:34 Dot
+125:35 Ident LParen
+125:41 RParen
+125:42 Question
+125:43 Newline
+126:5 KwVar
+126:9 Ident args
+126:14 Assign
+126:16 Ident Vec
+126:19 Less
+126:20 Ident Id
+126:22 Less
+126:23 Ident Expr
+126:27 Greater
+126:28 Greater
+126:29 Dot
+126:30 Ident new
+126:33 LParen
+126:34 RParen
+126:35 Newline
+127:5 KwWhile
+127:11 KwSelf
+127:15 Dot
+127:16 Ident peek
+127:20 LParen
+127:21 RParen
+127:23 NotEq
+127:26 Ident TokenKind
+127:35 Dot
+127:36 Ident RParen
+127:43 LBrace
+128:9 Ident args
+128:13 Dot
+128:14 Ident push
+128:18 LParen
+128:19 KwSelf
+128:23 Dot
+128:24 Ident parse_expr
+128:34 LParen
+128:35 Ident source
+128:41 RParen
+128:42 Question
+128:43 RParen
+128:44 Newline
+129:9 KwIf
+129:12 KwSelf
+129:16 Dot
+129:17 Ident peek
+129:21 LParen
+129:22 RParen
+129:24 Eq
+129:27 Ident TokenKind
+129:36 Dot
+129:37 Ident Comma
+129:43 LBrace
+130:13 KwLet
+130:17 Underscore
+130:19 Assign
+130:21 KwSelf
+130:25 Dot
+130:26 Ident advance
+130:33 LParen
+130:34 RParen
+130:35 Newline
+131:9 RBrace
+131:10 Newline
+132:5 RBrace
+132:6 Newline
+133:5 KwLet
+133:9 Underscore
+133:11 Assign
+133:13 KwSelf
+133:17 Dot
+133:18 Ident expect
+133:24 LParen
+133:25 Ident TokenKind
+133:34 Dot
+133:35 Ident RParen
+133:41 RParen
+133:42 Question
+133:43 Newline
+134:5 KwReturn
+134:12 KwSelf
+134:16 Dot
+134:17 Ident exprs
+134:22 Dot
+134:23 Ident add
+134:26 LParen
+134:27 Ident Expr
+134:31 Dot
+134:32 Ident Call
+134:36 LParen
+134:37 Ident name
+134:41 Comma
+134:43 Ident args
+134:47 RParen
+134:48 RParen
+134:49 Newline
+135:1 RBrace
+135:2 Newline
+139:1 Doc /// Prints an expression with explicit parentheses.
+140:1 KwPub
+140:5 KwFn
+140:8 Ident show
+140:12 LParen
+140:13 Ident exprs
+140:18 Colon
+140:20 Ident Pool
+140:24 Less
+140:25 Ident Expr
+140:29 Greater
+140:30 Comma
+140:32 Ident id
+140:34 Colon
+140:36 Ident Id
+140:38 Less
+140:39 Ident Expr
+140:43 Greater
+140:44 RParen
+140:46 Arrow
+140:49 Ident Str
+140:53 LBrace
+141:5 KwReturn
+141:12 KwMatch
+141:18 Ident exprs
+141:23 LBracket
+141:24 Ident id
+141:26 RBracket
+141:28 LBrace
+142:9 Ident Expr
+142:13 Dot
+142:14 Ident Int
+142:17 LParen
+142:18 Ident value
+142:23 RParen
+142:25 FatArrow
+142:28 Text "${value}"
+142:38 Comma
+143:9 Ident Expr
+143:13 Dot
+143:14 Ident Name
+143:18 LParen
+143:19 Ident name
+143:23 RParen
+143:25 FatArrow
+143:28 Ident name
+143:32 Dot
+143:33 Ident clone
+143:38 LParen
+143:39 RParen
+143:40 Comma
+144:9 Ident Expr
+144:13 Dot
+144:14 Ident Add
+144:17 LParen
+144:18 Ident left
+144:22 Comma
+144:24 Ident right
+144:29 RParen
+144:31 FatArrow
+144:34 LBrace
+145:13 KwLet
+145:17 Ident a
+145:19 Assign
+145:21 Ident show
+145:25 LParen
+145:26 Ident exprs
+145:31 Comma
+145:33 Ident left
+145:37 RParen
+145:38 Newline
+146:13 KwLet
+146:17 Ident b
+146:19 Assign
+146:21 Ident show
+146:25 LParen
+146:26 Ident exprs
+146:31 Comma
+146:33 Ident right
+146:38 RParen
+146:39 Newline
+147:13 Text "(${a} + ${b})"
+147:28 Newline
+148:9 RBrace
+148:10 Comma
+149:9 Ident Expr
+149:13 Dot
+149:14 Ident Mul
+149:17 LParen
+149:18 Ident left
+149:22 Comma
+149:24 Ident right
+149:29 RParen
+149:31 FatArrow
+149:34 LBrace
+150:13 KwLet
+150:17 Ident a
+150:19 Assign
+150:21 Ident show
+150:25 LParen
+150:26 Ident exprs
+150:31 Comma
+150:33 Ident left
+150:37 RParen
+150:38 Newline
+151:13 KwLet
+151:17 Ident b
+151:19 Assign
+151:21 Ident show
+151:25 LParen
+151:26 Ident exprs
+151:31 Comma
+151:33 Ident right
+151:38 RParen
+151:39 Newline
+152:13 Text "(${a} * ${b})"
+152:28 Newline
+153:9 RBrace
+153:10 Comma
+154:9 Ident Expr
+154:13 Dot
+154:14 Ident Call
+154:18 LParen
+154:19 Ident name
+154:23 Comma
+154:25 Ident args
+154:29 RParen
+154:31 FatArrow
+154:34 LBrace
+155:13 KwVar
+155:17 Ident text
+155:22 Assign
+155:24 Text "${name}("
+155:34 Newline
+156:13 KwFor
+156:17 Ident i
+156:19 KwIn
+156:22 Int 0
+156:23 DotDot
+156:25 Ident args
+156:29 Dot
+156:30 Ident len
+156:33 LParen
+156:34 RParen
+156:36 LBrace
+157:17 KwIf
+157:20 Ident i
+157:22 Greater
+157:24 Int 0
+157:26 LBrace
+158:21 Ident text
+158:25 Dot
+158:26 Ident push_str
+158:34 LParen
+158:35 Text ", "
+158:39 RParen
+158:40 Newline
+159:17 RBrace
+159:18 Newline
+160:17 Ident text
+160:21 Dot
+160:22 Ident push_str
+160:30 LParen
+160:31 Ident show
+160:35 LParen
+160:36 Ident exprs
+160:41 Comma
+160:43 Ident args
+160:47 LBracket
+160:48 Ident i
+160:49 RBracket
+160:50 RParen
+160:51 RParen
+160:52 Newline
+161:13 RBrace
+161:14 Newline
+162:13 Ident text
+162:17 Dot
+162:18 Ident push_str
+162:26 LParen
+162:27 Text ")"
+162:30 RParen
+162:31 Newline
+163:13 Ident text
+163:17 Newline
+164:9 RBrace
+164:10 Comma
+165:5 RBrace
+165:6 Newline
+166:1 RBrace
+166:2 Newline
+170:1 KwFn
+170:4 Ident int_value
+170:13 LParen
+170:14 Ident exprs
+170:19 Colon
+170:21 Ident Pool
+170:25 Less
+170:26 Ident Expr
+170:30 Greater
+170:31 Comma
+170:33 Ident id
+170:35 Colon
+170:37 Ident Id
+170:39 Less
+170:40 Ident Expr
+170:44 Greater
+170:45 RParen
+170:47 Arrow
+170:50 Ident Option
+170:56 Less
+170:57 Ident i64
+170:60 Greater
+170:62 LBrace
+171:5 KwReturn
+171:12 KwMatch
+171:18 Ident exprs
+171:23 LBracket
+171:24 Ident id
+171:26 RBracket
+171:28 LBrace
+172:9 Ident Expr
+172:13 Dot
+172:14 Ident Int
+172:17 LParen
+172:18 Ident value
+172:23 RParen
+172:25 FatArrow
+172:28 Ident Some
+172:32 LParen
+172:33 Ident value
+172:38 RParen
+172:39 Comma
+173:9 Underscore
+173:11 FatArrow
+173:14 Ident None
+173:18 Comma
+174:5 RBrace
+174:6 Newline
+175:1 RBrace
+175:2 Newline
+177:1 KwFn
+177:4 Ident add_ints
+177:12 LParen
+177:13 Ident a
+177:14 Colon
+177:16 Ident Option
+177:22 Less
+177:23 Ident i64
+177:26 Greater
+177:27 Comma
+177:29 Ident b
+177:30 Colon
+177:32 Ident Option
+177:38 Less
+177:39 Ident i64
+177:42 Greater
+177:43 RParen
+177:45 Arrow
+177:48 Ident Option
+177:54 Less
+177:55 Ident i64
+177:58 Greater
+177:60 LBrace
+178:5 KwReturn
+178:12 KwMatch
+178:18 Ident a
+178:20 LBrace
+179:9 Ident Some
+179:13 LParen
+179:14 Ident x
+179:15 RParen
+179:17 FatArrow
+179:20 KwMatch
+179:26 Ident b
+179:28 LBrace
+180:13 Ident Some
+180:17 LParen
+180:18 Ident y
+180:19 RParen
+180:21 FatArrow
+180:24 Ident Some
+180:28 LParen
+180:29 Ident x
+180:31 Plus
+180:33 Ident y
+180:34 RParen
+180:35 Comma
+181:13 Ident None
+181:18 FatArrow
+181:21 Ident None
+181:25 Comma
+182:9 RBrace
+182:10 Comma
+183:9 Ident None
+183:14 FatArrow
+183:17 Ident None
+183:21 Comma
+184:5 RBrace
+184:6 Newline
+185:1 RBrace
+185:2 Newline
+189:1 KwFn
+189:4 Ident call_args
+189:13 LParen
+189:14 Ident exprs
+189:19 Colon
+189:21 Ident Pool
+189:25 Less
+189:26 Ident Expr
+189:30 Greater
+189:31 Comma
+189:33 Ident id
+189:35 Colon
+189:37 Ident Id
+189:39 Less
+189:40 Ident Expr
+189:44 Greater
+189:45 RParen
+189:47 Arrow
+189:50 Ident Vec
+189:53 Less
+189:54 Ident Id
+189:56 Less
+189:57 Ident Expr
+189:61 Greater
+189:62 Greater
+189:64 LBrace
+190:5 KwReturn
+190:12 KwMatch
+190:18 Ident exprs
+190:23 LBracket
+190:24 Ident id
+190:26 RBracket
+190:28 LBrace
+191:9 Ident Expr
+191:13 Dot
+191:14 Ident Call
+191:18 LParen
+191:19 Underscore
+191:20 Comma
+191:22 Ident args
+191:26 RParen
+191:28 FatArrow
+191:31 Ident args
+191:35 Dot
+191:36 Ident clone
+191:41 LParen
+191:42 RParen
+191:43 Comma
+192:9 Underscore
+192:11 FatArrow
+192:14 LBracket
+192:15 RBracket
+192:16 Comma
+193:5 RBrace
+193:6 Newline
+194:1 RBrace
+194:2 Newline
+196:1 Doc /// Folds the sum of two integers into one integer, modifying the tree in place.
+197:1 KwPub
+197:5 KwFn
+197:8 Ident fold
+197:12 LParen
+197:13 KwMut
+197:17 Ident exprs
+197:22 Colon
+197:24 Ident Pool
+197:28 Less
+197:29 Ident Expr
+197:33 Greater
+197:34 Comma
+197:36 Ident id
+197:38 Colon
+197:40 Ident Id
+197:42 Less
+197:43 Ident Expr
+197:47 Greater
+197:48 RParen
+197:50 LBrace
+198:5 KwMatch
+198:11 Ident exprs
+198:16 LBracket
+198:17 Ident id
+198:19 RBracket
+198:21 LBrace
+199:9 Ident Expr
+199:13 Dot
+199:14 Ident Add
+199:17 LParen
+199:18 Ident left
+199:22 Comma
+199:24 Ident right
+199:29 RParen
+199:31 FatArrow
+199:34 LBrace
+201:13 Ident fold
+201:17 LParen
+201:18 KwMut
+201:22 Ident exprs
+201:27 Comma
+201:29 Ident left
+201:33 RParen
+201:34 Newline
+202:13 Ident fold
+202:17 LParen
+202:18 KwMut
+202:22 Ident exprs
+202:27 Comma
+202:29 Ident right
+202:34 RParen
+202:35 Newline
+203:13 KwMatch
+203:19 Ident add_ints
+203:27 LParen
+203:28 Ident int_value
+203:37 LParen
+203:38 Ident exprs
+203:43 Comma
+203:45 Ident left
+203:49 RParen
+203:50 Comma
+203:52 Ident int_value
+203:61 LParen
+203:62 Ident exprs
+203:67 Comma
+203:69 Ident right
+203:74 RParen
+203:75 RParen
+203:77 LBrace
+204:17 Ident Some
+204:21 LParen
+204:22 Ident value
+204:27 RParen
+204:29 FatArrow
+204:32 LBrace
+205:21 Ident exprs
+205:26 LBracket
+205:27 Ident id
+205:29 RBracket
+205:31 Assign
+205:33 Ident Expr
+205:37 Dot
+205:38 Ident Int
+205:41 LParen
+205:42 Ident value
+205:47 RParen
+205:48 Newline
+206:17 RBrace
+206:18 Comma
+207:17 Ident None
+207:22 FatArrow
+207:25 LBrace
+207:26 RBrace
+207:27 Comma
+208:13 RBrace
+208:14 Newline
+209:9 RBrace
+209:10 Comma
+210:9 Ident Expr
+210:13 Dot
+210:14 Ident Mul
+210:17 LParen
+210:18 Ident left
+210:22 Comma
+210:24 Ident right
+210:29 RParen
+210:31 FatArrow
+210:34 LBrace
+211:13 Ident fold
+211:17 LParen
+211:18 KwMut
+211:22 Ident exprs
+211:27 Comma
+211:29 Ident left
+211:33 RParen
+211:34 Newline
+212:13 Ident fold
+212:17 LParen
+212:18 KwMut
+212:22 Ident exprs
+212:27 Comma
+212:29 Ident right
+212:34 RParen
+212:35 Newline
+213:9 RBrace
+213:10 Comma
+214:9 Ident Expr
+214:13 Dot
+214:14 Ident Int
+214:17 LParen
+214:18 Underscore
+214:19 RParen
+214:21 Pipe
+214:23 Ident Expr
+214:27 Dot
+214:28 Ident Name
+214:32 LParen
+214:33 Underscore
+214:34 RParen
+214:36 Pipe
+214:38 Ident Expr
+214:42 Dot
+214:43 Ident Call
+214:47 LParen
+214:48 Underscore
+214:49 Comma
+214:51 Underscore
+214:52 RParen
+214:54 FatArrow
+214:57 LBrace
+214:58 RBrace
+214:59 Comma
+215:5 RBrace
+215:6 Newline
+216:5 KwFor
+216:9 Ident arg
+216:13 KwIn
+216:16 Ident call_args
+216:25 LParen
+216:26 Ident exprs
+216:31 Comma
+216:33 Ident id
+216:35 RParen
+216:37 LBrace
+217:9 Ident fold
+217:13 LParen
+217:14 KwMut
+217:18 Ident exprs
+217:23 Comma
+217:25 Ident arg
+217:28 RParen
+217:29 Newline
+218:5 RBrace
+218:6 Newline
+219:1 RBrace
+219:2 Newline
+223:1 KwTest
+223:6 Text "product binds tighter than sum"
+223:39 LBrace
+224:5 KwLet
+224:9 Ident source
+224:16 Assign
+224:18 Text "1 + 2 * x"
+224:29 Newline
+225:5 KwVar
+225:9 Ident p
+225:11 Assign
+225:13 Ident parser_for
+225:23 LParen
+225:24 Ident lexer
+225:29 Dot
+225:30 Ident tokenize
+225:38 LParen
+225:39 Ident source
+225:45 RParen
+225:46 Question
+225:47 RParen
+225:48 Newline
+226:5 KwLet
+226:9 Ident root
+226:14 Assign
+226:16 Ident p
+226:17 Dot
+226:18 Ident parse_expr
+226:28 LParen
+226:29 Ident source
+226:35 RParen
+226:36 Question
+226:37 Newline
+227:5 KwAssert
+227:12 Ident show
+227:16 LParen
+227:17 Ident p
+227:18 Dot
+227:19 Ident exprs
+227:24 Comma
+227:26 Ident root
+227:30 RParen
+227:32 Eq
+227:35 Text "(1 + (2 * x))"
+227:50 Newline
+228:1 RBrace
+228:2 Newline
+230:1 KwTest
+230:6 Text "call with arguments"
+230:28 LBrace
+231:5 KwLet
+231:9 Ident source
+231:16 Assign
+231:18 Text "f(a, b + 1)"
+231:31 Newline
+232:5 KwVar
+232:9 Ident p
+232:11 Assign
+232:13 Ident parser_for
+232:23 LParen
+232:24 Ident lexer
+232:29 Dot
+232:30 Ident tokenize
+232:38 LParen
+232:39 Ident source
+232:45 RParen
+232:46 Question
+232:47 RParen
+232:48 Newline
+233:5 KwLet
+233:9 Ident root
+233:14 Assign
+233:16 Ident p
+233:17 Dot
+233:18 Ident parse_expr
+233:28 LParen
+233:29 Ident source
+233:35 RParen
+233:36 Question
+233:37 Newline
+234:5 KwAssert
+234:12 Ident show
+234:16 LParen
+234:17 Ident p
+234:18 Dot
+234:19 Ident exprs
+234:24 Comma
+234:26 Ident root
+234:30 RParen
+234:32 Eq
+234:35 Text "f(a, (b + 1))"
+234:50 Newline
+235:1 RBrace
+235:2 Newline
+237:1 KwTest
+237:6 Text "constants are folded in place"
+237:38 LBrace
+238:5 KwLet
+238:9 Ident source
+238:16 Assign
+238:18 Text "f(1 + 2, y)"
+238:31 Newline
+239:5 KwVar
+239:9 Ident p
+239:11 Assign
+239:13 Ident parser_for
+239:23 LParen
+239:24 Ident lexer
+239:29 Dot
+239:30 Ident tokenize
+239:38 LParen
+239:39 Ident source
+239:45 RParen
+239:46 Question
+239:47 RParen
+239:48 Newline
+240:5 KwLet
+240:9 Ident root
+240:14 Assign
+240:16 Ident p
+240:17 Dot
+240:18 Ident parse_expr
+240:28 LParen
+240:29 Ident source
+240:35 RParen
+240:36 Question
+240:37 Newline
+241:5 Ident fold
+241:9 LParen
+241:10 KwMut
+241:14 Ident p
+241:15 Dot
+241:16 Ident exprs
+241:21 Comma
+241:23 Ident root
+241:27 RParen
+241:28 Newline
+242:5 KwAssert
+242:12 Ident show
+242:16 LParen
+242:17 Ident p
+242:18 Dot
+242:19 Ident exprs
+242:24 Comma
+242:26 Ident root
+242:30 RParen
+242:32 Eq
+242:35 Text "f(3, y)"
+242:44 Newline
+243:1 RBrace
+243:2 Newline
+245:1 KwTest
+245:6 Text "missing parenthesis fails"
+245:34 LBrace
+246:5 KwLet
+246:9 Ident source
+246:16 Assign
+246:18 Text "(1 + 2"
+246:26 Newline
+247:5 KwVar
+247:9 Ident p
+247:11 Assign
+247:13 Ident parser_for
+247:23 LParen
+247:24 Ident lexer
+247:29 Dot
+247:30 Ident tokenize
+247:38 LParen
+247:39 Ident source
+247:45 RParen
+247:46 Question
+247:47 RParen
+247:48 Newline
+248:5 KwLet
+248:9 Ident outcome
+248:17 Assign
+248:19 KwTry
+248:23 Ident p
+248:24 Dot
+248:25 Ident parse_expr
+248:35 LParen
+248:36 Ident source
+248:42 RParen
+248:43 Newline
+249:5 KwAssert
+249:12 Ident outcome
+249:19 Dot
+249:20 Ident is_err
+249:26 LParen
+249:27 RParen
+249:28 Newline
+250:1 RBrace
+250:2 Newline
+251:1 Eof

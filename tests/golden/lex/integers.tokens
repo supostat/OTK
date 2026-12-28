@@ -1,0 +1,12 @@
+1:1 Int 0
+1:3 Int 42
+1:5 Newline
+2:1 Int 0x2A
+2:6 Int 0xff
+2:11 Int 0x0
+2:14 Newline
+3:1 Int 18446744073709551615
+3:21 Newline
+4:1 Int 0xFFFFFFFFFFFFFFFF
+4:19 Newline
+5:1 Eof

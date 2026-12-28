@@ -1,0 +1,8 @@
+1:1 Text "${a}"
+1:8 Text "${user.name.first}"
+1:28 Newline
+2:1 Text "a ${b} c ${d.e}${self.f}"
+2:27 Newline
+3:1 Text "\${ "
+3:7 Newline
+4:1 Eof

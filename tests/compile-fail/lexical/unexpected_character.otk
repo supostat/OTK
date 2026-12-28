@@ -1,0 +1,4 @@
+fn main() -> i64 {
+    let value = 1 # 2 // expect-error: E0001
+    return 0
+}

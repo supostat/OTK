@@ -1,0 +1,29 @@
+1:1 Ident f
+1:2 LParen
+2:5 Ident a
+3:5 Ident b
+4:1 RParen
+4:2 Newline
+5:1 LBracket
+6:5 Int 1
+7:5 Int 2
+8:1 RBracket
+8:2 Newline
+9:1 Ident g
+9:2 LParen
+9:3 Ident h
+9:4 LBracket
+10:5 Int 0
+11:1 RBracket
+11:2 Comma
+11:4 LBrace
+12:5 Ident x
+12:6 Newline
+13:5 Ident y
+13:6 Newline
+14:1 RBrace
+15:1 RParen
+15:2 Newline
+16:1 Ident z
+16:2 Newline
+17:1 Eof

@@ -1,0 +1,6 @@
+2:1 Doc /// First line.
+3:1 Doc /// Вторая строка.
+4:1 KwPub
+4:26 Newline
+6:1 Doc ///
+7:1 Eof

@@ -1,0 +1,4 @@
+// comment Ã( // expect-error: E0008
+fn main() -> i64 {
+    return 0
+}

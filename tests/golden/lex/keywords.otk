@@ -1,0 +1,4 @@
+fn pub struct enum type const import test
+let var mut move return fail try
+if else match while for in break continue
+assert where true false self

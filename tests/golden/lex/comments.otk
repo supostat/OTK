@@ -1,0 +1,6 @@
+// comment
+/// First line.
+/// Вторая строка.
+pub // comment after code
+//
+///

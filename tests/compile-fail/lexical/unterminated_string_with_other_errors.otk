@@ -1,0 +1,4 @@
+fn main() -> i64 {
+    let value = "\q ${ // expect-error: E0002
+    return 0
+}

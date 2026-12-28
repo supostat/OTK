@@ -1,1 +1,16 @@
+pub mod command;
 pub mod command_line;
+pub mod diagnostic;
+pub mod diagnostic_code;
+pub mod fix;
+pub mod json_text;
+pub mod lexed_source;
+pub mod lexer;
+pub mod position;
+pub mod source_file;
+pub mod source_reader;
+pub mod span;
+pub mod text_segment;
+pub mod token;
+pub mod token_dump;
+pub mod token_kind;

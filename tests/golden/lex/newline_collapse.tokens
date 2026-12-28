@@ -1,0 +1,7 @@
+1:1 Ident a
+1:2 Newline
+4:1 Ident b
+4:13 Newline
+8:1 Ident c
+8:2 Newline
+9:1 Eof

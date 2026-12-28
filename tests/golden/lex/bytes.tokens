@@ -1,0 +1,13 @@
+1:1 Byte 'a'
+1:5 Byte ' '
+1:9 Byte '"'
+1:13 Byte '$'
+1:16 Newline
+2:1 Byte '\n'
+2:6 Byte '\t'
+2:11 Byte '\r'
+2:16 Byte '\0'
+2:21 Byte '\\'
+2:26 Byte '\''
+2:30 Newline
+3:1 Eof

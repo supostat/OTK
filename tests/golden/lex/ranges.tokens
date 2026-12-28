@@ -1,0 +1,15 @@
+1:1 Int 0
+1:2 DotDot
+1:4 Ident n
+1:6 Int 1
+1:7 DotDot
+1:9 Int 2
+1:11 Float 1.5
+1:14 DotDot
+1:16 Float 2.5
+1:19 Newline
+2:1 Int 1
+2:2 Dot
+2:3 Ident max
+2:6 Newline
+3:1 Eof

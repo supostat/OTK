@@ -1,0 +1,58 @@
+1:1 Ident a
+1:3 PipePipe
+2:1 Ident a
+2:3 AmpAmp
+3:1 Ident a
+3:3 Eq
+4:1 Ident a
+4:3 NotEq
+5:1 Ident a
+5:3 Less
+6:1 Ident a
+6:3 LessEq
+7:1 Ident a
+7:3 Greater
+8:1 Ident a
+8:3 GreaterEq
+9:1 Ident a
+9:3 Plus
+10:1 Ident a
+10:3 Minus
+11:1 Ident a
+11:3 Star
+12:1 Ident a
+12:3 Slash
+13:1 Ident a
+13:3 Percent
+14:1 Ident a
+14:3 DotDot
+15:1 Ident a
+15:3 Comma
+16:1 Ident a
+16:3 Assign
+17:1 Ident a
+17:3 FatArrow
+18:1 Ident a
+18:3 Arrow
+19:1 Ident a
+19:3 Colon
+20:1 Ident a
+20:3 Dot
+21:1 Ident a
+21:3 Pipe
+22:1 Ident a
+22:3 LBrace
+23:1 Ident a
+23:3 Plus
+25:1 Ident a
+25:2 Newline
+26:1 RBrace
+26:2 Newline
+27:1 Ident a
+27:2 Question
+27:3 Newline
+28:1 KwReturn
+28:7 Newline
+29:1 Ident a
+29:2 Newline
+30:1 Eof

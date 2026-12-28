@@ -1,0 +1,29 @@
+a ||
+a &&
+a ==
+a !=
+a <
+a <=
+a >
+a >=
+a +
+a -
+a *
+a /
+a %
+a ..
+a ,
+a =
+a =>
+a ->
+a :
+a .
+a |
+a {
+a + // comment
+
+a
+}
+a?
+return
+a
