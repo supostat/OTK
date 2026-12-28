@@ -6,7 +6,6 @@
         (name a)
         (arm (any) (block))
         (arm (int 42) (block))
-        (arm (float 1.5) (block))
         (arm (byte 'a') (block))
         (arm (text "fn") (block))
         (arm (bool true) (block))

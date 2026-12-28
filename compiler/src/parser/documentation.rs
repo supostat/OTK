@@ -57,17 +57,6 @@ impl Parser {
 }
 
 pub(super) fn misplaced_documentation(source: &SourceFile, start: usize) -> SyntaxError {
-    let line = source.line_of(start);
-    let occurrences = source.line_text(line).matches(DOCUMENTATION_START).count();
-    let fix = if occurrences == 1 {
-        Some(Fix {
-            line,
-            replace: String::from(DOCUMENTATION_START),
-            with: String::from(COMMENT_START),
-        })
-    } else {
-        None
-    };
     SyntaxError {
         code: DiagnosticCode::MisplacedDocumentation,
         offset: start,
@@ -75,6 +64,11 @@ pub(super) fn misplaced_documentation(source: &SourceFile, start: usize) -> Synt
             "misplaced documentation comment: it stands on its own line before a declaration, \
              a struct field or an enum variant",
         ),
-        fix,
+        fix: Fix::of_single_occurrence(
+            source,
+            source.line_of(start),
+            DOCUMENTATION_START,
+            COMMENT_START,
+        ),
     }
 }

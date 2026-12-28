@@ -5,6 +5,5 @@
       (match
         (name a)
         (arm (unary - (int 1)) (block))
-        (arm (unary - (float 2.5)) (block))
         (arm (alternatives (unary - (int 1)) (int 0) (int 1)) (block))
         (arm (alternatives (variant-pattern b) (unary - (int 0x2A))) (block))))))

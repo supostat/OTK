@@ -436,12 +436,9 @@ fn pattern_node(source: &SourceFile, tree: &SyntaxTree, pattern: &Pattern) -> Du
     match &pattern.kind {
         PatternKind::Anything => DumpNode::new("any"),
         PatternKind::Literal(literal) => literal_node(source, literal, pattern.span),
-        PatternKind::NegativeLiteral {
-            literal,
-            literal_span,
-        } => DumpNode::new("unary")
+        PatternKind::NegativeInteger { integer } => DumpNode::new("unary")
             .atom(UnaryOperator::Negate.symbol())
-            .node(literal_node(source, literal, *literal_span)),
+            .node(literal_node(source, &Literal::Integer, *integer)),
         PatternKind::Variant { path, bindings } => {
             let mut node = DumpNode::new("variant-pattern").atom(&source.dotted_text(path));
             for binding in bindings {

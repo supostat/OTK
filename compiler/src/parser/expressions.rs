@@ -80,7 +80,7 @@ impl Parser {
         let start = self.start();
         let deepest_nesting_before = self.begin_chain();
         let mut left = self.parse_unary(source)?;
-        while let Some(operator) = BinaryOperator::of_token(self.kind())
+        while let Some(operator) = self.binary_operator()
             && operator.precedence() >= lowest_precedence
         {
             self.extend_chain(BINARY_CHAIN, self.start())?;
@@ -102,6 +102,14 @@ impl Parser {
         }
         self.end_chain(deepest_nesting_before);
         Ok(left)
+    }
+
+    fn binary_operator(&self) -> Option<BinaryOperator> {
+        if self.compound_operator().is_some() {
+            None
+        } else {
+            BinaryOperator::of_token(self.kind())
+        }
     }
 
     fn reject_chained_comparison(&self) -> Result<(), SyntaxError> {

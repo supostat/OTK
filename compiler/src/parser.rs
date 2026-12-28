@@ -1,3 +1,4 @@
+mod compound_assignment;
 mod declarations;
 mod documentation;
 mod expressions;
@@ -12,6 +13,7 @@ use std::mem;
 use crate::diagnostic::Diagnostic;
 use crate::diagnostic_code::DiagnosticCode;
 use crate::lexed_source::LexedSource;
+use crate::parser::compound_assignment::compound_assignment;
 use crate::parser::documentation::misplaced_documentation;
 use crate::source_file::SourceFile;
 use crate::span::Span;
@@ -165,6 +167,9 @@ impl Parser {
     fn unexpected(&self, source: &SourceFile, expected: &str) -> SyntaxError {
         if self.is_at_misplaced_documentation(source) {
             return misplaced_documentation(source, self.start());
+        }
+        if let Some(operator) = self.compound_operator() {
+            return compound_assignment(operator, self.start());
         }
         let found = match self.kind() {
             TokenKind::Newline => String::from("the end of the line"),

@@ -1,4 +1,5 @@
 use otk0::diagnostic::Diagnostic;
+use otk0::fix::Fix;
 use otk0::lexer::lex;
 use otk0::parser::parse;
 use otk0::source_file::SourceFile;
@@ -50,6 +51,10 @@ fn conditional(else_ifs: usize) -> String {
     constant_with(&format!("if a {{}}{}", " else if a {}".repeat(else_ifs)))
 }
 
+fn body_with(statement: &str) -> String {
+    format!("fn f() {{\n    {statement}\n}}\n")
+}
+
 fn assert_too_deep(text: &str, construct: &str) {
     let diagnostics = diagnostics_of(text);
     assert_eq!(diagnostics.len(), 1, "{diagnostics:?}");
@@ -89,6 +94,7 @@ fn errors_point_at_their_columns() {
             ("E0101", 2, 17),
         ),
         ("fn f() {\n    match a { -c => c }\n}\n", ("E0101", 2, 16)),
+        ("fn f() {\n    a.b += 1\n}\n", ("E0112", 2, 9)),
     ];
     for (text, place) in cases {
         assert_eq!(places_of(text), [place], "{text}");
@@ -149,15 +155,15 @@ fn unexpected_tokens_name_what_was_expected_and_what_was_found() {
         ),
         (
             &function_with_pattern("-\"c\""),
-            "expected a number after `-`, found a string",
+            "expected an integer after `-`, found a string",
         ),
         (
             &function_with_pattern("--1"),
-            "expected a number after `-`, found `-`",
+            "expected an integer after `-`, found `-`",
         ),
         (
             &function_with_pattern("1 | -c"),
-            "expected a number after `-`, found `c`",
+            "expected an integer after `-`, found `c`",
         ),
     ];
     for (text, message) in cases {
@@ -289,6 +295,102 @@ fn imports_after_something_that_is_no_declaration_are_not_misplaced() {
         places_of("/// Text.\nimport a\nimport b\n"),
         [("E0110", 1, 1)]
     );
+}
+
+#[test]
+fn a_compound_assignment_is_rewritten_as_a_plain_one() {
+    let cases = [
+        ("x += 1", "x = x + 1"),
+        ("x -= y", "x = x - y"),
+        ("x *= a + b", "x = x * (a + b)"),
+        ("x /= a * b", "x = x / (a * b)"),
+        ("x %= -a", "x = x % -a"),
+        ("x += (a + b)", "x = x + (a + b)"),
+        ("x += try f()", "x = x + (try f())"),
+        ("x += f(a + b)", "x = x + f(a + b)"),
+        (
+            "x += if a { 1 } else { 2 }",
+            "x = x + if a { 1 } else { 2 }",
+        ),
+        ("a.b[(i + 1)] -= 1", "a.b[(i + 1)] = a.b[(i + 1)] - 1"),
+    ];
+    for (compound, plain) in cases {
+        let text = body_with(&format!("{compound} // why"));
+        let diagnostics = diagnostics_of(&text);
+        assert_eq!(diagnostics.len(), 1, "{text}{diagnostics:?}");
+        assert_eq!(diagnostics[0].code.code(), "E0112", "{text}");
+        let fix = Fix {
+            line: 2,
+            replace: String::from(compound),
+            with: String::from(plain),
+        };
+        assert_eq!(diagnostics[0].fix, Some(fix), "{text}");
+        assert_eq!(places_of(&text.replace(compound, plain)), [], "{plain}");
+    }
+}
+
+#[test]
+fn a_compound_assignment_that_cannot_be_rewritten_has_no_fix() {
+    let cases = [
+        ("x += f(\n        1,\n    )", 7),
+        ("v[f()] += 1", 12),
+        ("v[if a { f() } else { 1 }] += 1", 32),
+        ("f().a += 1", 11),
+        ("a + b += 1", 11),
+        ("if a { x += 1 } else { x += 1 }", 14),
+        ("if a { x += 1 } else { xx += 1 }", 14),
+        ("x +=", 7),
+        ("x += f(,)", 7),
+        ("x += 1 y", 7),
+        ("x += 1 // x += 10", 7),
+        ("match a { 1 => x += 1, }", 22),
+        ("while x += 1 {}", 13),
+        ("let x += 1", 11),
+        ("(x += 1)", 8),
+    ];
+    for (statement, column) in cases {
+        let text = body_with(statement);
+        assert_eq!(places_of(&text), [("E0112", 2, column)], "{text}");
+        assert_eq!(diagnostics_of(&text)[0].fix, None, "{text}");
+    }
+}
+
+#[test]
+fn the_code_around_a_compound_assignment_does_not_hide_its_fix() {
+    for statement in ["f()\n    x += 1", "if a { x += 1 }"] {
+        let diagnostics = diagnostics_of(&body_with(statement));
+        assert_eq!(diagnostics.len(), 1, "{diagnostics:?}");
+        assert!(diagnostics[0].fix.is_some(), "{diagnostics:?}");
+    }
+}
+
+#[test]
+fn only_an_arithmetic_operator_that_touches_the_equals_sign_is_compound() {
+    for statement in ["x + = 1", "x &&= 1", "x ||= 1"] {
+        assert_eq!(places_of(&body_with(statement)), [("E0101", 2, 9)]);
+    }
+}
+
+#[test]
+fn literals_that_are_no_patterns_are_named() {
+    let float = "a float literal is not a pattern; compare the value in an `if`";
+    let interpolation =
+        "a string with an interpolation is not a pattern; compare the value in an `if`";
+    let cases = [
+        ("3.5", 15, float),
+        ("-3.5", 15, float),
+        ("1 | - 3.5", 19, float),
+        ("\"x${y}\"", 15, interpolation),
+    ];
+    for (pattern, column, message) in cases {
+        let text = function_with_pattern(pattern);
+        assert_eq!(places_of(&text), [("E0113", 2, column)], "{text}");
+        assert_eq!(message_of(&text), message, "{text}");
+    }
+    for pattern in ["C(3.5)", "C(-3.5)", "C(\"x${y}\")"] {
+        let text = function_with_pattern(pattern);
+        assert_eq!(places_of(&text), [("E0104", 2, 17)], "{text}");
+    }
 }
 
 #[test]

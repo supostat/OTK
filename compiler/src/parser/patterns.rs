@@ -8,7 +8,11 @@ use crate::syntax::match_arm::MatchArm;
 use crate::syntax::pattern::Pattern;
 use crate::syntax::pattern_kind::PatternKind;
 use crate::syntax_error::SyntaxError;
+use crate::text_segment::TextSegment;
 use crate::token_kind::TokenKind;
+
+const FLOAT_LITERAL: &str = "a float literal";
+const INTERPOLATED_STRING: &str = "a string with an interpolation";
 
 impl Parser {
     pub(super) fn parse_match_arm(&mut self, source: &SourceFile) -> Result<MatchArm, SyntaxError> {
@@ -39,8 +43,9 @@ impl Parser {
         let kind = if self.consume(TokenKind::Underscore) {
             PatternKind::Anything
         } else if self.consume(TokenKind::Minus) {
-            self.parse_literal_after_minus(source)?
+            self.parse_integer_after_minus(source, start)?
         } else if let Some(literal) = self.parse_literal() {
+            reject_literal_that_is_no_pattern(&literal, start)?;
             PatternKind::Literal(literal)
         } else {
             self.parse_variant_pattern(source, expected)?
@@ -51,19 +56,18 @@ impl Parser {
         })
     }
 
-    fn parse_literal_after_minus(
+    fn parse_integer_after_minus(
         &mut self,
         source: &SourceFile,
+        minus: usize,
     ) -> Result<PatternKind, SyntaxError> {
-        let literal = match self.kind() {
-            TokenKind::Int => Literal::Integer,
-            TokenKind::Float => Literal::Float,
-            _ => return Err(self.unexpected(source, "a number after `-`")),
-        };
-        Ok(PatternKind::NegativeLiteral {
-            literal,
-            literal_span: self.advance().span,
-        })
+        if self.kind() == TokenKind::Float {
+            return Err(invalid_pattern_literal(FLOAT_LITERAL, minus));
+        }
+        let integer = self
+            .expect(source, TokenKind::Int, "an integer after `-`")?
+            .span;
+        Ok(PatternKind::NegativeInteger { integer })
     }
 
     fn parse_variant_pattern(
@@ -140,5 +144,30 @@ impl Parser {
             | TokenKind::KwFalse => true,
             _ => false,
         }
+    }
+}
+
+fn reject_literal_that_is_no_pattern(literal: &Literal, offset: usize) -> Result<(), SyntaxError> {
+    match literal {
+        Literal::Float => Err(invalid_pattern_literal(FLOAT_LITERAL, offset)),
+        Literal::Text(segments) if has_interpolation(segments) => {
+            Err(invalid_pattern_literal(INTERPOLATED_STRING, offset))
+        }
+        _ => Ok(()),
+    }
+}
+
+fn has_interpolation(segments: &[TextSegment]) -> bool {
+    segments
+        .iter()
+        .any(|segment| matches!(segment, TextSegment::Path(_)))
+}
+
+fn invalid_pattern_literal(literal: &str, offset: usize) -> SyntaxError {
+    SyntaxError {
+        code: DiagnosticCode::InvalidPatternLiteral,
+        offset,
+        message: format!("{literal} is not a pattern; compare the value in an `if`"),
+        fix: None,
     }
 }

@@ -232,6 +232,28 @@ fn check_offers_to_turn_misplaced_documentation_into_a_comment() {
 }
 
 #[test]
+fn check_offers_to_write_a_compound_assignment_as_a_plain_one() {
+    let text = "fn f() {\n    x += 1\n}\n\nfn g() {\n    x *= a + b\n}\n";
+    let directory = directory_with("compound_assignment_fix", &[("a.otk", text)]);
+    let lines = concat!(
+        r#"{"code":"E0112","kind":"compound_assignment","severity":"error","file":"a.otk","#,
+        r#""line":2,"col":7,"message":"there is no `+=`: OTK has plain assignment only","#,
+        r#""fix":{"line":2,"replace":"x += 1","with":"x = x + 1"}}"#,
+        "\n",
+        r#"{"code":"E0112","kind":"compound_assignment","severity":"error","file":"a.otk","#,
+        r#""line":6,"col":7,"message":"there is no `*=`: OTK has plain assignment only","#,
+        r#""fix":{"line":6,"replace":"x *= a + b","with":"x = x * (a + b)"}}"#,
+        "\n",
+    );
+    assert_output(
+        &run_in(&directory, &["check", "a.otk", "--json"]),
+        1,
+        lines,
+        "",
+    );
+}
+
+#[test]
 fn misplaced_documentation_has_no_fix_when_its_line_holds_three_slashes_twice() {
     for comment in ["/// Text. ///", "/// See //// above."] {
         let text = format!("fn f() {{\n    {comment}\n}}\n");

@@ -69,6 +69,8 @@ fn codes_and_kinds_are_permanent() {
             ("E0109", "invalid_assignment_target"),
             ("E0110", "misplaced_documentation"),
             ("E0111", "nesting_too_deep"),
+            ("E0112", "compound_assignment"),
+            ("E0113", "invalid_pattern_literal"),
         ]
     );
 }

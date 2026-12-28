@@ -6,9 +6,8 @@ use crate::syntax::literal::Literal;
 pub enum PatternKind {
     Anything,
     Literal(Literal),
-    NegativeLiteral {
-        literal: Literal,
-        literal_span: Span,
+    NegativeInteger {
+        integer: Span,
     },
     Variant {
         path: Vec<Span>,

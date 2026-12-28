@@ -43,4 +43,6 @@ catalogue_of_codes! {
     InvalidAssignmentTarget = "E0109" "invalid_assignment_target",
     MisplacedDocumentation = "E0110" "misplaced_documentation",
     NestingTooDeep = "E0111" "nesting_too_deep",
+    CompoundAssignment = "E0112" "compound_assignment",
+    InvalidPatternLiteral = "E0113" "invalid_pattern_literal",
 }

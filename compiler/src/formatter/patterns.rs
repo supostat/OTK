@@ -12,9 +12,9 @@ impl Layout {
             PatternKind::Anything | PatternKind::Literal(_) => {
                 self.text(source.text_of(pattern.span));
             }
-            PatternKind::NegativeLiteral { literal_span, .. } => {
+            PatternKind::NegativeInteger { integer } => {
                 self.text(UnaryOperator::Negate.symbol());
-                self.text(source.text_of(*literal_span));
+                self.text(source.text_of(*integer));
             }
             PatternKind::Variant { path, bindings } => {
                 self.text(&source.dotted_text(path));

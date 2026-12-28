@@ -129,6 +129,9 @@ impl Parser {
         source: &SourceFile,
     ) -> Result<StatementKind, SyntaxError> {
         let expression = self.parse_expression(source)?;
+        if let Some(operator) = self.compound_operator() {
+            return Err(self.reject_compound_assignment(source, expression, operator));
+        }
         if self.kind() != TokenKind::Assign {
             return Ok(StatementKind::Expression(expression));
         }
@@ -145,7 +148,7 @@ impl Parser {
         })
     }
 
-    fn is_place(&self, expression: ExpressionId) -> bool {
+    pub(super) fn is_place(&self, expression: ExpressionId) -> bool {
         let mut base = expression;
         loop {
             match self.tree.expression(base).kind {

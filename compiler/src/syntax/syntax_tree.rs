@@ -2,6 +2,7 @@ use crate::span::Span;
 use crate::syntax::declaration::Declaration;
 use crate::syntax::expression::Expression;
 use crate::syntax::expression_id::ExpressionId;
+use crate::syntax::expression_kind::ExpressionKind;
 use crate::syntax::import::Import;
 use crate::syntax::statement::Statement;
 use crate::syntax::statement_id::StatementId;
@@ -37,6 +38,17 @@ impl SyntaxTree {
         self.comments
             .get(next)
             .is_some_and(|comment| comment.start < span.end)
+    }
+
+    pub fn has_call_within(&self, span: Span) -> bool {
+        self.expressions
+            .iter()
+            .rev()
+            .take_while(|expression| expression.span.start >= span.start)
+            .any(|expression| {
+                expression.span.end <= span.end
+                    && matches!(expression.kind, ExpressionKind::Call { .. })
+            })
     }
 
     pub fn add_expression(&mut self, expression: Expression) -> ExpressionId {

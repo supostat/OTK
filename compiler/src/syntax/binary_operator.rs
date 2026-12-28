@@ -59,6 +59,10 @@ impl BinaryOperator {
         self.precedence() == BinaryOperator::COMPARISON_PRECEDENCE
     }
 
+    pub fn is_arithmetic(self) -> bool {
+        self.precedence() > BinaryOperator::COMPARISON_PRECEDENCE
+    }
+
     pub fn symbol(self) -> &'static str {
         match self {
             BinaryOperator::Or => "||",
