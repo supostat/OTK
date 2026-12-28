@@ -1,3 +1,4 @@
+pub mod built_in_generic_type;
 pub mod command;
 pub mod command_line;
 pub mod diagnostic;

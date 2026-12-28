@@ -107,6 +107,39 @@ fn unexpected_tokens_name_what_was_expected_and_what_was_found() {
 }
 
 #[test]
+fn a_type_with_arguments_ends_a_line_like_a_type_without_them() {
+    let places = [
+        ("fn f() -> TYPE\n{\n}\n", ("E0101", 1)),
+        ("const A: TYPE\n= 1\n", ("E0101", 1)),
+        ("fn f() {\n    let a: TYPE\n    = 1\n}\n", ("E0101", 2)),
+        ("fn f() {\n    var a: TYPE\n    = 1\n}\n", ("E0101", 2)),
+        ("type A = TYPE\nwhere self > 0\n", ("E0101", 1)),
+        ("struct A {\n    a: TYPE\n    b: i64,\n}\n", ("E0101", 2)),
+        ("fn f() {\n    let a = TYPE\n    (b) = 1\n}\n", ("E0109", 3)),
+        ("fn f() {\n    let a = TYPE\n    [b] = 1\n}\n", ("E0109", 3)),
+        ("fn f() {\n    let a = TYPE\n    -b = 1\n}\n", ("E0109", 3)),
+    ];
+    for (text, (code, line)) in places {
+        let message = message_of(&text.replace("TYPE", "i64"));
+        for type_name in ["i64", "Vec<i64>", "Map<Str, Vec<i64>>"] {
+            let text = text.replace("TYPE", type_name);
+            let diagnostics = diagnostics_of(&text);
+            assert_eq!(diagnostics.len(), 1, "{text}{diagnostics:?}");
+            assert_eq!(diagnostics[0].code.code(), code, "{text}");
+            assert_eq!(diagnostics[0].line, line, "{text}");
+            assert_eq!(diagnostics[0].message, message, "{text}");
+        }
+    }
+}
+
+#[test]
+fn a_type_with_its_closing_bracket_on_its_own_line_ends_that_line() {
+    let text = "fn f() -> Vec<\n    i64\n>\n{\n}\n";
+    assert_eq!(places_of(text), [("E0101", 3, 2)]);
+    assert_eq!(message_of(text), "expected `{`, found the end of the line");
+}
+
+#[test]
 fn every_broken_declaration_gives_one_diagnostic() {
     let text = "\
 import std.

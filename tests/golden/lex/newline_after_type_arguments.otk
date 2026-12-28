@@ -1,0 +1,24 @@
+a: Vec<i64>
+b: Map<Str, Vec<i64>>
+Pool<a>
+Option < fs.Path > // comment
+Id<Foo<a>>
+Vec<
+    i64
+>
+Vec<i64>
+    .new()
+Foo<a>
+b
+a < b >
+b
+Vec<a> >
+b
+Vec<(a)>
+b
+Vec
+<a>
+b
+f(Vec<a>
+)
+c

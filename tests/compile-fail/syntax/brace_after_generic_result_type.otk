@@ -1,0 +1,4 @@
+fn f() -> Vec<i64> // expect-error: E0101
+{
+    a
+}

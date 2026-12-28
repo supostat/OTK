@@ -13,6 +13,7 @@ const CANNOT_END_A_STATEMENT: [&str; 22] = [
     "||", "&&", "==", "!=", "<", "<=", ">", ">=", "+", "-", "*", "/", "%", "..", ",", "=", "=>",
     "->", ":", ".", "|", "{",
 ];
+const BUILT_IN_GENERIC_TYPES: [&str; 5] = ["Vec", "Map", "Pool", "Option", "Id"];
 
 fn repository_path(path: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join(path)
@@ -26,23 +27,53 @@ fn lexed(source: &SourceFile) -> LexedSource {
     lex(source).unwrap_or_else(|diagnostics| panic!("{}: {diagnostics:?}", source.path))
 }
 
+fn is_documentation(comment: &str) -> bool {
+    comment.starts_with("///") && !comment.starts_with("////")
+}
+
+fn closes_type_arguments(source: &SourceFile, tokens_up_to_closer: &[Token]) -> bool {
+    let Some((closer, tokens_before)) = tokens_up_to_closer.split_last() else {
+        return false;
+    };
+    if source.text_of(closer.span) != ">" {
+        return false;
+    }
+    let mut unopened_closers = 0;
+    for (position, token) in tokens_before.iter().enumerate().rev() {
+        match token.kind {
+            TokenKind::Ident | TokenKind::Dot | TokenKind::Comma | TokenKind::Newline => {}
+            TokenKind::Greater => unopened_closers += 1,
+            TokenKind::Less => {
+                let Some(name) = tokens_before[..position].last() else {
+                    return false;
+                };
+                if name.kind != TokenKind::Ident {
+                    return false;
+                }
+                if unopened_closers > 0 {
+                    unopened_closers -= 1;
+                } else if BUILT_IN_GENERIC_TYPES.contains(&source.text_of(name.span)) {
+                    return true;
+                }
+            }
+            _ => return false,
+        }
+    }
+    false
+}
+
 fn reason_for_no_newline(
     source: &SourceFile,
     tokens: &[Token],
     line_end: usize,
 ) -> Option<&'static str> {
-    let mut previous = None;
-    let mut next = None;
+    let is_before_line_end = |token: &Token| token.span.start < line_end;
+    let (tokens_before, tokens_after) = tokens.split_at(tokens.partition_point(is_before_line_end));
+    let next = tokens_after
+        .iter()
+        .find(|token| token.kind != TokenKind::Newline);
     let mut open_delimiters = Vec::new();
-    for token in tokens {
-        if token.span.start >= line_end {
-            if token.kind != TokenKind::Newline {
-                next = Some(token);
-                break;
-            }
-            continue;
-        }
-        previous = Some(token);
+    for token in tokens_before {
         match source.text_of(token.span) {
             opening @ ("(" | "[" | "{") => open_delimiters.push(opening),
             ")" | "]" | "}" => {
@@ -51,12 +82,14 @@ fn reason_for_no_newline(
             _ => {}
         }
     }
-    let Some(previous) = previous else {
+    let Some(previous) = tokens_before.last() else {
         return Some("the file starts here");
     };
     if let Some(&("(" | "[")) = open_delimiters.last() {
         Some("rule 1: inside ( or [")
-    } else if CANNOT_END_A_STATEMENT.contains(&source.text_of(previous.span)) {
+    } else if CANNOT_END_A_STATEMENT.contains(&source.text_of(previous.span))
+        && !closes_type_arguments(source, tokens_before)
+    {
         Some("rule 2: after a token that cannot end a statement")
     } else if next.is_some_and(|token| source.text_of(token.span) == ".") {
         Some("rule 3: before a dot")
@@ -100,7 +133,7 @@ fn check_tiling(source: &SourceFile, lexed: &LexedSource) -> Result<(), String> 
     for token in &lexed.tokens {
         while let Some(comment) = comments.next_if(|comment| comment.start < token.span.start) {
             let text = source.text_of(*comment);
-            if !text.starts_with("//") || text.starts_with("///") || text.contains('\n') {
+            if !text.starts_with("//") || is_documentation(text) || text.contains('\n') {
                 return Err(format!("{text:?} is not a comment"));
             }
             covered = cover(source, lexed, covered, *comment)?;
@@ -111,6 +144,9 @@ fn check_tiling(source: &SourceFile, lexed: &LexedSource) -> Result<(), String> 
             TokenKind::Newline => check_newline(source, lexed, token.span)?,
             TokenKind::Eof => {}
             _ if is_empty => return Err(format!("{token:?} is empty")),
+            TokenKind::Doc if !is_documentation(source.text_of(token.span)) => {
+                return Err(format!("{token:?} is not a documentation comment"));
+            }
             _ => {}
         }
     }
@@ -216,6 +252,50 @@ fn a_newline_against_the_rules_is_found() {
         Err(String::from(
             "NEWLINE at 3 despite rule 2: after a token that cannot end a statement"
         ))
+    );
+}
+
+#[test]
+fn a_missing_newline_after_type_arguments_is_found() {
+    let source = source_of("Vec<a>\nb\n");
+    let mut lexed = lexed(&source);
+    lexed.tokens.retain(|token| token.span.start != 6);
+    assert_eq!(
+        check_tiling(&source, &lexed),
+        Err(String::from("no NEWLINE and no rule for it at 6"))
+    );
+}
+
+#[test]
+fn a_newline_after_a_comparison_is_found() {
+    let source = source_of("a<b>\nc\n");
+    let mut lexed = lexed(&source);
+    let newline = Token {
+        kind: TokenKind::Newline,
+        span: Span { start: 4, end: 5 },
+    };
+    lexed.tokens.insert(4, newline);
+    assert_eq!(
+        check_tiling(&source, &lexed),
+        Err(String::from(
+            "NEWLINE at 4 despite rule 2: after a token that cannot end a statement"
+        ))
+    );
+}
+
+#[test]
+fn a_divider_among_the_documentation_is_found() {
+    let source = source_of("////\na\n");
+    let mut lexed = lexed(&source);
+    let divider = Token {
+        kind: TokenKind::Doc,
+        span: Span { start: 0, end: 4 },
+    };
+    lexed.comments.clear();
+    lexed.tokens.insert(0, divider);
+    assert_eq!(
+        check_tiling(&source, &lexed),
+        Err(format!("{divider:?} is not a documentation comment"))
     );
 }
 

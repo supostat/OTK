@@ -1,0 +1,11 @@
+1:1 Doc ///
+2:1 Doc ///x
+3:1 Doc /// text
+8:1 Doc /// / text
+9:1 Ident a
+9:9 Newline
+10:1 Ident b
+10:3 Doc /// c
+12:1 Ident c
+12:2 Newline
+13:1 Eof

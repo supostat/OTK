@@ -7,6 +7,8 @@ use otk0::source_file::SourceFile;
 use otk0::source_reader::{read_source, source_paths};
 use otk0::token_kind::TokenKind;
 
+const CANNOT_START_A_TOKEN: &str = "#$&\\^`~";
+
 fn diagnostics_of(text: &str) -> Vec<Diagnostic> {
     let source = SourceFile::new(String::from("source.otk"), String::from(text));
     match lex(&source) {
@@ -104,6 +106,72 @@ fn adjacent_non_ascii_characters_are_one_error() {
 }
 
 #[test]
+fn adjacent_unexpected_characters_are_one_error() {
+    assert_eq!(places_of("###\n"), [("E0001", 1, 1)]);
+    assert_eq!(places_of("a # b # c\n"), [("E0001", 1, 3), ("E0001", 1, 7)]);
+    assert_eq!(
+        places_of("#\t#\r\n#\n"),
+        [("E0001", 1, 1), ("E0001", 1, 3), ("E0001", 2, 1)]
+    );
+}
+
+#[test]
+fn a_run_of_unexpected_characters_is_shown_as_a_whole() {
+    let cases = [
+        ("a ### b\n", "unexpected `###`"),
+        ("a #$~ b\n", "unexpected `#$~`"),
+        ("a #& b\n", "unexpected `#&`"),
+        ("a &# b\n", "unexpected `&#`"),
+        (
+            "a #имя$ b\n",
+            "unexpected `#имя$`: only comments and strings may hold non-ASCII characters",
+        ),
+        (
+            "a \\имя b\n",
+            "unexpected `\\имя`: only comments and strings may hold non-ASCII characters",
+        ),
+    ];
+    for (text, message) in cases {
+        let diagnostics = diagnostics_of(text);
+        assert_eq!(places_in(&diagnostics), [("E0001", 1, 3)], "{text}");
+        assert_eq!(diagnostics[0].message, message);
+    }
+}
+
+#[test]
+fn a_run_of_unexpected_characters_ends_before_everything_that_starts_a_token() {
+    for byte in b'!'..=b'~' {
+        let character = char::from(byte);
+        let run = if CANNOT_START_A_TOKEN.contains(character) {
+            format!("#{character}")
+        } else {
+            String::from("#")
+        };
+        let diagnostics = diagnostics_of(&format!("#{character}"));
+        assert_eq!(diagnostics[0].message, format!("unexpected `{run}`"));
+    }
+    assert_eq!(places_of("#&&"), [("E0001", 1, 1)]);
+    assert_eq!(diagnostics_of("#&&")[0].message, "unexpected `#`");
+}
+
+#[test]
+fn a_run_of_semicolons_is_one_error() {
+    let diagnostics = diagnostics_of("a;;; b\n");
+    assert_eq!(places_in(&diagnostics), [("E0001", 1, 2)]);
+    assert_eq!(
+        diagnostics[0].message,
+        "unexpected `;`: a statement ends at the end of its line"
+    );
+    assert_eq!(diagnostics[0].fix, None);
+}
+
+#[test]
+fn semicolons_and_other_unexpected_characters_are_separate_runs() {
+    assert_eq!(places_of("#;\n"), [("E0001", 1, 1), ("E0001", 1, 2)]);
+    assert_eq!(places_of(";;##\n"), [("E0001", 1, 1), ("E0001", 1, 3)]);
+}
+
+#[test]
 fn the_only_semicolon_of_a_line_has_a_fix() {
     let fix = Fix {
         line: 2,
@@ -116,6 +184,17 @@ fn the_only_semicolon_of_a_line_has_a_fix() {
 #[test]
 fn a_semicolon_beside_another_one_has_no_fix() {
     assert_eq!(fix_of("let a = 1; // one; two\n"), None);
+}
+
+#[test]
+fn the_semicolons_of_every_line_are_counted_separately() {
+    let mut lines_with_fix = Vec::new();
+    for diagnostic in diagnostics_of("a; b;\nc;\nd; e;\nf;\n") {
+        if let Some(fix) = diagnostic.fix {
+            lines_with_fix.push(fix.line);
+        }
+    }
+    assert_eq!(lines_with_fix, [2, 4]);
 }
 
 #[test]

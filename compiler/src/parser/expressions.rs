@@ -1,4 +1,5 @@
 use super::{Parser, starts_with_uppercase};
+use crate::built_in_generic_type::is_built_in_generic_type;
 use crate::diagnostic_code::DiagnosticCode;
 use crate::source_file::SourceFile;
 use crate::syntax::argument::Argument;
@@ -13,8 +14,6 @@ use crate::syntax::passing_mode::PassingMode;
 use crate::syntax::unary_operator::UnaryOperator;
 use crate::syntax_error::SyntaxError;
 use crate::token_kind::TokenKind;
-
-const BUILT_IN_GENERIC_TYPES: [&str; 5] = ["Vec", "Map", "Pool", "Option", "Id"];
 
 impl Parser {
     pub(super) fn parse_expression(
@@ -256,7 +255,7 @@ impl Parser {
     fn parse_name(&mut self, source: &SourceFile) -> Result<ExpressionKind, SyntaxError> {
         let name = self.current();
         let has_type_arguments = self.following_kind(1) == Some(TokenKind::Less)
-            && BUILT_IN_GENERIC_TYPES.contains(&source.text_of(name.span));
+            && is_built_in_generic_type(source.text_of(name.span));
         if has_type_arguments {
             return Ok(ExpressionKind::Type(self.parse_type(source)?));
         }

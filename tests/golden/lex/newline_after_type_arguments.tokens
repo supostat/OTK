@@ -1,0 +1,99 @@
+1:1 Ident a
+1:2 Colon
+1:4 Ident Vec
+1:7 Less
+1:8 Ident i64
+1:11 Greater
+1:12 Newline
+2:1 Ident b
+2:2 Colon
+2:4 Ident Map
+2:7 Less
+2:8 Ident Str
+2:11 Comma
+2:13 Ident Vec
+2:16 Less
+2:17 Ident i64
+2:20 Greater
+2:21 Greater
+2:22 Newline
+3:1 Ident Pool
+3:5 Less
+3:6 Ident a
+3:7 Greater
+3:8 Newline
+4:1 Ident Option
+4:8 Less
+4:10 Ident fs
+4:12 Dot
+4:13 Ident Path
+4:18 Greater
+4:30 Newline
+5:1 Ident Id
+5:3 Less
+5:4 Ident Foo
+5:7 Less
+5:8 Ident a
+5:9 Greater
+5:10 Greater
+5:11 Newline
+6:1 Ident Vec
+6:4 Less
+7:5 Ident i64
+7:8 Newline
+8:1 Greater
+8:2 Newline
+9:1 Ident Vec
+9:4 Less
+9:5 Ident i64
+9:8 Greater
+10:5 Dot
+10:6 Ident new
+10:9 LParen
+10:10 RParen
+10:11 Newline
+11:1 Ident Foo
+11:4 Less
+11:5 Ident a
+11:6 Greater
+12:1 Ident b
+12:2 Newline
+13:1 Ident a
+13:3 Less
+13:5 Ident b
+13:7 Greater
+14:1 Ident b
+14:2 Newline
+15:1 Ident Vec
+15:4 Less
+15:5 Ident a
+15:6 Greater
+15:8 Greater
+16:1 Ident b
+16:2 Newline
+17:1 Ident Vec
+17:4 Less
+17:5 LParen
+17:6 Ident a
+17:7 RParen
+17:8 Greater
+18:1 Ident b
+18:2 Newline
+19:1 Ident Vec
+19:4 Newline
+20:1 Less
+20:2 Ident a
+20:3 Greater
+21:1 Ident b
+21:2 Newline
+22:1 Ident f
+22:2 LParen
+22:3 Ident Vec
+22:6 Less
+22:7 Ident a
+22:8 Greater
+23:1 RParen
+23:2 Newline
+24:1 Ident c
+24:2 Newline
+25:1 Eof

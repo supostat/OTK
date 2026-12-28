@@ -1,3 +1,4 @@
+use crate::built_in_generic_type::is_built_in_generic_type;
 use crate::diagnostic::Diagnostic;
 use crate::diagnostic_code::DiagnosticCode;
 use crate::fix::Fix;
@@ -19,6 +20,9 @@ struct Lexer {
     diagnostics: Vec<Diagnostic>,
     open_delimiters: Vec<TokenKind>,
     pending_newline: Option<Span>,
+    open_type_arguments: usize,
+    last_token_closes_type_arguments: bool,
+    semicolons_of_line: Option<usize>,
 }
 
 pub fn lex(source: &SourceFile) -> Result<LexedSource, Vec<Diagnostic>> {
@@ -30,6 +34,9 @@ pub fn lex(source: &SourceFile) -> Result<LexedSource, Vec<Diagnostic>> {
         diagnostics: Vec::new(),
         open_delimiters: Vec::new(),
         pending_newline: None,
+        open_type_arguments: 0,
+        last_token_closes_type_arguments: false,
+        semicolons_of_line: None,
     };
     while let Some(byte) = source.byte_at(lexer.offset) {
         lexer.scan(source, byte);
@@ -39,7 +46,7 @@ pub fn lex(source: &SourceFile) -> Result<LexedSource, Vec<Diagnostic>> {
         end: lexer.offset,
     };
     lexer.end_line(file_end);
-    lexer.push_token(TokenKind::Eof, file_end);
+    lexer.push_token(source, TokenKind::Eof, file_end);
     if lexer.diagnostics.is_empty() {
         Ok(LexedSource {
             tokens: lexer.tokens,
@@ -61,13 +68,15 @@ impl Lexer {
             b'\'' => self.scan_byte(source),
             b'0'..=b'9' => self.scan_number(source),
             b'A'..=b'Z' | b'a'..=b'z' | b'_' => self.scan_word(source),
-            _ => self.scan_symbol(source, byte),
+            b';' => self.reject_semicolons(source),
+            _ => self.scan_symbol(source),
         }
     }
 
     fn scan_line_end(&mut self) {
         let start = self.offset;
         self.offset += 1;
+        self.semicolons_of_line = None;
         self.end_line(Span {
             start,
             end: self.offset,
@@ -80,7 +89,9 @@ impl Lexer {
             Some(TokenKind::LParen | TokenKind::LBracket)
         );
         let follows_complete_token = match self.tokens.last() {
-            Some(token) => token.kind.may_precede_newline(),
+            Some(token) => {
+                token.kind.may_precede_newline() || self.last_token_closes_type_arguments
+            }
             None => false,
         };
         if self.pending_newline.is_none() && !is_inside_parentheses && follows_complete_token {
@@ -88,7 +99,7 @@ impl Lexer {
         }
     }
 
-    fn push_token(&mut self, kind: TokenKind, span: Span) {
+    fn push_token(&mut self, source: &SourceFile, kind: TokenKind, span: Span) {
         if let Some(line_end) = self.pending_newline.take()
             && kind != TokenKind::Dot
         {
@@ -98,7 +109,29 @@ impl Lexer {
             });
         }
         self.track_delimiter(kind);
+        self.track_type_arguments(source, kind);
         self.tokens.push(Token { kind, span });
+    }
+
+    fn track_type_arguments(&mut self, source: &SourceFile, kind: TokenKind) {
+        self.last_token_closes_type_arguments =
+            kind == TokenKind::Greater && self.open_type_arguments > 0;
+        self.open_type_arguments = match kind {
+            TokenKind::Less if self.follows_generic_type_name(source) => {
+                self.open_type_arguments + 1
+            }
+            TokenKind::Greater => self.open_type_arguments.saturating_sub(1),
+            TokenKind::Ident | TokenKind::Dot | TokenKind::Comma => self.open_type_arguments,
+            _ => 0,
+        };
+    }
+
+    fn follows_generic_type_name(&self, source: &SourceFile) -> bool {
+        self.tokens.last().is_some_and(|token| {
+            token.kind == TokenKind::Ident
+                && (self.open_type_arguments > 0
+                    || is_built_in_generic_type(source.text_of(token.span)))
+        })
     }
 
     fn track_delimiter(&mut self, kind: TokenKind) {
@@ -122,8 +155,9 @@ impl Lexer {
         }
     }
 
-    fn finish_token(&mut self, kind: TokenKind, start: usize) {
+    fn finish_token(&mut self, source: &SourceFile, kind: TokenKind, start: usize) {
         self.push_token(
+            source,
             kind,
             Span {
                 start,
@@ -144,8 +178,8 @@ impl Lexer {
             start,
             end: self.offset,
         };
-        if source.text_of(comment).starts_with("///") {
-            self.push_token(TokenKind::Doc, comment);
+        if is_documentation(source.text_of(comment)) {
+            self.push_token(source, TokenKind::Doc, comment);
         } else {
             self.comments.push(comment);
         }
@@ -158,7 +192,7 @@ impl Lexer {
             start,
             end: self.offset,
         };
-        self.push_token(TokenKind::of_word(source.text_of(word)), word);
+        self.push_token(source, TokenKind::of_word(source.text_of(word)), word);
     }
 
     fn skip_word_bytes(&mut self, source: &SourceFile) {
@@ -217,7 +251,7 @@ impl Lexer {
             let message = format!("`{number}` is larger than the maximum of `u64`");
             self.report(source, DiagnosticCode::IntegerOutOfRange, start, message);
         } else {
-            self.finish_token(kind, start);
+            self.finish_token(source, kind, start);
         }
     }
 
@@ -244,8 +278,8 @@ impl Lexer {
             [b'\\', escaped, ..] if !BYTE_ESCAPES.contains(escaped) => {
                 self.report_escape(source, start + 1, "a byte literal");
             }
-            [b'\\', _] => self.finish_token(TokenKind::Byte, start),
-            [byte] if byte.is_ascii() => self.finish_token(TokenKind::Byte, start),
+            [b'\\', _] => self.finish_token(source, TokenKind::Byte, start),
+            [byte] if byte.is_ascii() => self.finish_token(source, TokenKind::Byte, start),
             _ => {
                 let message = String::from(
                     "a byte literal holds exactly one ASCII character or one byte escape",
@@ -271,7 +305,7 @@ impl Lexer {
             },
         );
         self.offset = closing_quote + 1;
-        self.finish_token(TokenKind::Text, start);
+        self.finish_token(source, TokenKind::Text, start);
     }
 
     fn split_text(&mut self, source: &SourceFile, content: Span) {
@@ -331,61 +365,30 @@ impl Lexer {
         path.end + 1
     }
 
-    fn scan_symbol(&mut self, source: &SourceFile, byte: u8) {
-        let start = self.offset;
-        let (kind, length) = match (byte, source.byte_at(start + 1)) {
-            (b'|', Some(b'|')) => (TokenKind::PipePipe, 2),
-            (b'&', Some(b'&')) => (TokenKind::AmpAmp, 2),
-            (b'=', Some(b'=')) => (TokenKind::Eq, 2),
-            (b'=', Some(b'>')) => (TokenKind::FatArrow, 2),
-            (b'!', Some(b'=')) => (TokenKind::NotEq, 2),
-            (b'<', Some(b'=')) => (TokenKind::LessEq, 2),
-            (b'>', Some(b'=')) => (TokenKind::GreaterEq, 2),
-            (b'-', Some(b'>')) => (TokenKind::Arrow, 2),
-            (b'.', Some(b'.')) => (TokenKind::DotDot, 2),
-            (b'|', _) => (TokenKind::Pipe, 1),
-            (b'=', _) => (TokenKind::Assign, 1),
-            (b'!', _) => (TokenKind::Not, 1),
-            (b'<', _) => (TokenKind::Less, 1),
-            (b'>', _) => (TokenKind::Greater, 1),
-            (b'-', _) => (TokenKind::Minus, 1),
-            (b'.', _) => (TokenKind::Dot, 1),
-            (b'+', _) => (TokenKind::Plus, 1),
-            (b'*', _) => (TokenKind::Star, 1),
-            (b'/', _) => (TokenKind::Slash, 1),
-            (b'%', _) => (TokenKind::Percent, 1),
-            (b'(', _) => (TokenKind::LParen, 1),
-            (b')', _) => (TokenKind::RParen, 1),
-            (b'[', _) => (TokenKind::LBracket, 1),
-            (b']', _) => (TokenKind::RBracket, 1),
-            (b'{', _) => (TokenKind::LBrace, 1),
-            (b'}', _) => (TokenKind::RBrace, 1),
-            (b',', _) => (TokenKind::Comma, 1),
-            (b':', _) => (TokenKind::Colon, 1),
-            (b'@', _) => (TokenKind::At, 1),
-            (b'?', _) => (TokenKind::Question, 1),
-            (b';', _) => {
-                self.reject_semicolon(source);
-                return;
+    fn scan_symbol(&mut self, source: &SourceFile) {
+        match symbol_at(source, self.offset) {
+            Some(symbol) => {
+                self.offset = symbol.span.end;
+                self.push_token(source, symbol.kind, symbol.span);
             }
-            _ => {
-                self.reject_unexpected_characters(source);
-                return;
-            }
-        };
-        self.offset += length;
-        self.finish_token(kind, start);
+            None => self.reject_unexpected_characters(source),
+        }
     }
 
-    fn reject_semicolon(&mut self, source: &SourceFile) {
+    fn reject_semicolons(&mut self, source: &SourceFile) {
         let mut diagnostic = Diagnostic::at(
             source,
             DiagnosticCode::UnexpectedCharacter,
             self.offset,
             String::from("unexpected `;`: a statement ends at the end of its line"),
         );
-        self.offset += 1;
-        if source.line_text(diagnostic.line).matches(';').count() == 1 {
+        while source.byte_at(self.offset) == Some(b';') {
+            self.offset += 1;
+        }
+        let semicolons_of_line = *self
+            .semicolons_of_line
+            .get_or_insert_with(|| source.line_text(diagnostic.line).matches(';').count());
+        if semicolons_of_line == 1 {
             diagnostic.fix = Some(Fix {
                 line: diagnostic.line,
                 replace: String::from(";"),
@@ -397,27 +400,17 @@ impl Lexer {
 
     fn reject_unexpected_characters(&mut self, source: &SourceFile) {
         let start = self.offset;
-        self.offset += 1;
-        let is_ascii = source.text.is_char_boundary(self.offset);
-        if !is_ascii {
-            while source
-                .byte_at(self.offset)
-                .is_some_and(|byte| !byte.is_ascii())
-            {
-                self.offset += 1;
-            }
+        while is_unexpected_character(source, self.offset) {
+            self.offset += 1;
         }
-        let characters = printable(source.text_of(Span {
+        let characters = source.text_of(Span {
             start,
             end: self.offset,
-        }));
-        let message = if is_ascii {
-            format!("unexpected `{characters}`")
-        } else {
-            format!(
-                "unexpected `{characters}`: only comments and strings may hold non-ASCII characters"
-            )
-        };
+        });
+        let mut message = format!("unexpected `{}`", printable(characters));
+        if !characters.is_ascii() {
+            message.push_str(": only comments and strings may hold non-ASCII characters");
+        }
         self.report(source, DiagnosticCode::UnexpectedCharacter, start, message);
     }
 
@@ -440,6 +433,59 @@ impl Lexer {
         self.diagnostics
             .push(Diagnostic::at(source, code, offset, message));
     }
+}
+
+fn is_documentation(comment: &str) -> bool {
+    comment.starts_with("///") && !comment.starts_with("////")
+}
+
+fn is_unexpected_character(source: &SourceFile, offset: usize) -> bool {
+    match source.byte_at(offset) {
+        None | Some(b' ' | b'\t' | b'\r' | b'\n' | b';' | b'"' | b'\'') => false,
+        Some(b'0'..=b'9' | b'A'..=b'Z' | b'a'..=b'z' | b'_') => false,
+        Some(_) => symbol_at(source, offset).is_none(),
+    }
+}
+
+fn symbol_at(source: &SourceFile, start: usize) -> Option<Token> {
+    let (kind, length) = match (source.byte_at(start)?, source.byte_at(start + 1)) {
+        (b'|', Some(b'|')) => (TokenKind::PipePipe, 2),
+        (b'&', Some(b'&')) => (TokenKind::AmpAmp, 2),
+        (b'=', Some(b'=')) => (TokenKind::Eq, 2),
+        (b'=', Some(b'>')) => (TokenKind::FatArrow, 2),
+        (b'!', Some(b'=')) => (TokenKind::NotEq, 2),
+        (b'<', Some(b'=')) => (TokenKind::LessEq, 2),
+        (b'>', Some(b'=')) => (TokenKind::GreaterEq, 2),
+        (b'-', Some(b'>')) => (TokenKind::Arrow, 2),
+        (b'.', Some(b'.')) => (TokenKind::DotDot, 2),
+        (b'|', _) => (TokenKind::Pipe, 1),
+        (b'=', _) => (TokenKind::Assign, 1),
+        (b'!', _) => (TokenKind::Not, 1),
+        (b'<', _) => (TokenKind::Less, 1),
+        (b'>', _) => (TokenKind::Greater, 1),
+        (b'-', _) => (TokenKind::Minus, 1),
+        (b'.', _) => (TokenKind::Dot, 1),
+        (b'+', _) => (TokenKind::Plus, 1),
+        (b'*', _) => (TokenKind::Star, 1),
+        (b'/', _) => (TokenKind::Slash, 1),
+        (b'%', _) => (TokenKind::Percent, 1),
+        (b'(', _) => (TokenKind::LParen, 1),
+        (b')', _) => (TokenKind::RParen, 1),
+        (b'[', _) => (TokenKind::LBracket, 1),
+        (b']', _) => (TokenKind::RBracket, 1),
+        (b'{', _) => (TokenKind::LBrace, 1),
+        (b'}', _) => (TokenKind::RBrace, 1),
+        (b',', _) => (TokenKind::Comma, 1),
+        (b':', _) => (TokenKind::Colon, 1),
+        (b'@', _) => (TokenKind::At, 1),
+        (b'?', _) => (TokenKind::Question, 1),
+        _ => return None,
+    };
+    let span = Span {
+        start,
+        end: start + length,
+    };
+    Some(Token { kind, span })
 }
 
 fn find_closing_quote(source: &SourceFile, content_start: usize, quote: u8) -> Option<usize> {
@@ -480,6 +526,6 @@ fn printable(characters: &str) -> String {
     if characters.bytes().all(|byte| byte.is_ascii_graphic()) {
         String::from(characters)
     } else {
-        characters.escape_debug().to_string()
+        characters.escape_debug().to_string().replace(r"\\", r"\")
     }
 }
