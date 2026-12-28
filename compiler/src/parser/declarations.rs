@@ -42,6 +42,7 @@ impl Parser {
                 code: DiagnosticCode::ImportAfterDeclaration,
                 offset: start,
                 message: String::from("imports stand before all other declarations of a file"),
+                fix: None,
             });
         }
         self.advance();
@@ -58,10 +59,7 @@ impl Parser {
 
     fn parse_declaration(&mut self, source: &SourceFile) -> Result<Declaration, SyntaxError> {
         let start = self.start();
-        let mut documentation = Vec::new();
-        while self.kind() == TokenKind::Doc {
-            documentation.push(self.advance().span);
-        }
+        let documentation = self.parse_documentation(source)?;
         let specification = if self.kind() == TokenKind::At {
             Some(self.parse_specification(source)?)
         } else {
@@ -115,15 +113,7 @@ impl Parser {
         let mut fields = Vec::new();
         let body_start = self.expect(source, TokenKind::LBrace, "`{`")?.span.start;
         while !self.consume(TokenKind::RBrace) {
-            let field_name = self
-                .expect(source, TokenKind::Ident, "a field name or `}`")?
-                .span;
-            let declared_type = self.parse_declared_type(source)?;
-            fields.push(Field {
-                name: field_name,
-                declared_type,
-                span: self.span_from(field_name.start),
-            });
+            fields.push(self.parse_field(source)?);
             self.separate(source, TokenKind::RBrace, "`,` or `}`")?;
         }
         Ok(DeclarationKind::Structure(Structure {
@@ -131,6 +121,21 @@ impl Parser {
             fields,
             body: self.span_from(body_start),
         }))
+    }
+
+    fn parse_field(&mut self, source: &SourceFile) -> Result<Field, SyntaxError> {
+        let start = self.start();
+        let documentation = self.parse_documentation(source)?;
+        let name = self
+            .expect(source, TokenKind::Ident, "a field name or `}`")?
+            .span;
+        let declared_type = self.parse_declared_type(source)?;
+        Ok(Field {
+            documentation,
+            name,
+            declared_type,
+            span: self.span_from(start),
+        })
     }
 
     fn parse_enumeration(&mut self, source: &SourceFile) -> Result<DeclarationKind, SyntaxError> {
@@ -150,6 +155,8 @@ impl Parser {
     }
 
     fn parse_variant(&mut self, source: &SourceFile) -> Result<Variant, SyntaxError> {
+        let start = self.start();
+        let documentation = self.parse_documentation(source)?;
         let name = self
             .expect(source, TokenKind::Ident, "a variant name or `}`")?
             .span;
@@ -164,9 +171,10 @@ impl Parser {
             }
         }
         Ok(Variant {
+            documentation,
             name,
             payload,
-            span: self.span_from(name.start),
+            span: self.span_from(start),
         })
     }
 

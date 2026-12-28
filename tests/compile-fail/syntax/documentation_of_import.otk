@@ -1,2 +1,2 @@
-/// Imports are not documented.
-import std.fs // expect-error: E0101
+/// Imports are not documented. // expect-error: E0110
+import std.fs

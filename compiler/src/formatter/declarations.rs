@@ -1,5 +1,6 @@
 use crate::formatter::layout::Layout;
 use crate::source_file::SourceFile;
+use crate::span::Span;
 use crate::syntax::constant::Constant;
 use crate::syntax::declaration::Declaration;
 use crate::syntax::declaration_kind::DeclarationKind;
@@ -20,10 +21,7 @@ impl Layout {
         tree: &SyntaxTree,
         declaration: &Declaration,
     ) {
-        for line in &declaration.documentation {
-            self.text(source.text_without_trailing_blanks(*line));
-            self.end_line(line.end);
-        }
+        self.documentation(source, &declaration.documentation);
         if let Some(specification) = specification_of(&declaration.kind) {
             self.specification(source, tree, specification);
         }
@@ -50,6 +48,13 @@ impl Layout {
         }
     }
 
+    fn documentation(&mut self, source: &SourceFile, lines: &[Span]) {
+        for line in lines {
+            self.text(source.text_without_trailing_blanks(*line));
+            self.end_line(line.end);
+        }
+    }
+
     fn constant(&mut self, source: &SourceFile, tree: &SyntaxTree, constant: &Constant) {
         self.text("const ");
         self.text(source.text_of(constant.name));
@@ -68,6 +73,7 @@ impl Layout {
         }
         self.open_block("{", structure.body);
         for field in &structure.fields {
+            self.documentation(source, &field.documentation);
             self.text(source.text_of(field.name));
             self.declared_type(source, tree, field.declared_type);
             self.text(",");
@@ -86,6 +92,7 @@ impl Layout {
         }
         self.open_block("{", enumeration.body);
         for variant in &enumeration.variants {
+            self.documentation(source, &variant.documentation);
             self.text(source.text_of(variant.name));
             if !variant.payload.is_empty() {
                 self.text("(");

@@ -1,0 +1,18 @@
+/// A point.
+pub struct Point {
+    /// Distance from the left edge.
+    ///
+    /// Never negative.
+    x: i64,
+    y: i64,
+    /// Not "scaled".
+    scale: Vec<f64>,
+}
+
+enum Shape {
+    /// Centre and radius.
+    Circle(Point, f64),
+    Empty,
+    /// No trailing comma.
+    Line(Point, Point)
+}

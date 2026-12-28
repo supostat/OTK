@@ -211,6 +211,39 @@ fn check_prints_json_lines_to_standard_output() {
 }
 
 #[test]
+fn check_offers_to_turn_misplaced_documentation_into_a_comment() {
+    let directory = directory_with(
+        "documentation_fix",
+        &[("a.otk", "fn f() {\n    /// Text.\n}\n")],
+    );
+    let line = concat!(
+        r#"{"code":"E0110","kind":"misplaced_documentation","severity":"error","#,
+        r#""file":"a.otk","line":2,"col":5,"message":"misplaced documentation comment: "#,
+        r#"it stands on its own line before a declaration, a struct field or an enum variant","#,
+        r#""fix":{"line":2,"replace":"///","with":"//"}}"#,
+        "\n",
+    );
+    assert_output(
+        &run_in(&directory, &["check", "a.otk", "--json"]),
+        1,
+        line,
+        "",
+    );
+}
+
+#[test]
+fn misplaced_documentation_has_no_fix_when_its_line_holds_three_slashes_twice() {
+    for comment in ["/// Text. ///", "/// See //// above."] {
+        let text = format!("fn f() {{\n    {comment}\n}}\n");
+        let directory = directory_with("documentation_without_fix", &[("a.otk", &text)]);
+        let output = run_in(&directory, &["check", "a.otk", "--json"]);
+        let lines = String::from_utf8_lossy(&output.stdout);
+        assert!(lines.starts_with(r#"{"code":"E0110","#), "{lines}");
+        assert!(!lines.contains("fix"), "{lines}");
+    }
+}
+
+#[test]
 fn fmt_rewrites_the_sources_below_a_directory() {
     let directory = directory_with(
         "fmt_directory",

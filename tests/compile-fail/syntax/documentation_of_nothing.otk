@@ -1,3 +1,3 @@
 const A: i64 = 1
 
-/// Belongs to nothing. // expect-error: E0101
+/// Belongs to nothing. // expect-error: E0110

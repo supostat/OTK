@@ -26,6 +26,7 @@ use crate::syntax::statement_kind::StatementKind;
 use crate::syntax::structure::Structure;
 use crate::syntax::syntax_tree::SyntaxTree;
 use crate::syntax::type_id::TypeId;
+use crate::syntax::unary_operator::UnaryOperator;
 use crate::text_segment::TextSegment;
 
 pub fn syntax_dump(source: &SourceFile, tree: &SyntaxTree) -> String {
@@ -88,11 +89,15 @@ fn declaration_head(
         node = node.atom("pub");
     }
     node = node.atom(source.text_of(name));
-    if declaration.documentation.is_empty() {
+    with_documentation(source, node, &declaration.documentation)
+}
+
+fn with_documentation(source: &SourceFile, node: DumpNode, lines: &[Span]) -> DumpNode {
+    if lines.is_empty() {
         return node;
     }
     let mut documentation = DumpNode::new("doc");
-    for line in &declaration.documentation {
+    for line in lines {
         documentation = documentation.atom(&json_text(documentation_text(source, *line)));
     }
     node.node(documentation)
@@ -106,10 +111,13 @@ fn documentation_text(source: &SourceFile, line: Span) -> &str {
 fn field_nodes(source: &SourceFile, tree: &SyntaxTree, structure: &Structure) -> Vec<DumpNode> {
     let mut nodes = Vec::new();
     for field in &structure.fields {
+        let node = DumpNode::new("field").atom(source.text_of(field.name));
         nodes.push(
-            DumpNode::new("field")
-                .atom(source.text_of(field.name))
-                .node(type_node(source, tree, field.declared_type)),
+            with_documentation(source, node, &field.documentation).node(type_node(
+                source,
+                tree,
+                field.declared_type,
+            )),
         );
     }
     nodes
@@ -122,10 +130,13 @@ fn variant_nodes(
 ) -> Vec<DumpNode> {
     let mut nodes = Vec::new();
     for variant in &enumeration.variants {
+        let node = DumpNode::new("variant").atom(source.text_of(variant.name));
         nodes.push(
-            DumpNode::new("variant")
-                .atom(source.text_of(variant.name))
-                .nodes(type_nodes(source, tree, &variant.payload)),
+            with_documentation(source, node, &variant.documentation).nodes(type_nodes(
+                source,
+                tree,
+                &variant.payload,
+            )),
         );
     }
     nodes
@@ -425,6 +436,12 @@ fn pattern_node(source: &SourceFile, tree: &SyntaxTree, pattern: &Pattern) -> Du
     match &pattern.kind {
         PatternKind::Anything => DumpNode::new("any"),
         PatternKind::Literal(literal) => literal_node(source, literal, pattern.span),
+        PatternKind::NegativeLiteral {
+            literal,
+            literal_span,
+        } => DumpNode::new("unary")
+            .atom(UnaryOperator::Negate.symbol())
+            .node(literal_node(source, literal, *literal_span)),
         PatternKind::Variant { path, bindings } => {
             let mut node = DumpNode::new("variant-pattern").atom(&source.dotted_text(path));
             for binding in bindings {

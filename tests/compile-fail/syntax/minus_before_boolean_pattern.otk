@@ -1,0 +1,5 @@
+fn f() {
+    match a {
+        -true => b, // expect-error: E0101
+    }
+}

@@ -4,12 +4,17 @@ use crate::syntax::binding::Binding;
 use crate::syntax::pattern::Pattern;
 use crate::syntax::pattern_kind::PatternKind;
 use crate::syntax::syntax_tree::SyntaxTree;
+use crate::syntax::unary_operator::UnaryOperator;
 
 impl Layout {
     pub(super) fn pattern(&mut self, source: &SourceFile, tree: &SyntaxTree, pattern: &Pattern) {
         match &pattern.kind {
             PatternKind::Anything | PatternKind::Literal(_) => {
                 self.text(source.text_of(pattern.span));
+            }
+            PatternKind::NegativeLiteral { literal_span, .. } => {
+                self.text(UnaryOperator::Negate.symbol());
+                self.text(source.text_of(*literal_span));
             }
             PatternKind::Variant { path, bindings } => {
                 self.text(&source.dotted_text(path));

@@ -1,0 +1,10 @@
+(file
+  (struct pub Point
+    (doc "A point.")
+    (field x (doc "Distance from the left edge." "" "Never negative.") (type i64))
+    (field y (type i64))
+    (field scale (doc "Not \"scaled\".") (type Vec (type f64))))
+  (enum Shape
+    (variant Circle (doc "Centre and radius.") (type Point) (type f64))
+    (variant Empty)
+    (variant Line (doc "No trailing comma.") (type Point) (type Point))))

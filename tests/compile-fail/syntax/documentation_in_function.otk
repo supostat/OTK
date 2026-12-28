@@ -1,4 +1,4 @@
 fn f() {
-    /// Not a declaration. // expect-error: E0101
+    /// Not a declaration. // expect-error: E0110
     a
 }

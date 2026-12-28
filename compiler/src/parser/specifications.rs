@@ -40,6 +40,7 @@ impl Parser {
                         "the set of `{}` is empty; leave the key out",
                         source.text_of(word.span)
                     ),
+                    fix: None,
                 });
             }
             match key {
@@ -64,6 +65,7 @@ impl Parser {
                 code: DiagnosticCode::EmptySpec,
                 offset: start,
                 message: String::from("`@spec` has no keys; leave it out"),
+                fix: None,
             });
         }
         let body = self.span_from(body_start);
@@ -124,6 +126,7 @@ fn specification_key(
             code: DiagnosticCode::UnknownSpecKey,
             offset: word.span.start,
             message: format!("`{text}` is not a key of `@spec`; the keys are {KEY_ORDER}"),
+            fix: None,
         });
     };
     if last_key.is_some_and(|last| last >= key) {
@@ -133,6 +136,7 @@ fn specification_key(
             message: format!(
                 "misplaced key `{text}`: each key stands at most once, in the order {KEY_ORDER}"
             ),
+            fix: None,
         });
     }
     Ok(key)

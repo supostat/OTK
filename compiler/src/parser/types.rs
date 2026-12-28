@@ -7,7 +7,7 @@ use crate::token_kind::TokenKind;
 
 impl Parser {
     pub(super) fn parse_type(&mut self, source: &SourceFile) -> Result<TypeId, SyntaxError> {
-        self.enter()?;
+        self.enter("a type")?;
         let start = self.start();
         let mut path = vec![self.expect(source, TokenKind::Ident, "a type")?.span];
         if self.consume(TokenKind::Dot) {

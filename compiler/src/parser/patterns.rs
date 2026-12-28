@@ -3,6 +3,7 @@ use crate::diagnostic_code::DiagnosticCode;
 use crate::source_file::SourceFile;
 use crate::syntax::arm_body::ArmBody;
 use crate::syntax::binding::Binding;
+use crate::syntax::literal::Literal;
 use crate::syntax::match_arm::MatchArm;
 use crate::syntax::pattern::Pattern;
 use crate::syntax::pattern_kind::PatternKind;
@@ -37,6 +38,8 @@ impl Parser {
         let start = self.start();
         let kind = if self.consume(TokenKind::Underscore) {
             PatternKind::Anything
+        } else if self.consume(TokenKind::Minus) {
+            self.parse_literal_after_minus(source)?
         } else if let Some(literal) = self.parse_literal() {
             PatternKind::Literal(literal)
         } else {
@@ -45,6 +48,21 @@ impl Parser {
         Ok(Pattern {
             kind,
             span: self.span_from(start),
+        })
+    }
+
+    fn parse_literal_after_minus(
+        &mut self,
+        source: &SourceFile,
+    ) -> Result<PatternKind, SyntaxError> {
+        let literal = match self.kind() {
+            TokenKind::Int => Literal::Integer,
+            TokenKind::Float => Literal::Float,
+            _ => return Err(self.unexpected(source, "a number after `-`")),
+        };
+        Ok(PatternKind::NegativeLiteral {
+            literal,
+            literal_span: self.advance().span,
         })
     }
 
@@ -81,6 +99,7 @@ impl Parser {
                 message: String::from(
                     "patterns do not nest: a payload position holds a lowercase name or `_`",
                 ),
+                fix: None,
             });
         }
         let name = match self.kind() {
@@ -109,6 +128,10 @@ impl Parser {
                 continues_as_pattern || starts_with_uppercase(source, self.current())
             }
             TokenKind::Underscore => continues_as_pattern,
+            TokenKind::Minus => matches!(
+                self.following_kind(1),
+                Some(TokenKind::Int | TokenKind::Float)
+            ),
             TokenKind::Int
             | TokenKind::Float
             | TokenKind::Byte

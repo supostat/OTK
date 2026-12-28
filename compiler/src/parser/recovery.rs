@@ -1,5 +1,6 @@
 use super::Parser;
 use crate::source_file::SourceFile;
+use crate::token::Token;
 use crate::token_kind::TokenKind;
 
 impl Parser {
@@ -15,7 +16,7 @@ impl Parser {
             let can_resume = position > failed_start
                 && position >= self.position
                 && starts_item(token.kind)
-                && is_at_top_level(source, token.span.start, open_delimiters);
+                && is_at_top_level(source, token, open_delimiters);
             if can_resume {
                 let is_specified_function = matches!(
                     token.kind,
@@ -49,11 +50,13 @@ impl Parser {
 }
 
 fn starts_item(kind: TokenKind) -> bool {
+    matches!(kind, TokenKind::Doc | TokenKind::KwImport) || starts_declaration(kind)
+}
+
+pub(super) fn starts_declaration(kind: TokenKind) -> bool {
     matches!(
         kind,
-        TokenKind::Doc
-            | TokenKind::At
-            | TokenKind::KwImport
+        TokenKind::At
             | TokenKind::KwPub
             | TokenKind::KwConst
             | TokenKind::KwStruct
@@ -64,7 +67,8 @@ fn starts_item(kind: TokenKind) -> bool {
     )
 }
 
-fn is_at_top_level(source: &SourceFile, offset: usize, open_delimiters: usize) -> bool {
-    let is_indented = !source.line_before(offset).is_empty();
-    source.starts_line(offset) && (open_delimiters == 0 || !is_indented)
+fn is_at_top_level(source: &SourceFile, token: Token, open_delimiters: usize) -> bool {
+    let is_indented = !source.line_before(token.span.start).is_empty();
+    let follows_unclosed_body = !is_indented && token.kind != TokenKind::Doc;
+    source.starts_line(token.span.start) && (open_delimiters == 0 || follows_unclosed_body)
 }

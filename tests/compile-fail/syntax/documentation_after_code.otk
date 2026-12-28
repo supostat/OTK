@@ -1,0 +1,2 @@
+const A: i64 = 1 /// The answer. // expect-error: E0110
+const B: i64 = 2

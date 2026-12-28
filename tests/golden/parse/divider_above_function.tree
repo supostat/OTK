@@ -1,0 +1,1 @@
+(file (const A (type i64) (int 1)) (fn helper (params) (block)) (fn other (params) (block)))

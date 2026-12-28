@@ -1,6 +1,6 @@
 use otk0::diagnostic::Diagnostic;
 use otk0::lexer::lex;
-use otk0::parser::{MAXIMUM_NESTING, parse};
+use otk0::parser::parse;
 use otk0::source_file::SourceFile;
 
 fn diagnostics_of(text: &str) -> Vec<Diagnostic> {
@@ -30,6 +30,36 @@ fn constant_with(value: &str) -> String {
     format!("const A: i64 = {value}\n")
 }
 
+fn function_with_pattern(pattern: &str) -> String {
+    format!("fn f() {{\n    match a {{ {pattern} => b }}\n}}\n")
+}
+
+fn parentheses(count: usize) -> String {
+    constant_with(&format!("{}a{}", "(".repeat(count), ")".repeat(count)))
+}
+
+fn sum(operators: usize) -> String {
+    constant_with(&format!("a{}", " + a".repeat(operators)))
+}
+
+fn members(links: usize) -> String {
+    constant_with(&format!("a{}", ".b".repeat(links)))
+}
+
+fn conditional(else_ifs: usize) -> String {
+    constant_with(&format!("if a {{}}{}", " else if a {}".repeat(else_ifs)))
+}
+
+fn assert_too_deep(text: &str, construct: &str) {
+    let diagnostics = diagnostics_of(text);
+    assert_eq!(diagnostics.len(), 1, "{diagnostics:?}");
+    assert_eq!(diagnostics[0].code.code(), "E0111");
+    assert_eq!(
+        diagnostics[0].message,
+        format!("{construct} goes past the bound of 128 nested levels")
+    );
+}
+
 #[test]
 fn errors_point_at_their_columns() {
     let cases = [
@@ -46,6 +76,19 @@ fn errors_point_at_their_columns() {
         ("@spec(needs: {})\nfn f() {}\n", ("E0107", 1, 7)),
         ("fn f() {}\nimport a\n", ("E0108", 2, 1)),
         ("fn f() {\n    a + b = 1\n}\n", ("E0109", 2, 5)),
+        (
+            "fn f() {\n    match a { B(-1) => c }\n}\n",
+            ("E0104", 2, 17),
+        ),
+        (
+            "fn f() {\n    match a { B(c, -1.5) => c }\n}\n",
+            ("E0104", 2, 20),
+        ),
+        (
+            "fn f() {\n    match a { B(-c) => c }\n}\n",
+            ("E0101", 2, 17),
+        ),
+        ("fn f() {\n    match a { -c => c }\n}\n", ("E0101", 2, 16)),
     ];
     for (text, place) in cases {
         assert_eq!(places_of(text), [place], "{text}");
@@ -66,10 +109,6 @@ fn unexpected_tokens_name_what_was_expected_and_what_was_found() {
         (
             "const A: i64 = b \"c\"\n",
             "expected the end of the line, found a string",
-        ),
-        (
-            "fn f() {\n    /// Text.\n}\n",
-            "expected a statement or `}`, found a documentation comment",
         ),
         (
             "struct A { type: i64 }\n",
@@ -97,8 +136,28 @@ fn unexpected_tokens_name_what_was_expected_and_what_was_found() {
             "expected a function, found `struct`",
         ),
         (
-            "/// Text.\nimport a\n",
-            "expected a declaration after its documentation comment, found `import`",
+            "/// Text.\nfunc f() {}\n",
+            "expected a declaration after its documentation comment, found `func`",
+        ),
+        (
+            "struct A {\n    /// Text.\n    type: i64,\n}\n",
+            "expected a field name or `}`, found `type`",
+        ),
+        (
+            "enum A {\n    /// Text.\n    1,\n}\n",
+            "expected a variant name or `}`, found `1`",
+        ),
+        (
+            &function_with_pattern("-\"c\""),
+            "expected a number after `-`, found a string",
+        ),
+        (
+            &function_with_pattern("--1"),
+            "expected a number after `-`, found `-`",
+        ),
+        (
+            &function_with_pattern("1 | -c"),
+            "expected a number after `-`, found `c`",
         ),
     ];
     for (text, message) in cases {
@@ -191,6 +250,12 @@ fn a_declaration_inside_a_broken_body_is_not_a_place_to_resume() {
 }
 
 #[test]
+fn documentation_inside_a_broken_body_is_not_a_place_to_resume() {
+    let text = "struct A {\n    a i64,\n/// b\n    b: i64,\n}\n\n/// f\nfn f() {\n    let = 1\n}\n";
+    assert_eq!(places_of(text), [("E0101", 2, 7), ("E0101", 9, 9)]);
+}
+
+#[test]
 fn a_broken_spec_and_its_function_are_one_declaration() {
     let text = "@spec(throws: { A })\npub fn f() {\n    let = 1\n}\n\nfn g() {\n    let = 2\n}\n";
     assert_eq!(places_of(text), [("E0105", 1, 7), ("E0101", 7, 9)]);
@@ -222,8 +287,75 @@ fn imports_after_something_that_is_no_declaration_are_not_misplaced() {
     assert_eq!(places_of("imprt a\nimport b\n"), [("E0101", 1, 1)]);
     assert_eq!(
         places_of("/// Text.\nimport a\nimport b\n"),
-        [("E0101", 2, 1)]
+        [("E0110", 1, 1)]
     );
+}
+
+#[test]
+fn documentation_that_belongs_to_nothing_is_misplaced() {
+    let cases = [
+        ("fn f() {\n    /// a\n    /// b\n    c\n}\n", (2, 5)),
+        ("fn f() {\n/// a\n/// b\n    c\n}\n", (2, 1)),
+        ("fn f() {\n    c\n    /// a\n}\n", (3, 5)),
+        ("fn f() {\n    /// a\n    const B: i64 = 1\n}\n", (2, 5)),
+        (
+            "fn f() {\n    match a {\n        b => c\n        /// d\n    }\n}\n",
+            (4, 9),
+        ),
+        ("/// a\n/// b\nimport c\n", (1, 1)),
+        ("struct A {\n    b: i64,\n    /// c\n    /// d\n}\n", (3, 5)),
+        ("struct A {\n    b: i64\n    /// c\n}\n", (3, 5)),
+        ("enum A {\n    B,\n    /// c\n}\n", (3, 5)),
+        ("enum A {\n    B\n    /// c\n}\n", (3, 5)),
+        ("const A: i64 = 1\n\n/// b\n/// c\n", (3, 1)),
+        ("/// a\n}\n", (1, 1)),
+        ("const A: i64 = b +\n/// c\n    d\n", (2, 1)),
+        ("@spec(needs: { a })\n/// b\nfn f() {}\n", (2, 1)),
+        (
+            "@spec(\n    /// a\n    needs: { b },\n)\nfn f() {}\n",
+            (2, 5),
+        ),
+    ];
+    for (text, (line, column)) in cases {
+        assert_eq!(places_of(text), [("E0110", line, column)], "{text}");
+    }
+}
+
+#[test]
+fn documentation_after_code_on_its_line_is_misplaced() {
+    let cases = [
+        ("const A: i64 = 1 /// a\nconst B: i64 = 2\n", (1, 18)),
+        ("import a /// b\nimport c\n", (1, 10)),
+        ("fn f() {} /// a\nfn g() {}\n", (1, 11)),
+        ("struct A { /// b\n    c: i64,\n}\n", (1, 12)),
+        (
+            "struct A {\n    b: i64, /// b\n    /// c\n    c: i64,\n}\n",
+            (2, 13),
+        ),
+        ("struct A {\n    b: i64 /// b\n}\n", (2, 12)),
+        ("enum A { /// b\n    B,\n}\n", (1, 10)),
+        ("enum A {\n    B, /// b\n    C,\n}\n", (2, 8)),
+        ("fn f() {\n    a + /// b\n    c\n}\n", (2, 9)),
+        ("fn f() {\n    a( /// b\n        c,\n    )\n}\n", (2, 8)),
+    ];
+    for (text, (line, column)) in cases {
+        assert_eq!(places_of(text), [("E0110", line, column)], "{text}");
+    }
+}
+
+#[test]
+fn every_group_of_misplaced_documentation_is_reported() {
+    let text = "/// a\nimport b\n\nfn f() {\n    /// c\n}\n\n/// d\n";
+    assert_eq!(
+        places_of(text),
+        [("E0110", 1, 1), ("E0110", 5, 5), ("E0110", 8, 1)]
+    );
+}
+
+#[test]
+fn documentation_of_a_declaration_after_an_unclosed_body_is_not_misplaced() {
+    let text = "fn f() {\n    if a {\n}\n\n/// g\nfn g() {}\n\nfn h() {\n    let = 1\n}\n";
+    assert_eq!(places_of(text), [("E0101", 5, 1), ("E0101", 9, 9)]);
 }
 
 #[test]
@@ -259,46 +391,85 @@ fn h() {
 #[test]
 fn deep_nesting_is_an_error_and_not_a_crash() {
     let depth = 100_000;
-    let texts = [
-        constant_with(&format!("{}a{}", "(".repeat(depth), ")".repeat(depth))),
-        constant_with(&format!("{}a", "-".repeat(depth))),
-        constant_with(&format!("a{}", " + a".repeat(depth))),
-        constant_with(&format!("a{}", ".b".repeat(depth))),
-        constant_with(&format!("a{}", "?".repeat(depth))),
-        constant_with(&"return ".repeat(depth)),
-        constant_with(&format!("{}a", "[".repeat(depth))),
-        constant_with(&format!("if a {{}}{}", " else if a {}".repeat(depth))),
-        constant_with(&"if a { ".repeat(depth)),
-        constant_with(&"match a { b => ".repeat(depth)),
-        format!("const A: {}i64\n", "Vec<".repeat(depth)),
+    let cases = [
+        (parentheses(depth), "an expression"),
+        (constant_with(&"return ".repeat(depth)), "an expression"),
+        (constant_with(&"[".repeat(depth)), "an expression"),
+        (
+            constant_with(&"match a { b => ".repeat(depth)),
+            "an expression",
+        ),
+        (constant_with(&"-".repeat(depth)), "a unary operator"),
+        (constant_with(&"if a { ".repeat(depth)), "an `if`"),
+        (format!("const A: {}i64\n", "Vec<".repeat(depth)), "a type"),
+        (sum(depth), "a chain of binary operators"),
+        (members(depth), "a chain of postfix operations"),
+        (
+            constant_with(&format!("a{}", "?".repeat(depth))),
+            "a chain of postfix operations",
+        ),
+        (conditional(depth), "a chain of `else if`"),
     ];
-    for text in texts {
-        let message = message_of(&text);
-        assert_eq!(message, "expected at most 128 nested levels, found more");
+    for (text, construct) in cases {
+        assert_too_deep(&text, construct);
     }
 }
 
 #[test]
-fn nesting_up_to_the_limit_is_accepted() {
-    let sum = constant_with(&format!("a{}", " + a".repeat(MAXIMUM_NESTING - 2)));
-    assert_eq!(places_of(&sum), []);
-    let parentheses = MAXIMUM_NESTING - 1;
-    let nested = constant_with(&format!(
-        "{}a{}",
-        "(".repeat(parentheses),
-        ")".repeat(parentheses)
-    ));
-    assert_eq!(places_of(&nested), []);
+fn parentheses_nest_up_to_the_bound() {
+    assert_eq!(places_of(&parentheses(127)), []);
+    assert_too_deep(&parentheses(128), "an expression");
 }
 
 #[test]
-fn chains_inside_the_first_operand_count_towards_the_limit() {
+fn binary_operators_chain_up_to_the_bound() {
+    assert_eq!(places_of(&sum(127)), []);
+    assert_too_deep(&sum(128), "a chain of binary operators");
+}
+
+#[test]
+fn postfix_operations_chain_up_to_the_bound() {
+    assert_eq!(places_of(&members(127)), []);
+    assert_too_deep(&members(128), "a chain of postfix operations");
+}
+
+#[test]
+fn else_if_chains_up_to_the_bound() {
+    assert_eq!(places_of(&conditional(125)), []);
+    assert_too_deep(&conditional(126), "a chain of `else if`");
+}
+
+#[test]
+fn try_adds_no_level() {
+    let with_try = |text: String| text.replace("= ", "= try ");
+    assert_eq!(places_of(&with_try(parentheses(127))), []);
+    assert_too_deep(&with_try(parentheses(128)), "an expression");
+}
+
+#[test]
+fn too_deep_nesting_is_reported_where_the_bound_is_crossed() {
+    let value_column = "const A: i64 = ".len() + 1;
+    let cases = [
+        (parentheses(128), value_column + 128),
+        (sum(128), value_column + "a".len() + 127 * " + a".len() + 1),
+        (members(128), value_column + "a".len() + 127 * ".b".len()),
+        (
+            conditional(126),
+            value_column + "if a {}".len() + 125 * " else if a {}".len() + " else ".len(),
+        ),
+    ];
+    for (text, column) in cases {
+        assert_eq!(places_of(&text), [("E0111", 1, column)], "{text}");
+    }
+}
+
+#[test]
+fn chains_inside_the_first_operand_count_towards_the_bound() {
     let mut value = String::from("a");
     for _ in 0..5 {
         value = format!("({value}{})", " + a".repeat(30));
     }
-    let message = message_of(&constant_with(&value));
-    assert_eq!(message, "expected at most 128 nested levels, found more");
+    assert_too_deep(&constant_with(&value), "a chain of binary operators");
 }
 
 #[test]

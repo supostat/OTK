@@ -1,4 +1,5 @@
 mod declarations;
+mod documentation;
 mod expressions;
 mod patterns;
 mod recovery;
@@ -11,6 +12,7 @@ use std::mem;
 use crate::diagnostic::Diagnostic;
 use crate::diagnostic_code::DiagnosticCode;
 use crate::lexed_source::LexedSource;
+use crate::parser::documentation::misplaced_documentation;
 use crate::source_file::SourceFile;
 use crate::span::Span;
 use crate::syntax::syntax_tree::SyntaxTree;
@@ -18,7 +20,7 @@ use crate::syntax_error::SyntaxError;
 use crate::token::Token;
 use crate::token_kind::TokenKind;
 
-pub const MAXIMUM_NESTING: usize = 128;
+const MAXIMUM_NESTING: usize = 128;
 
 struct Parser {
     lexed: LexedSource,
@@ -47,12 +49,12 @@ pub fn parse(source: &SourceFile, mut lexed: LexedSource) -> Result<SyntaxTree, 
     while parser.kind() != TokenKind::Eof {
         let start = parser.position;
         if let Err(error) = parser.parse_item(source) {
-            diagnostics.push(Diagnostic::at(
-                source,
-                error.code,
-                error.offset,
-                error.message,
-            ));
+            if error.code == DiagnosticCode::MisplacedDocumentation {
+                parser.skip_documentation();
+            }
+            let mut diagnostic = Diagnostic::at(source, error.code, error.offset, error.message);
+            diagnostic.fix = error.fix;
+            diagnostics.push(diagnostic);
             parser.skip_to_next_declaration(source, start);
         }
     }
@@ -149,7 +151,7 @@ impl Parser {
         expected: &str,
     ) -> Result<(), SyntaxError> {
         let ends_after_line_end =
-            self.kind() == TokenKind::Newline && self.following_kind(1) == Some(closer);
+            self.kind() == TokenKind::Newline && self.kind_after_documentation(1) == Some(closer);
         if ends_after_line_end {
             self.advance();
         }
@@ -161,6 +163,9 @@ impl Parser {
     }
 
     fn unexpected(&self, source: &SourceFile, expected: &str) -> SyntaxError {
+        if self.is_at_misplaced_documentation(source) {
+            return misplaced_documentation(source, self.start());
+        }
         let found = match self.kind() {
             TokenKind::Newline => String::from("the end of the line"),
             TokenKind::Eof => String::from("the end of the file"),
@@ -172,13 +177,14 @@ impl Parser {
             code: DiagnosticCode::UnexpectedToken,
             offset: self.start(),
             message: format!("expected {expected}, found {found}"),
+            fix: None,
         }
     }
 
-    fn enter(&mut self) -> Result<(), SyntaxError> {
+    fn enter(&mut self, construct: &str) -> Result<(), SyntaxError> {
         self.nesting += 1;
         self.deepest_nesting = self.deepest_nesting.max(self.nesting);
-        self.check_nesting()
+        check_level(self.nesting, construct, self.start())
     }
 
     fn leave(&mut self) {
@@ -189,25 +195,26 @@ impl Parser {
         mem::replace(&mut self.deepest_nesting, self.nesting)
     }
 
-    fn extend_chain(&mut self) -> Result<(), SyntaxError> {
+    fn extend_chain(&mut self, construct: &str, link_start: usize) -> Result<(), SyntaxError> {
         self.deepest_nesting += 1;
-        self.check_nesting()
+        check_level(self.deepest_nesting, construct, link_start)
     }
 
     fn end_chain(&mut self, deepest_nesting_before: usize) {
         self.deepest_nesting = self.deepest_nesting.max(deepest_nesting_before);
     }
+}
 
-    fn check_nesting(&self) -> Result<(), SyntaxError> {
-        if self.deepest_nesting > MAXIMUM_NESTING {
-            Err(SyntaxError {
-                code: DiagnosticCode::UnexpectedToken,
-                offset: self.start(),
-                message: format!("expected at most {MAXIMUM_NESTING} nested levels, found more"),
-            })
-        } else {
-            Ok(())
-        }
+fn check_level(level: usize, construct: &str, offset: usize) -> Result<(), SyntaxError> {
+    if level > MAXIMUM_NESTING {
+        Err(SyntaxError {
+            code: DiagnosticCode::NestingTooDeep,
+            offset,
+            message: format!("{construct} goes past the bound of {MAXIMUM_NESTING} nested levels"),
+            fix: None,
+        })
+    } else {
+        Ok(())
     }
 }
 

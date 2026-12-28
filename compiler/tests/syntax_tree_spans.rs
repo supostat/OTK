@@ -142,6 +142,26 @@ fn bodies_span_from_brace_to_brace() {
 }
 
 #[test]
+fn fields_and_variants_span_from_their_documentation_to_their_types() {
+    let (source, tree) =
+        parsed("struct S {\n    /// a\n    a: i64,\n}\nenum E {\n    /// B\n    B(i64),\n}\n");
+    let DeclarationKind::Structure(structure) = &tree.declarations[0].kind else {
+        panic!("expected `struct`");
+    };
+    let DeclarationKind::Enumeration(enumeration) = &tree.declarations[1].kind else {
+        panic!("expected `enum`");
+    };
+    assert_eq!(
+        source.text_of(structure.fields[0].span),
+        "/// a\n    a: i64"
+    );
+    assert_eq!(
+        source.text_of(enumeration.variants[0].span),
+        "/// B\n    B(i64)"
+    );
+}
+
+#[test]
 fn a_set_of_names_spans_from_brace_to_brace() {
     let (source, tree) = parsed("@spec(needs: { io, fs, }, fails: { E })\nfn f() {}\n");
     let specification = function_of(&tree).specification.as_ref();

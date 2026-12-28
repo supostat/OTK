@@ -1,4 +1,4 @@
-use super::{Parser, starts_with_uppercase};
+use super::{Parser, check_level, starts_with_uppercase};
 use crate::built_in_generic_type::is_built_in_generic_type;
 use crate::diagnostic_code::DiagnosticCode;
 use crate::source_file::SourceFile;
@@ -15,12 +15,14 @@ use crate::syntax::unary_operator::UnaryOperator;
 use crate::syntax_error::SyntaxError;
 use crate::token_kind::TokenKind;
 
+const BINARY_CHAIN: &str = "a chain of binary operators";
+
 impl Parser {
     pub(super) fn parse_expression(
         &mut self,
         source: &SourceFile,
     ) -> Result<ExpressionId, SyntaxError> {
-        self.enter()?;
+        self.enter("an expression")?;
         let start = self.start();
         let expression = if self.consume(TokenKind::KwTry) {
             let attempted = self.parse_binary(source, BinaryOperator::LOWEST_PRECEDENCE)?;
@@ -81,9 +83,9 @@ impl Parser {
         while let Some(operator) = BinaryOperator::of_token(self.kind())
             && operator.precedence() >= lowest_precedence
         {
-            self.extend_chain()?;
+            self.extend_chain(BINARY_CHAIN, self.start())?;
             self.advance();
-            self.enter()?;
+            self.enter(BINARY_CHAIN)?;
             let right = self.parse_binary(source, operator.precedence() + 1)?;
             self.leave();
             left = self.add_expression(
@@ -111,6 +113,7 @@ impl Parser {
                     "comparisons do not chain: `{}` needs parentheses or `&&`",
                     operator.symbol()
                 ),
+                fix: None,
             }),
             _ => Ok(()),
         }
@@ -120,7 +123,7 @@ impl Parser {
         let Some(operator) = UnaryOperator::of_token(self.kind()) else {
             return self.parse_postfix(source);
         };
-        self.enter()?;
+        self.enter("a unary operator")?;
         let start = self.advance().span.start;
         let operand = self.parse_unary(source)?;
         self.leave();
@@ -131,9 +134,13 @@ impl Parser {
         let start = self.start();
         let deepest_nesting_before = self.begin_chain();
         let mut expression = self.parse_primary(source)?;
-        while let Some(kind) = self.parse_suffix(source, expression)? {
+        loop {
+            let link_start = self.start();
+            let Some(kind) = self.parse_suffix(source, expression)? else {
+                break;
+            };
             expression = self.add_expression(kind, start);
-            self.extend_chain()?;
+            self.extend_chain("a chain of postfix operations", link_start)?;
         }
         self.end_chain(deepest_nesting_before);
         Ok(expression)
@@ -212,7 +219,7 @@ impl Parser {
             return Ok(self.add_expression(ExpressionKind::Literal(literal), start));
         }
         let kind = match self.kind() {
-            TokenKind::KwIf => return self.parse_if(source),
+            TokenKind::KwIf => return self.parse_if(source, "an `if`"),
             TokenKind::Ident => self.parse_name(source)?,
             TokenKind::KwSelf => {
                 self.advance();
@@ -273,6 +280,7 @@ impl Parser {
                     "the literal of `{}` needs parentheses here: `{{` opens the block",
                     source.text_of(name.span)
                 ),
+                fix: None,
             });
         }
         self.advance();
@@ -316,15 +324,23 @@ impl Parser {
         Ok(ExpressionKind::Vector(elements))
     }
 
-    fn parse_if(&mut self, source: &SourceFile) -> Result<ExpressionId, SyntaxError> {
-        self.enter()?;
+    fn parse_if(
+        &mut self,
+        source: &SourceFile,
+        construct: &str,
+    ) -> Result<ExpressionId, SyntaxError> {
+        self.enter(construct)?;
+        let level_of_condition = self.nesting + 1;
+        check_level(level_of_condition, construct, self.start())?;
         let start = self.advance().span.start;
         let condition = self.parse_condition(source)?;
         let then_block = self.parse_block(source)?;
         let else_branch = if !self.consume(TokenKind::KwElse) {
             None
         } else if self.kind() == TokenKind::KwIf {
-            Some(ElseBranch::If(self.parse_if(source)?))
+            Some(ElseBranch::If(
+                self.parse_if(source, "a chain of `else if`")?,
+            ))
         } else {
             Some(ElseBranch::Block(self.parse_block(source)?))
         };

@@ -41,4 +41,6 @@ catalogue_of_codes! {
     EmptySpec = "E0107" "empty_spec",
     ImportAfterDeclaration = "E0108" "import_after_declaration",
     InvalidAssignmentTarget = "E0109" "invalid_assignment_target",
+    MisplacedDocumentation = "E0110" "misplaced_documentation",
+    NestingTooDeep = "E0111" "nesting_too_deep",
 }

@@ -1,0 +1,4 @@
+struct A {
+    x: i64,
+    /// Belongs to nothing. // expect-error: E0110
+}

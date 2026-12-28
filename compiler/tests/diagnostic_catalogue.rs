@@ -67,6 +67,8 @@ fn codes_and_kinds_are_permanent() {
             ("E0107", "empty_spec"),
             ("E0108", "import_after_declaration"),
             ("E0109", "invalid_assignment_target"),
+            ("E0110", "misplaced_documentation"),
+            ("E0111", "nesting_too_deep"),
         ]
     );
 }

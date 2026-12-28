@@ -1,0 +1,16 @@
+struct  A {
+  /// First. 	
+      ///	second
+  x: i64, // after x
+
+    /// Of y.
+    // between
+  y: i64 }
+
+enum B { // after the brace
+        /// Of C.
+    C ( i64 , A ),D,
+    /// Of E.
+
+    E
+}

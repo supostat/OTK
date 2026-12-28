@@ -16,7 +16,7 @@ use crate::token_kind::TokenKind;
 
 impl Parser {
     pub(super) fn parse_block(&mut self, source: &SourceFile) -> Result<Block, SyntaxError> {
-        self.enter()?;
+        self.enter("a block")?;
         let start = self.start();
         self.expect(source, TokenKind::LBrace, "`{`")?;
         let mut statements = Vec::new();
@@ -163,5 +163,6 @@ fn invalid_assignment_target(offset: usize, message: &str) -> SyntaxError {
         code: DiagnosticCode::InvalidAssignmentTarget,
         offset,
         message: String::from(message),
+        fix: None,
     }
 }
