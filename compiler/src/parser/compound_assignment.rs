@@ -5,6 +5,7 @@ use crate::source_file::SourceFile;
 use crate::syntax::binary_operator::BinaryOperator;
 use crate::syntax::expression_id::ExpressionId;
 use crate::syntax::expression_kind::ExpressionKind;
+use crate::syntax::statement_kind::StatementKind;
 use crate::syntax_error::SyntaxError;
 use crate::token_kind::TokenKind;
 
@@ -18,19 +19,34 @@ impl Parser {
             .filter(|operator| operator.is_arithmetic() && touches_equals_sign)
     }
 
-    pub(super) fn reject_compound_assignment(
+    pub(super) fn parse_compound_assignment(
         &mut self,
         source: &SourceFile,
         target: ExpressionId,
         operator: BinaryOperator,
-    ) -> SyntaxError {
+    ) -> Result<StatementKind, SyntaxError> {
         let mut error = compound_assignment(operator, self.start());
         self.advance();
         self.advance();
-        if let Ok(value) = self.parse_expression(source) {
-            error.fix = self.plain_assignment(source, target, operator, value);
+        let errors_before_value = self.errors.len();
+        let documentation_before_value = self.misplaced_documentation.len();
+        match self.parse_expression(source) {
+            Ok(value) if matches!(self.kind(), TokenKind::Newline | TokenKind::RBrace) => {
+                error.fix = self.plain_assignment(source, target, operator, value);
+                self.errors.push(error);
+                Ok(StatementKind::Assign {
+                    place: target,
+                    value,
+                })
+            }
+            _ => {
+                self.errors.truncate(errors_before_value);
+                self.misplaced_documentation
+                    .truncate(documentation_before_value);
+                self.skip_documentation_before(self.start());
+                Err(error)
+            }
         }
-        error
     }
 
     fn plain_assignment(
@@ -43,9 +59,7 @@ impl Parser {
         let target_span = self.tree.expression(target).span;
         let value_span = self.tree.expression(value).span;
         let statement = self.span_from(target_span.start);
-        let ends_statement = matches!(self.kind(), TokenKind::Newline | TokenKind::RBrace);
-        let is_rewritable =
-            self.is_place(target) && !self.tree.has_call_within(target_span) && ends_statement;
+        let is_rewritable = self.is_place(target) && !self.tree.has_call_within(target_span);
         if !is_rewritable {
             return None;
         }

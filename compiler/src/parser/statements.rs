@@ -130,7 +130,7 @@ impl Parser {
     ) -> Result<StatementKind, SyntaxError> {
         let expression = self.parse_expression(source)?;
         if let Some(operator) = self.compound_operator() {
-            return Err(self.reject_compound_assignment(source, expression, operator));
+            return self.parse_compound_assignment(source, expression, operator);
         }
         if self.kind() != TokenKind::Assign {
             return Ok(StatementKind::Expression(expression));

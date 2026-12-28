@@ -337,8 +337,6 @@ fn a_compound_assignment_that_cannot_be_rewritten_has_no_fix() {
         ("v[if a { f() } else { 1 }] += 1", 32),
         ("f().a += 1", 11),
         ("a + b += 1", 11),
-        ("if a { x += 1 } else { x += 1 }", 14),
-        ("if a { x += 1 } else { xx += 1 }", 14),
         ("x +=", 7),
         ("x += f(,)", 7),
         ("x += 1 y", 7),
@@ -362,6 +360,128 @@ fn the_code_around_a_compound_assignment_does_not_hide_its_fix() {
         assert_eq!(diagnostics.len(), 1, "{diagnostics:?}");
         assert!(diagnostics[0].fix.is_some(), "{diagnostics:?}");
     }
+}
+
+#[test]
+fn a_compound_assignment_whose_text_stands_twice_on_its_line_has_no_fix() {
+    let cases = [
+        ("if a { x += 1 } else { x += 1 }", 30, None),
+        ("if a { x += 1 } else { xx += 1 }", 31, Some("xx = xx + 1")),
+    ];
+    for (statement, second_column, second_fix) in cases {
+        let text = body_with(statement);
+        assert_eq!(
+            places_of(&text),
+            [("E0112", 2, 14), ("E0112", 2, second_column)]
+        );
+        let diagnostics = diagnostics_of(&text);
+        for (diagnostic, plain) in diagnostics.iter().zip([None, second_fix]) {
+            let with = diagnostic.fix.as_ref().map(|fix| fix.with.as_str());
+            assert_eq!(with, plain, "{text}");
+        }
+    }
+}
+
+#[test]
+fn every_compound_assignment_of_a_function_is_reported() {
+    let text = "\
+fn f(mut a: i64) {
+    a += 1
+    if a > 1 {
+        a -= 2
+    }
+    match a {
+        1 => {
+            a *= 3
+        }
+    }
+}
+
+test \"t\" {
+    b /= 4
+}
+";
+    assert_eq!(
+        places_of(text),
+        [
+            ("E0112", 2, 7),
+            ("E0112", 4, 11),
+            ("E0112", 8, 15),
+            ("E0112", 14, 7),
+        ]
+    );
+}
+
+#[test]
+fn a_compound_assignment_in_the_value_of_another_one_is_reported_after_it() {
+    let text = body_with("x += if a {\n        y -= 1\n        y\n    } else { 2 }");
+    assert_eq!(places_of(&text), [("E0112", 2, 7), ("E0112", 3, 11)]);
+}
+
+#[test]
+fn a_compound_assignment_that_does_not_end_as_a_statement_is_the_last_error_of_its_declaration() {
+    let statements = [
+        "x +=",
+        "x += )",
+        "x += 1 y",
+        "x += if a { y += 1 } else { ) }",
+        "x += (a /// b\n    + )",
+        "x += k(y += 1)",
+        "x += /// b\n    )",
+    ];
+    for statement in statements {
+        let text = format!(
+            "fn f() {{\n    {statement}\n    /// c\n    z += 1\n    let = 1\n}}\n\nfn g() {{\n    x += 1\n}}\n"
+        );
+        let line_in_g = text.lines().count() - 1;
+        assert_eq!(
+            places_of(&text),
+            [("E0112", 2, 7), ("E0112", line_in_g, 7)],
+            "{text}"
+        );
+    }
+}
+
+#[test]
+fn the_errors_before_a_compound_assignment_without_a_value_are_kept() {
+    let text = body_with("a += 1\n    /// b\n    c += )");
+    assert_eq!(
+        places_of(&text),
+        [("E0112", 2, 7), ("E0110", 3, 5), ("E0112", 4, 7)]
+    );
+}
+
+#[test]
+fn a_compound_assignment_inside_an_expression_is_the_last_error_of_its_declaration() {
+    let text = body_with("a += 1\n    k(x += 1)\n    b += 1");
+    assert_eq!(places_of(&text), [("E0112", 2, 7), ("E0112", 3, 9)]);
+}
+
+#[test]
+fn nothing_is_reported_after_an_error_without_a_known_end() {
+    let text = "\
+fn f() {
+    /// a
+    x += 1
+    let = 2
+    y += 3
+    /// b
+    let = 4
+}
+
+fn g() {
+    z += 5
+}
+";
+    assert_eq!(
+        places_of(text),
+        [
+            ("E0110", 2, 5),
+            ("E0112", 3, 7),
+            ("E0101", 4, 9),
+            ("E0112", 11, 7),
+        ]
+    );
 }
 
 #[test]
@@ -399,7 +519,6 @@ fn documentation_that_belongs_to_nothing_is_misplaced() {
         ("fn f() {\n    /// a\n    /// b\n    c\n}\n", (2, 5)),
         ("fn f() {\n/// a\n/// b\n    c\n}\n", (2, 1)),
         ("fn f() {\n    c\n    /// a\n}\n", (3, 5)),
-        ("fn f() {\n    /// a\n    const B: i64 = 1\n}\n", (2, 5)),
         (
             "fn f() {\n    match a {\n        b => c\n        /// d\n    }\n}\n",
             (4, 9),
@@ -410,7 +529,6 @@ fn documentation_that_belongs_to_nothing_is_misplaced() {
         ("enum A {\n    B,\n    /// c\n}\n", (3, 5)),
         ("enum A {\n    B\n    /// c\n}\n", (3, 5)),
         ("const A: i64 = 1\n\n/// b\n/// c\n", (3, 1)),
-        ("/// a\n}\n", (1, 1)),
         ("const A: i64 = b +\n/// c\n    d\n", (2, 1)),
         ("@spec(needs: { a })\n/// b\nfn f() {}\n", (2, 1)),
         (
@@ -442,6 +560,139 @@ fn documentation_after_code_on_its_line_is_misplaced() {
     ];
     for (text, (line, column)) in cases {
         assert_eq!(places_of(text), [("E0110", line, column)], "{text}");
+    }
+}
+
+#[test]
+fn an_error_after_misplaced_documentation_is_reported_as_well() {
+    let cases = [
+        (
+            "fn f() {\n    /// a\n    x += 1\n}\n",
+            [("E0110", 2, 5), ("E0112", 3, 7)],
+        ),
+        (
+            "fn f() {\n    /// a\n    const B: i64 = 1\n}\n",
+            [("E0110", 2, 5), ("E0101", 3, 5)],
+        ),
+        ("/// a\n}\n", [("E0110", 1, 1), ("E0101", 2, 1)]),
+        (
+            "struct A {\n    b: i64, /// b\n    c i64,\n}\n",
+            [("E0110", 2, 13), ("E0101", 3, 7)],
+        ),
+        (
+            "fn f() {\n    a\n    /// b\n",
+            [("E0110", 3, 5), ("E0101", 4, 1)],
+        ),
+        (
+            "@spec(needs: { a })\n/// b\nfn f( {}\n",
+            [("E0110", 2, 1), ("E0101", 3, 7)],
+        ),
+        (
+            "/// a\nimport b\n/// c\nimport d\n",
+            [("E0110", 1, 1), ("E0110", 3, 1)],
+        ),
+        (
+            "fn f() {\n    let x /// a\n    /// b\n    y\n}\n",
+            [("E0110", 2, 11), ("E0101", 2, 16)],
+        ),
+        (
+            "fn f() {\n    x /// a\n        += )\n}\n",
+            [("E0110", 2, 7), ("E0112", 3, 9)],
+        ),
+        (
+            "@spec(needs: { /// a\n})\nfn f() {}\n",
+            [("E0107", 1, 7), ("E0110", 1, 16)],
+        ),
+        (
+            "struct A {\n    b: i64,\n    /// c\n",
+            [("E0110", 3, 5), ("E0101", 4, 1)],
+        ),
+        (
+            "fn f() {\n/// a\n    )\n}\n",
+            [("E0110", 2, 1), ("E0101", 3, 5)],
+        ),
+    ];
+    for (text, places) in cases {
+        assert_eq!(places_of(text), places, "{text}");
+    }
+}
+
+#[test]
+fn documentation_of_a_declaration_after_an_unfinished_one_is_not_misplaced() {
+    let cases = [
+        ("const A: i64 =\n/// a\nfn f() {}\n", vec![("E0101", 2, 1)]),
+        (
+            "const A: i64 = 1 +\n/// a\n/// b\nfn f() { x += 1 }\n",
+            vec![("E0101", 2, 1), ("E0112", 4, 12)],
+        ),
+        (
+            "@spec(needs: { a })\n/// b\nconst A: i64 = 1\n",
+            vec![("E0101", 2, 1)],
+        ),
+    ];
+    for (text, places) in cases {
+        assert_eq!(places_of(text), places, "{text}");
+    }
+}
+
+#[test]
+fn a_documented_line_after_a_failed_declaration_is_read_as_a_declaration() {
+    let cases = [
+        (
+            "const = 1\n/// a\nfnn f() {}\n/// b\nx = 1\n",
+            vec![("E0101", 1, 7), ("E0101", 3, 1), ("E0101", 5, 1)],
+        ),
+        (
+            "fn f() {\n    let = )\n    /// a\n    b\n}\n/// c\nfnn g() {}\n",
+            vec![("E0101", 2, 9), ("E0101", 7, 1)],
+        ),
+        (
+            "fn f() {\n    let = 1\n/// a\n    b\n}\n",
+            vec![("E0101", 2, 9)],
+        ),
+        ("const = 1 + /// a\nfn f() {}\n", vec![("E0101", 1, 7)]),
+    ];
+    for (text, places) in cases {
+        assert_eq!(places_of(text), places, "{text}");
+    }
+}
+
+#[test]
+fn misplaced_documentation_reads_like_an_ordinary_comment() {
+    let statements = [
+        "x = 1 /// a\n    y",
+        "x = 1 /// a\n    /// b\n    y",
+        "x = 1 /// a\n    -y",
+        "x = 1 /// a\n    (y).z()",
+        "f(a /// b\n        + c)",
+        "f(a, /// b\n        c)",
+        "f(\n        /// b\n        name: a,\n    )",
+        "f(name /// b\n        : a)",
+        "x = a + /// b\n        c",
+        "x = a\n        /// b\n        .c()",
+        "x = a /// b\n        .c()",
+        "let v = Vec<i64> /// b\n    w",
+        "if a { /// b\n        c\n    }",
+        "match a {\n        b => c /// d\n    }",
+        "match a {\n        /// d\n        b => c,\n    }",
+        "return /// a\n    b",
+        "while a { /// b\n    }",
+    ];
+    for statement in statements {
+        let documented = body_with(&format!("{statement}\n    z += 1"));
+        let commented = documented.replace("///", "// ");
+        let mut expected = places_of(&commented);
+        let (before, _) = documented
+            .split_once("///")
+            .expect("a documentation comment");
+        let line = before.lines().count();
+        let column = before.lines().last().expect("a line").len() + 1;
+        expected.insert(0, ("E0110", line, column));
+        assert_eq!(places_of(&documented), expected, "{documented}");
+        assert_eq!(
+            expected.last(),
+            Some(&("E0112", documented.lines().count() - 1, 7))
+        );
     }
 }
 

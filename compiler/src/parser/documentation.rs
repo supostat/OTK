@@ -11,48 +11,57 @@ const DOCUMENTATION_START: &str = "///";
 const COMMENT_START: &str = "//";
 
 impl Parser {
-    pub(super) fn parse_documentation(
-        &mut self,
-        source: &SourceFile,
-    ) -> Result<Vec<Span>, SyntaxError> {
-        let start = self.start();
+    pub(super) fn parse_documentation(&mut self, source: &SourceFile) -> Vec<Span> {
         let mut lines = Vec::new();
-        while self.kind() == TokenKind::Doc {
-            lines.push(self.advance().span);
-        }
+        let item_start = self.start();
+        let Some(first) = self.next_documentation_before(item_start) else {
+            return lines;
+        };
         let documents_nothing = matches!(
             self.kind(),
             TokenKind::KwImport | TokenKind::RBrace | TokenKind::Eof
         );
-        if !lines.is_empty() && (documents_nothing || !source.starts_line(start)) {
-            return Err(misplaced_documentation(source, start));
+        if documents_nothing || !source.starts_line(first.start) {
+            self.reject_documentation_before(item_start);
+            return lines;
         }
-        Ok(lines)
+        while let Some(line) = self.next_documentation_before(item_start) {
+            lines.push(line);
+            self.next_documentation += 1;
+        }
+        lines
     }
 
-    pub(super) fn skip_documentation(&mut self) {
-        while self.kind() == TokenKind::Doc {
-            self.advance();
+    pub(super) fn start_with_documentation(&self, documentation: &[Span]) -> usize {
+        match documentation.first() {
+            Some(first) => first.start,
+            None => self.start(),
         }
     }
 
-    pub(super) fn kind_after_documentation(&self, mut distance: usize) -> Option<TokenKind> {
-        while self.following_kind(distance) == Some(TokenKind::Doc) {
-            distance += 1;
+    pub(super) fn reject_documentation_before(&mut self, offset: usize) {
+        if let Some(first) = self.next_documentation_before(offset) {
+            self.misplaced_documentation.push(first.start);
+            self.skip_documentation_before(offset);
         }
-        self.following_kind(distance)
     }
 
-    pub(super) fn is_at_misplaced_documentation(&self, source: &SourceFile) -> bool {
-        self.kind() == TokenKind::Doc && !self.is_at_declaration_after_unclosed_body(source)
+    pub(super) fn skip_documentation_before(&mut self, offset: usize) {
+        while self.next_documentation_before(offset).is_some() {
+            self.next_documentation += 1;
+        }
     }
 
-    fn is_at_declaration_after_unclosed_body(&self, source: &SourceFile) -> bool {
-        let is_indented = !source.line_before(self.start()).is_empty();
-        let is_before_declaration = self
-            .kind_after_documentation(0)
-            .is_some_and(starts_declaration);
-        self.open_delimiters > 0 && !is_indented && is_before_declaration
+    pub(super) fn next_documentation_before(&self, offset: usize) -> Option<Span> {
+        let line = *self.documentation.get(self.next_documentation)?;
+        (line.start < offset).then_some(line)
+    }
+
+    pub(super) fn documentation_of_next_declaration(&self, source: &SourceFile) -> Option<Span> {
+        let first = self.next_documentation_before(self.start())?;
+        let is_indented = !source.line_before(first.start).is_empty();
+        let is_before_declaration = starts_declaration(self.kind());
+        (!is_indented && is_before_declaration).then_some(first)
     }
 }
 

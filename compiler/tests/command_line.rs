@@ -254,6 +254,68 @@ fn check_offers_to_write_a_compound_assignment_as_a_plain_one() {
 }
 
 #[test]
+fn the_fixes_of_every_compound_assignment_repair_a_function_after_one_check() {
+    let mut text = String::from(
+        "\
+fn f(mut total: i64, v: Vec<i64>) {
+    total += 1          // reported: E0112
+    total -= v[0] - 2   // lost
+    total *= 3          // lost
+}
+",
+    );
+    let fixes = [
+        (2, "+=", "total += 1", "total = total + 1"),
+        (3, "-=", "total -= v[0] - 2", "total = total - (v[0] - 2)"),
+        (4, "*=", "total *= 3", "total = total * 3"),
+    ];
+    let directory = directory_with("several_compound_assignments", &[("a.otk", &text)]);
+    let mut lines = String::new();
+    for (line, operator, compound, plain) in fixes {
+        lines.push_str(&format!(
+            concat!(
+                r#"{{"code":"E0112","kind":"compound_assignment","severity":"error","file":"a.otk","#,
+                r#""line":{},"col":11,"message":"there is no `{}`: OTK has plain assignment only","#,
+                r#""fix":{{"line":{},"replace":"{}","with":"{}"}}}}"#,
+                "\n",
+            ),
+            line, operator, line, compound, plain
+        ));
+        text = text.replace(compound, plain);
+    }
+    assert_output(
+        &run_in(&directory, &["check", "a.otk", "--json"]),
+        1,
+        &lines,
+        "",
+    );
+    let directory = directory_with("several_plain_assignments", &[("a.otk", &text)]);
+    assert_output(&run_in(&directory, &["check", "a.otk"]), 0, "", "");
+}
+
+#[test]
+fn a_file_whose_errors_are_all_recoverable_has_no_tree_and_is_not_formatted() {
+    let text = "fn  f( ) {\n  /// Text.\n  x  +=  1\n}\n";
+    let directory = directory_with("recoverable_errors", &[("a.otk", text)]);
+    let lines = concat!(
+        "a.otk:2:3: error[E0110] misplaced_documentation: misplaced documentation comment: ",
+        "it stands on its own line before a declaration, a struct field or an enum variant\n",
+        "  fix: on line 2 replace `///` with `//`\n",
+        "a.otk:3:6: error[E0112] compound_assignment: there is no `+=`: ",
+        "OTK has plain assignment only\n",
+        "  fix: on line 3 replace `x  +=  1` with `x = x + 1`\n",
+    );
+    for arguments in [
+        vec!["parse", "a.otk"],
+        vec!["fmt", "a.otk"],
+        vec!["fmt", "a.otk", "--check"],
+    ] {
+        assert_output(&run_in(&directory, &arguments), 1, "", lines);
+        assert_eq!(text_of(&directory, "a.otk"), text);
+    }
+}
+
+#[test]
 fn misplaced_documentation_has_no_fix_when_its_line_holds_three_slashes_twice() {
     for comment in ["/// Text. ///", "/// See //// above."] {
         let text = format!("fn f() {{\n    {comment}\n}}\n");

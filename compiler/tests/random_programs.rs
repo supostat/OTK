@@ -169,3 +169,32 @@ fn random_programs_hold_a_comment_inside_each_kind_of_list() {
         ])
     );
 }
+
+#[test]
+fn a_comment_turned_into_documentation_is_at_most_misplaced() {
+    let mut misplaced = 0;
+    for text in texts_in(
+        &directory_of_random_programs("random_programs_to_document"),
+        "otk",
+    ) {
+        let (_, tree) = parsed(text.clone());
+        let mut documented = text;
+        for comment in tree.comments.iter().rev() {
+            documented.insert(comment.start, '/');
+        }
+        let source = SourceFile::new(String::from("random.otk"), documented);
+        let lexed = lex(&source).expect("no lexical errors");
+        if let Err(diagnostics) = parse(&source, lexed) {
+            misplaced += diagnostics.len();
+            for diagnostic in diagnostics {
+                assert_eq!(
+                    diagnostic.code.code(),
+                    "E0110",
+                    "{diagnostic:?}\n{}",
+                    source.text
+                );
+            }
+        }
+    }
+    assert!(misplaced > 1000, "only {misplaced} comments were misplaced");
+}

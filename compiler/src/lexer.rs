@@ -23,6 +23,7 @@ struct Lexer {
     open_type_arguments: usize,
     last_token_closes_type_arguments: bool,
     semicolons_of_line: Option<usize>,
+    documentation_hiding_line_ends: Vec<usize>,
 }
 
 pub fn lex(source: &SourceFile) -> Result<LexedSource, Vec<Diagnostic>> {
@@ -37,6 +38,7 @@ pub fn lex(source: &SourceFile) -> Result<LexedSource, Vec<Diagnostic>> {
         open_type_arguments: 0,
         last_token_closes_type_arguments: false,
         semicolons_of_line: None,
+        documentation_hiding_line_ends: Vec::new(),
     };
     while let Some(byte) = source.byte_at(lexer.offset) {
         lexer.scan(source, byte);
@@ -52,6 +54,7 @@ pub fn lex(source: &SourceFile) -> Result<LexedSource, Vec<Diagnostic>> {
             tokens: lexer.tokens,
             comments: lexer.comments,
             text_segments: lexer.text_segments,
+            documentation_hiding_line_ends: lexer.documentation_hiding_line_ends,
         })
     } else {
         Err(lexer.diagnostics)
@@ -84,6 +87,12 @@ impl Lexer {
     }
 
     fn end_line(&mut self, line_end: Span) {
+        if self.may_end_line() {
+            self.pending_newline = Some(line_end);
+        }
+    }
+
+    fn may_end_line(&self) -> bool {
         let is_inside_parentheses = matches!(
             self.open_delimiters.last(),
             Some(TokenKind::LParen | TokenKind::LBracket)
@@ -94,9 +103,7 @@ impl Lexer {
             }
             None => false,
         };
-        if self.pending_newline.is_none() && !is_inside_parentheses && follows_complete_token {
-            self.pending_newline = Some(line_end);
-        }
+        self.pending_newline.is_none() && !is_inside_parentheses && follows_complete_token
     }
 
     fn push_token(&mut self, source: &SourceFile, kind: TokenKind, span: Span) {
@@ -179,6 +186,9 @@ impl Lexer {
             end: self.offset,
         };
         if is_documentation(source.text_of(comment)) {
+            if self.may_end_line() {
+                self.documentation_hiding_line_ends.push(start);
+            }
             self.push_token(source, TokenKind::Doc, comment);
         } else {
             self.comments.push(comment);

@@ -26,6 +26,10 @@ const MAXIMUM_NESTING: usize = 128;
 
 struct Parser {
     lexed: LexedSource,
+    documentation: Vec<Span>,
+    next_documentation: usize,
+    misplaced_documentation: Vec<usize>,
+    errors: Vec<SyntaxError>,
     position: usize,
     previous_end: usize,
     tree: SyntaxTree,
@@ -37,8 +41,13 @@ struct Parser {
 
 pub fn parse(source: &SourceFile, mut lexed: LexedSource) -> Result<SyntaxTree, Vec<Diagnostic>> {
     let tree = SyntaxTree::new(mem::take(&mut lexed.comments));
+    let documentation = lexed.take_documentation();
     let mut parser = Parser {
         lexed,
+        documentation,
+        next_documentation: 0,
+        misplaced_documentation: Vec::new(),
+        errors: Vec::new(),
         position: 0,
         previous_end: 0,
         tree,
@@ -47,27 +56,38 @@ pub fn parse(source: &SourceFile, mut lexed: LexedSource) -> Result<SyntaxTree, 
         nesting: 0,
         deepest_nesting: 0,
     };
-    let mut diagnostics = Vec::new();
     while parser.kind() != TokenKind::Eof {
         let start = parser.position;
         if let Err(error) = parser.parse_item(source) {
-            if error.code == DiagnosticCode::MisplacedDocumentation {
-                parser.skip_documentation();
+            if parser.documentation_of_next_declaration(source).is_none() {
+                parser.reject_documentation_before(parser.start());
             }
-            let mut diagnostic = Diagnostic::at(source, error.code, error.offset, error.message);
-            diagnostic.fix = error.fix;
-            diagnostics.push(diagnostic);
+            parser.errors.push(error);
             parser.skip_to_next_declaration(source, start);
         }
     }
-    if diagnostics.is_empty() {
-        Ok(parser.tree)
-    } else {
-        Err(diagnostics)
-    }
+    parser.reject_documentation_before(source.text.len());
+    parser.into_result(source)
 }
 
 impl Parser {
+    fn into_result(mut self, source: &SourceFile) -> Result<SyntaxTree, Vec<Diagnostic>> {
+        for offset in self.misplaced_documentation {
+            self.errors.push(misplaced_documentation(source, offset));
+        }
+        if self.errors.is_empty() {
+            return Ok(self.tree);
+        }
+        self.errors.sort_by_key(|error| error.offset);
+        let mut diagnostics = Vec::new();
+        for error in self.errors {
+            let mut diagnostic = Diagnostic::at(source, error.code, error.offset, error.message);
+            diagnostic.fix = error.fix;
+            diagnostics.push(diagnostic);
+        }
+        Err(diagnostics)
+    }
+
     fn current(&self) -> Token {
         self.lexed.tokens[self.position]
     }
@@ -97,6 +117,9 @@ impl Parser {
 
     fn advance(&mut self) -> Token {
         let token = self.current();
+        if token.kind != TokenKind::Newline {
+            self.reject_documentation_before(token.span.start);
+        }
         match token.kind {
             TokenKind::LParen | TokenKind::LBracket | TokenKind::LBrace => {
                 self.open_delimiters += 1;
@@ -153,7 +176,7 @@ impl Parser {
         expected: &str,
     ) -> Result<(), SyntaxError> {
         let ends_after_line_end =
-            self.kind() == TokenKind::Newline && self.kind_after_documentation(1) == Some(closer);
+            self.kind() == TokenKind::Newline && self.following_kind(1) == Some(closer);
         if ends_after_line_end {
             self.advance();
         }
@@ -165,16 +188,20 @@ impl Parser {
     }
 
     fn unexpected(&self, source: &SourceFile, expected: &str) -> SyntaxError {
-        if self.is_at_misplaced_documentation(source) {
-            return misplaced_documentation(source, self.start());
-        }
         if let Some(operator) = self.compound_operator() {
             return compound_assignment(operator, self.start());
+        }
+        if let Some(documentation) = self.documentation_of_next_declaration(source) {
+            return SyntaxError {
+                code: DiagnosticCode::UnexpectedToken,
+                offset: documentation.start,
+                message: format!("expected {expected}, found a documentation comment"),
+                fix: None,
+            };
         }
         let found = match self.kind() {
             TokenKind::Newline => String::from("the end of the line"),
             TokenKind::Eof => String::from("the end of the file"),
-            TokenKind::Doc => String::from("a documentation comment"),
             TokenKind::Text => String::from("a string"),
             _ => format!("`{}`", source.text_of(self.current().span)),
         };

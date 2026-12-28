@@ -10,13 +10,14 @@ impl Parser {
         let mut position = failed_start;
         loop {
             let token = self.lexed.tokens[position];
+            self.skip_documentation_of_failed_code(source, token, open_delimiters);
             if token.kind == TokenKind::Eof {
                 break;
             }
             let can_resume = position > failed_start
                 && position >= self.position
-                && starts_item(token.kind)
-                && is_at_top_level(source, token, open_delimiters);
+                && (self.is_at_documented_line(source, token)
+                    || starts_item(token.kind) && is_at_top_level(source, token, open_delimiters));
             if can_resume {
                 let is_specified_function = matches!(
                     token.kind,
@@ -34,9 +35,28 @@ impl Parser {
                 }
                 _ => {}
             }
+            self.skip_documentation_before(token.span.start);
             position += 1;
         }
         self.position = position;
+    }
+
+    fn skip_documentation_of_failed_code(
+        &mut self,
+        source: &SourceFile,
+        token: Token,
+        open_delimiters: usize,
+    ) {
+        while let Some(line) = self.next_documentation_before(token.span.start)
+            && (open_delimiters > 0 || !source.starts_line(line.start))
+        {
+            self.next_documentation += 1;
+        }
+    }
+
+    fn is_at_documented_line(&self, source: &SourceFile, token: Token) -> bool {
+        self.next_documentation_before(token.span.start)
+            .is_some_and(|documentation| source.line_before(documentation.start).is_empty())
     }
 
     fn failed_inside_specification(&self, failed_start: usize) -> bool {
@@ -50,7 +70,7 @@ impl Parser {
 }
 
 fn starts_item(kind: TokenKind) -> bool {
-    matches!(kind, TokenKind::Doc | TokenKind::KwImport) || starts_declaration(kind)
+    kind == TokenKind::KwImport || starts_declaration(kind)
 }
 
 pub(super) fn starts_declaration(kind: TokenKind) -> bool {
@@ -69,6 +89,5 @@ pub(super) fn starts_declaration(kind: TokenKind) -> bool {
 
 fn is_at_top_level(source: &SourceFile, token: Token, open_delimiters: usize) -> bool {
     let is_indented = !source.line_before(token.span.start).is_empty();
-    let follows_unclosed_body = !is_indented && token.kind != TokenKind::Doc;
-    source.starts_line(token.span.start) && (open_delimiters == 0 || follows_unclosed_body)
+    source.starts_line(token.span.start) && (open_delimiters == 0 || !is_indented)
 }

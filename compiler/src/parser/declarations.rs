@@ -25,11 +25,12 @@ impl Parser {
         self.condition_level = None;
         self.nesting = 0;
         self.deepest_nesting = 0;
+        let documentation = self.parse_documentation(source);
         if self.kind() == TokenKind::KwImport {
             let import = self.parse_import(source)?;
             self.tree.imports.push(import);
         } else {
-            let declaration = self.parse_declaration(source)?;
+            let declaration = self.parse_declaration(source, documentation)?;
             self.tree.declarations.push(declaration);
         }
         self.end_line(source)
@@ -57,9 +58,12 @@ impl Parser {
         })
     }
 
-    fn parse_declaration(&mut self, source: &SourceFile) -> Result<Declaration, SyntaxError> {
-        let start = self.start();
-        let documentation = self.parse_documentation(source)?;
+    fn parse_declaration(
+        &mut self,
+        source: &SourceFile,
+        documentation: Vec<Span>,
+    ) -> Result<Declaration, SyntaxError> {
+        let start = self.start_with_documentation(&documentation);
         let specification = if self.kind() == TokenKind::At {
             Some(self.parse_specification(source)?)
         } else {
@@ -124,8 +128,8 @@ impl Parser {
     }
 
     fn parse_field(&mut self, source: &SourceFile) -> Result<Field, SyntaxError> {
-        let start = self.start();
-        let documentation = self.parse_documentation(source)?;
+        let documentation = self.parse_documentation(source);
+        let start = self.start_with_documentation(&documentation);
         let name = self
             .expect(source, TokenKind::Ident, "a field name or `}`")?
             .span;
@@ -155,8 +159,8 @@ impl Parser {
     }
 
     fn parse_variant(&mut self, source: &SourceFile) -> Result<Variant, SyntaxError> {
-        let start = self.start();
-        let documentation = self.parse_documentation(source)?;
+        let documentation = self.parse_documentation(source);
+        let start = self.start_with_documentation(&documentation);
         let name = self
             .expect(source, TokenKind::Ident, "a variant name or `}`")?
             .span;
