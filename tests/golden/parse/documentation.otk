@@ -1,0 +1,8 @@
+/// The answer.
+pub const ANSWER: i64 = 42
+
+/// Says "no" \ yes.
+///
+///  Twice.
+@spec(needs: { io })
+fn say() {}

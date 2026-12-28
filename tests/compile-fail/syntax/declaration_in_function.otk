@@ -1,0 +1,4 @@
+fn f() {
+    const A: i64 = 1 // expect-error: E0101
+    a
+}

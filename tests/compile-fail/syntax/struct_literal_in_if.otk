@@ -1,0 +1,5 @@
+fn f() {
+    if a == Point { x: 1, y: 2 } { // expect-error: E0103
+        b
+    }
+}

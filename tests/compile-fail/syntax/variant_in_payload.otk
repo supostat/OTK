@@ -1,0 +1,5 @@
+fn f() {
+    match a {
+        Some(Expr.Int(b)) => b, // expect-error: E0104
+    }
+}

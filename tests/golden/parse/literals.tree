@@ -1,0 +1,10 @@
+(file
+  (const A (type i64) (int 0x2A))
+  (const B (type f64) (float 3.14))
+  (const C (type bool) (bool true))
+  (const D (type bool) (bool false))
+  (const E (type u8) (byte '\n'))
+  (const F (type Str) (text "text"))
+  (const G (type Str) (text ""))
+  (const H (type Vec (type i64)) (vec))
+  (const I (type Vec (type i64)) (vec (int 1) (name a))))

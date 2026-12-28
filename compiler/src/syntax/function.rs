@@ -1,0 +1,14 @@
+use crate::span::Span;
+use crate::syntax::block::Block;
+use crate::syntax::parameter::Parameter;
+use crate::syntax::specification::Specification;
+use crate::syntax::type_id::TypeId;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Function {
+    pub name: Span,
+    pub specification: Option<Specification>,
+    pub parameters: Vec<Parameter>,
+    pub result: Option<TypeId>,
+    pub body: Block,
+}

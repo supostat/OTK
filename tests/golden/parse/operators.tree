@@ -1,0 +1,11 @@
+(file
+  (const A (type bool) (binary == (name a) (name b)))
+  (const B (type bool) (binary != (name a) (name b)))
+  (const C (type bool) (binary < (name a) (name b)))
+  (const D (type bool) (binary <= (name a) (name b)))
+  (const E (type bool) (binary > (name a) (name b)))
+  (const F (type bool) (binary >= (name a) (name b)))
+  (const G (type bool) (unary ! (name a)))
+  (const H (type i64) (unary - (name a)))
+  (const I (type i64) (binary - (name a) (unary - (name b))))
+  (const J (type i64) (paren (name a))))

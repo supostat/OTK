@@ -1,0 +1,16 @@
+(file
+  (fn f
+    (params)
+    (block
+      (match (name a))
+      (let x
+        (match move
+          (member (name a) b)
+          (arm (int 1) (int 2))
+          (arm (any) (block (name c) (name d)))
+          (arm (variant-pattern None) (return))))
+      (let y
+        (match
+          (try (call (name g)))
+          (arm (variant-pattern Ok (bind v)) (name v))
+          (arm (variant-pattern Err (bind _ (type FsError))) (fail (name e))))))))

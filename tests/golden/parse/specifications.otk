@@ -1,0 +1,16 @@
+@spec(needs: { fs, io })
+fn a() {}
+
+@spec(
+    needs: { fs },
+    fails: { FsError, ParseError },
+    requires: {
+        line.len() > 0,
+        ok
+    },
+    ensures: { result == old(size) },
+)
+pub fn b() {}
+
+@spec(needs: { fs, }, fails: { FsError })
+test "reads" {}

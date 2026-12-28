@@ -1,0 +1,3 @@
+type Port = u32 where self >= 1 && self <= 65535
+
+pub type Name = Str where self.len() > 0

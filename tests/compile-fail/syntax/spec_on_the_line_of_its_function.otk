@@ -1,0 +1,1 @@
+@spec(needs: { fs }) fn f() {} // expect-error: E0101

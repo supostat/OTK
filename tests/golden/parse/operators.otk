@@ -1,0 +1,10 @@
+const A: bool = a == b
+const B: bool = a != b
+const C: bool = a < b
+const D: bool = a <= b
+const E: bool = a > b
+const F: bool = a >= b
+const G: bool = !a
+const H: i64 = -a
+const I: i64 = a - -b
+const J: i64 = (a)

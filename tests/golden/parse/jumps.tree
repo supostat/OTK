@@ -1,0 +1,4 @@
+(file
+  (fn f (params) (block (return)))
+  (fn g (params) (block (return (binary + (name a) (name b)))))
+  (fn h (params) (block (fail (call (member (name E) A) (arg (int 1)))))))

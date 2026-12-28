@@ -1,0 +1,7 @@
+(file
+  (fn f
+    (params)
+    (block
+      (if (name a) (block (name b)))
+      (if (name a) (block) (block))
+      (let x (if (name a) (block (int 1)) (if (name b) (block (int 2)) (block (int 3))))))))

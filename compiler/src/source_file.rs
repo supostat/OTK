@@ -61,12 +61,19 @@ impl SourceFile {
     }
 
     pub fn position(&self, offset: usize) -> Position {
-        let line = self.line_starts.partition_point(|start| *start <= offset);
-        let line_start = self.line_starts[line - 1];
         Position {
-            line,
-            column: self.text[line_start..offset].chars().count() + 1,
+            line: self.line_starts.partition_point(|start| *start <= offset),
+            column: self.line_before(offset).chars().count() + 1,
         }
+    }
+
+    pub fn line_before(&self, offset: usize) -> &str {
+        let line = self.line_starts.partition_point(|start| *start <= offset);
+        &self.text[self.line_starts[line - 1]..offset]
+    }
+
+    pub fn starts_line(&self, offset: usize) -> bool {
+        self.line_before(offset).trim().is_empty()
     }
 
     pub fn line_text(&self, line: usize) -> &str {

@@ -1,0 +1,3 @@
+fn f() {
+    a
+// expect-error: E0101

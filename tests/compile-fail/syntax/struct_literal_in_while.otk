@@ -1,0 +1,7 @@
+fn f() {
+    while Point { // expect-error: E0103
+        x: 1,
+    } == a {
+        b
+    }
+}

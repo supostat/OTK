@@ -8,6 +8,7 @@ const USAGE: &str = "\
 usage: otk0 <command> [arguments]
 commands:
   lex <file>             print the tokens of a file
+  parse <file>           print the syntax tree of a file
   check <path> [--json]  report the errors of a file or of every .otk file below a directory
 exit codes: 0 success, 1 errors in the source, 2 usage error";
 
@@ -71,12 +72,18 @@ fn command_that_is_not_utf8_is_a_usage_error() {
 #[test]
 fn wrong_arguments_are_usage_errors() {
     let directory = directory_with("wrong_arguments", &[("a.otk", "a\n")]);
-    let cases: [(&[&str], &str); 6] = [
+    let cases: [(&[&str], &str); 9] = [
         (&["lex"], "`lex` needs a path"),
         (&["check", "--json"], "`check` needs a path"),
         (&["lex", "a.otk", "a.otk"], "`lex` takes one path"),
         (&["check", "a.otk", "a.otk"], "`check` takes one path"),
         (&["lex", "a.otk", "--json"], "`lex` has no option `--json`"),
+        (&["parse"], "`parse` needs a path"),
+        (&["parse", "a.otk", "a.otk"], "`parse` takes one path"),
+        (
+            &["parse", "a.otk", "--json"],
+            "`parse` has no option `--json`",
+        ),
         (
             &["check", "a.otk", "--fix"],
             "`check` has no option `--fix`",
@@ -92,6 +99,7 @@ fn unreadable_paths_are_usage_errors() {
     let directory = directory_with("unreadable_paths", &[("sources/a.otk", "a\n")]);
     let missing = "cannot read `b.otk`: No such file or directory (os error 2)";
     assert_usage_error(&run_in(&directory, &["lex", "b.otk"]), missing);
+    assert_usage_error(&run_in(&directory, &["parse", "b.otk"]), missing);
     assert_usage_error(&run_in(&directory, &["check", "b.otk"]), missing);
     assert_usage_error(
         &run_in(&directory, &["lex", "sources"]),
@@ -131,8 +139,55 @@ fn lex_of_a_broken_file_prints_diagnostics_and_no_tokens() {
 }
 
 #[test]
+fn parse_prints_the_tree() {
+    let directory = directory_with("parse_tree", &[("a.otk", "const A: i64 = 1\n")]);
+    assert_output(
+        &run_in(&directory, &["parse", "a.otk"]),
+        0,
+        "(file (const A (type i64) (int 1)))\n",
+        "",
+    );
+}
+
+#[test]
+fn parse_of_a_broken_file_prints_diagnostics_and_no_tree() {
+    let directory = directory_with("parse_errors", &[("a.otk", "const A = 1\n")]);
+    assert_output(
+        &run_in(&directory, &["parse", "a.otk"]),
+        1,
+        "",
+        "a.otk:1:9: error[E0101] unexpected_token: expected `:` and a type, found `=`\n",
+    );
+}
+
+#[test]
+fn a_file_with_lexical_errors_is_not_parsed() {
+    let directory = directory_with("lexical_errors_first", &[("a.otk", "const A = 1 #\n")]);
+    let lexical_error = "a.otk:1:13: error[E0001] unexpected_character: unexpected `#`\n";
+    for command in ["parse", "check"] {
+        assert_output(
+            &run_in(&directory, &[command, "a.otk"]),
+            1,
+            "",
+            lexical_error,
+        );
+    }
+}
+
+#[test]
+fn check_reports_syntax_errors() {
+    let directory = directory_with("check_syntax", &[("a.otk", "a\n")]);
+    assert_output(
+        &run_in(&directory, &["check", "a.otk"]),
+        1,
+        "",
+        "a.otk:1:1: error[E0101] unexpected_token: expected a declaration, found `a`\n",
+    );
+}
+
+#[test]
 fn check_of_correct_sources_prints_nothing() {
-    let directory = directory_with("check_success", &[("a.otk", "a\n")]);
+    let directory = directory_with("check_success", &[("a.otk", "const A: i64 = 1\n")]);
     assert_output(&run_in(&directory, &["check", "."]), 0, "", "");
     assert_output(&run_in(&directory, &["check", ".", "--json"]), 0, "", "");
 }

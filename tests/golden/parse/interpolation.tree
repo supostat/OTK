@@ -1,0 +1,3 @@
+(file
+  (const A (type Str) (text "a " (path b.c) " \"d\" " (path e)))
+  (const B (type Str) (text (path self.name))))

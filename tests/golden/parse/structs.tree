@@ -1,0 +1,6 @@
+(file
+  (struct Empty)
+  (struct pub Point (field x (type i64)) (field y (type f64)))
+  (struct Line
+    (field tokens (type Vec (type lexer.Token)))
+    (field spans (type Map (type Str) (type Vec (type i64))))))

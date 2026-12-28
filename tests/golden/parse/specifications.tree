@@ -1,0 +1,11 @@
+(file
+  (fn a (spec (needs fs io)) (params) (block))
+  (fn pub b
+    (spec
+      (needs fs)
+      (fails FsError ParseError)
+      (requires (binary > (call (member (name line) len)) (int 0)) (name ok))
+      (ensures (binary == (name result) (call (name old) (arg (name size))))))
+    (params)
+    (block))
+  (test "reads" (spec (needs fs) (fails FsError)) (block)))

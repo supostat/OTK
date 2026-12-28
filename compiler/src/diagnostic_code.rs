@@ -32,4 +32,13 @@ catalogue_of_codes! {
     IntegerOutOfRange = "E0006" "integer_out_of_range",
     MalformedNumber = "E0007" "malformed_number",
     InvalidUtf8 = "E0008" "invalid_utf8",
+    UnexpectedToken = "E0101" "unexpected_token",
+    ChainedComparison = "E0102" "chained_comparison",
+    StructLiteralInCondition = "E0103" "struct_literal_in_condition",
+    NestedPattern = "E0104" "nested_pattern",
+    UnknownSpecKey = "E0105" "unknown_spec_key",
+    MisplacedSpecKey = "E0106" "misplaced_spec_key",
+    EmptySpec = "E0107" "empty_spec",
+    ImportAfterDeclaration = "E0108" "import_after_declaration",
+    InvalidAssignmentTarget = "E0109" "invalid_assignment_target",
 }

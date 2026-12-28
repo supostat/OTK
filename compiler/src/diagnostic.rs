@@ -1,6 +1,7 @@
 use crate::diagnostic_code::DiagnosticCode;
 use crate::fix::Fix;
 use crate::json_text::json_text;
+use crate::source_file::SourceFile;
 
 const SEVERITY: &str = "error";
 
@@ -15,6 +16,23 @@ pub struct Diagnostic {
 }
 
 impl Diagnostic {
+    pub fn at(
+        source: &SourceFile,
+        code: DiagnosticCode,
+        offset: usize,
+        message: String,
+    ) -> Diagnostic {
+        let position = source.position(offset);
+        Diagnostic {
+            code,
+            file: source.path.clone(),
+            line: position.line,
+            col: position.column,
+            message,
+            fix: None,
+        }
+    }
+
     pub fn to_json(&self) -> String {
         let fix = match &self.fix {
             Some(fix) => format!(

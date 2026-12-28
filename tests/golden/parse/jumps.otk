@@ -1,0 +1,11 @@
+fn f() {
+    return
+}
+
+fn g() {
+    return a + b
+}
+
+fn h() {
+    fail E.A(1)
+}

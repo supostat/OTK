@@ -1,0 +1,5 @@
+fn f() {
+    match Point { x: 1 } { // expect-error: E0103
+        _ => b,
+    }
+}

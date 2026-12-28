@@ -1,0 +1,12 @@
+fn f() {
+    match a {}
+    let x = match move a.b {
+        1 => 2,
+        _ => {
+            c
+            d
+        },
+        None => return
+    }
+    let y = match try g() { Ok(v) => v, Err(_: FsError) => fail e }
+}

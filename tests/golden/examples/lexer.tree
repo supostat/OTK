@@ -1,0 +1,334 @@
+(file
+  (enum pub TokenKind
+    (variant Ident)
+    (variant Int)
+    (variant Text)
+    (variant KwFn)
+    (variant KwLet)
+    (variant KwVar)
+    (variant KwReturn)
+    (variant KwIf)
+    (variant KwElse)
+    (variant KwMatch)
+    (variant KwWhile)
+    (variant KwFor)
+    (variant KwIn)
+    (variant KwFail)
+    (variant KwTry)
+    (variant LParen)
+    (variant RParen)
+    (variant LBrace)
+    (variant RBrace)
+    (variant Comma)
+    (variant Colon)
+    (variant Dot)
+    (variant At)
+    (variant Question)
+    (variant Arrow)
+    (variant FatArrow)
+    (variant Assign)
+    (variant Eq)
+    (variant NotEq)
+    (variant Not)
+    (variant Less)
+    (variant LessEq)
+    (variant Greater)
+    (variant GreaterEq)
+    (variant Plus)
+    (variant Minus)
+    (variant Star)
+    (variant Slash)
+    (variant Newline)
+    (variant Eof))
+  (struct pub Token (field kind (type TokenKind)) (field start (type i64)) (field len (type i64)))
+  (enum pub LexError
+    (variant UnexpectedByte (type u8) (type i64))
+    (variant UnterminatedText (type i64)))
+  (fn pub tokenize
+    (spec (fails LexError) (ensures (binary > (call (member (name result) len)) (int 0))))
+    (params (param source (type Str)))
+    (type Vec (type Token))
+    (block
+      (var tokens (call (member (type Vec (type Token)) new)))
+      (var pos (int 0))
+      (while
+        (binary < (name pos) (call (member (name source) len)))
+        (block
+          (let c (index (name source) (name pos)))
+          (if
+            (binary ||
+              (binary || (binary == (name c) (byte ' ')) (binary == (name c) (byte '\t')))
+              (binary == (name c) (byte '\r')))
+            (block (assign (name pos) (binary + (name pos) (int 1))) (continue)))
+          (if
+            (binary &&
+              (binary == (name c) (byte '/'))
+              (binary ==
+                (call (name peek) (arg (name source)) (arg (binary + (name pos) (int 1))))
+                (byte '/')))
+            (block (call (name skip_comment) (arg (name source)) (arg mut (name pos))) (continue)))
+          (let token
+            (if
+              (call (name is_ident_start) (arg (name c)))
+              (block (call (name scan_word) (arg (name source)) (arg mut (name pos))))
+              (if
+                (call (name is_digit) (arg (name c)))
+                (block (call (name scan_int) (arg (name source)) (arg mut (name pos))))
+                (if
+                  (binary == (name c) (byte '"'))
+                  (block
+                    (propagate (call (name scan_text) (arg (name source)) (arg mut (name pos)))))
+                  (block
+                    (propagate (call (name scan_symbol) (arg (name source)) (arg mut (name pos)))))))))
+          (call (member (name tokens) push) (arg (name token)))))
+      (call
+        (member (name tokens) push)
+        (arg
+          (struct-literal Token
+            (init kind (member (name TokenKind) Eof))
+            (init start (name pos))
+            (init len (int 0)))))
+      (return (name tokens))))
+  (fn peek
+    (params (param source (type Str)) (param at (type i64)))
+    (type u8)
+    (block
+      (if
+        (binary < (name at) (call (member (name source) len)))
+        (block (return (index (name source) (name at)))))
+      (return (int 0))))
+  (fn is_digit
+    (params (param c (type u8)))
+    (type bool)
+    (block (return (binary && (binary >= (name c) (byte '0')) (binary <= (name c) (byte '9'))))))
+  (fn is_ident_start
+    (params (param c (type u8)))
+    (type bool)
+    (block
+      (return
+        (binary ||
+          (binary ||
+            (paren (binary && (binary >= (name c) (byte 'a')) (binary <= (name c) (byte 'z'))))
+            (paren (binary && (binary >= (name c) (byte 'A')) (binary <= (name c) (byte 'Z')))))
+          (binary == (name c) (byte '_'))))))
+  (fn is_ident_part
+    (params (param c (type u8)))
+    (type bool)
+    (block
+      (return
+        (binary ||
+          (call (name is_ident_start) (arg (name c)))
+          (call (name is_digit) (arg (name c)))))))
+  (fn skip_comment
+    (spec
+      (requires (binary < (name pos) (call (member (name source) len))))
+      (ensures (binary > (name pos) (call (name old) (arg (name pos))))))
+    (params (param source (type Str)) (param mut pos (type i64)))
+    (block
+      (while
+        (binary &&
+          (binary < (name pos) (call (member (name source) len)))
+          (binary != (index (name source) (name pos)) (byte '\n')))
+        (block (assign (name pos) (binary + (name pos) (int 1)))))))
+  (fn scan_word
+    (spec
+      (requires (binary < (name pos) (call (member (name source) len))))
+      (ensures (binary > (name pos) (call (name old) (arg (name pos))))))
+    (params (param source (type Str)) (param mut pos (type i64)))
+    (type Token)
+    (block
+      (let start (name pos))
+      (while
+        (binary &&
+          (binary < (name pos) (call (member (name source) len)))
+          (call (name is_ident_part) (arg (index (name source) (name pos)))))
+        (block (assign (name pos) (binary + (name pos) (int 1)))))
+      (let kind
+        (call
+          (name keyword_or_ident)
+          (arg (call (member (name source) slice) (arg (name start)) (arg (name pos))))))
+      (return
+        (struct-literal Token
+          (init kind (name kind))
+          (init start (name start))
+          (init len (binary - (name pos) (name start)))))))
+  (fn keyword_or_ident
+    (params (param word (type Str)))
+    (type TokenKind)
+    (block
+      (return
+        (match
+          (name word)
+          (arm (text "fn") (member (name TokenKind) KwFn))
+          (arm (text "let") (member (name TokenKind) KwLet))
+          (arm (text "var") (member (name TokenKind) KwVar))
+          (arm (text "return") (member (name TokenKind) KwReturn))
+          (arm (text "if") (member (name TokenKind) KwIf))
+          (arm (text "else") (member (name TokenKind) KwElse))
+          (arm (text "match") (member (name TokenKind) KwMatch))
+          (arm (text "while") (member (name TokenKind) KwWhile))
+          (arm (text "for") (member (name TokenKind) KwFor))
+          (arm (text "in") (member (name TokenKind) KwIn))
+          (arm (text "fail") (member (name TokenKind) KwFail))
+          (arm (text "try") (member (name TokenKind) KwTry))
+          (arm (any) (member (name TokenKind) Ident))))))
+  (fn scan_int
+    (spec
+      (requires (binary < (name pos) (call (member (name source) len))))
+      (ensures (binary > (name pos) (call (name old) (arg (name pos))))))
+    (params (param source (type Str)) (param mut pos (type i64)))
+    (type Token)
+    (block
+      (let start (name pos))
+      (while
+        (binary &&
+          (binary < (name pos) (call (member (name source) len)))
+          (call (name is_digit) (arg (index (name source) (name pos)))))
+        (block (assign (name pos) (binary + (name pos) (int 1)))))
+      (return
+        (struct-literal Token
+          (init kind (member (name TokenKind) Int))
+          (init start (name start))
+          (init len (binary - (name pos) (name start)))))))
+  (fn scan_text
+    (spec
+      (fails LexError)
+      (requires (binary < (name pos) (call (member (name source) len))))
+      (ensures (binary > (name pos) (call (name old) (arg (name pos))))))
+    (params (param source (type Str)) (param mut pos (type i64)))
+    (type Token)
+    (block
+      (let start (name pos))
+      (assign (name pos) (binary + (name pos) (int 1)))
+      (while
+        (binary &&
+          (binary < (name pos) (call (member (name source) len)))
+          (binary != (index (name source) (name pos)) (byte '"')))
+        (block
+          (if
+            (binary == (index (name source) (name pos)) (byte '\\'))
+            (block (assign (name pos) (binary + (name pos) (int 1)))))
+          (assign (name pos) (binary + (name pos) (int 1)))))
+      (if
+        (binary >= (name pos) (call (member (name source) len)))
+        (block (fail (call (member (name LexError) UnterminatedText) (arg (name start))))))
+      (assign (name pos) (binary + (name pos) (int 1)))
+      (return
+        (struct-literal Token
+          (init kind (member (name TokenKind) Text))
+          (init start (name start))
+          (init len (binary - (name pos) (name start)))))))
+  (fn scan_symbol
+    (spec
+      (fails LexError)
+      (requires (binary < (name pos) (call (member (name source) len))))
+      (ensures (binary > (name pos) (call (name old) (arg (name pos))))))
+    (params (param source (type Str)) (param mut pos (type i64)))
+    (type Token)
+    (block
+      (let start (name pos))
+      (let c (index (name source) (name pos)))
+      (let next (call (name peek) (arg (name source)) (arg (binary + (name pos) (int 1)))))
+      (let kind
+        (match
+          (name c)
+          (arm (byte '(') (member (name TokenKind) LParen))
+          (arm (byte ')') (member (name TokenKind) RParen))
+          (arm (byte '{') (member (name TokenKind) LBrace))
+          (arm (byte '}') (member (name TokenKind) RBrace))
+          (arm (byte ',') (member (name TokenKind) Comma))
+          (arm (byte ':') (member (name TokenKind) Colon))
+          (arm (byte '.') (member (name TokenKind) Dot))
+          (arm (byte '@') (member (name TokenKind) At))
+          (arm (byte '?') (member (name TokenKind) Question))
+          (arm (byte '+') (member (name TokenKind) Plus))
+          (arm (byte '*') (member (name TokenKind) Star))
+          (arm (byte '/') (member (name TokenKind) Slash))
+          (arm (byte '\n') (member (name TokenKind) Newline))
+          (arm
+            (byte '-')
+            (if
+              (binary == (name next) (byte '>'))
+              (block (member (name TokenKind) Arrow))
+              (block (member (name TokenKind) Minus))))
+          (arm
+            (byte '=')
+            (match
+              (name next)
+              (arm (byte '=') (member (name TokenKind) Eq))
+              (arm (byte '>') (member (name TokenKind) FatArrow))
+              (arm (any) (member (name TokenKind) Assign))))
+          (arm
+            (byte '!')
+            (if
+              (binary == (name next) (byte '='))
+              (block (member (name TokenKind) NotEq))
+              (block (member (name TokenKind) Not))))
+          (arm
+            (byte '<')
+            (if
+              (binary == (name next) (byte '='))
+              (block (member (name TokenKind) LessEq))
+              (block (member (name TokenKind) Less))))
+          (arm
+            (byte '>')
+            (if
+              (binary == (name next) (byte '='))
+              (block (member (name TokenKind) GreaterEq))
+              (block (member (name TokenKind) Greater))))
+          (arm
+            (any)
+            (fail (call (member (name LexError) UnexpectedByte) (arg (name c)) (arg (name pos)))))))
+      (assign (name pos) (binary + (name pos) (call (name token_width) (arg (name kind)))))
+      (return
+        (struct-literal Token
+          (init kind (name kind))
+          (init start (name start))
+          (init len (binary - (name pos) (name start)))))))
+  (fn token_width
+    (params (param kind (type TokenKind)))
+    (type i64)
+    (block
+      (return
+        (match
+          (name kind)
+          (arm
+            (alternatives
+              (variant-pattern TokenKind.Arrow)
+              (variant-pattern TokenKind.FatArrow)
+              (variant-pattern TokenKind.Eq))
+            (int 2))
+          (arm
+            (alternatives
+              (variant-pattern TokenKind.NotEq)
+              (variant-pattern TokenKind.LessEq)
+              (variant-pattern TokenKind.GreaterEq))
+            (int 2))
+          (arm (any) (int 1))))))
+  (test "keywords and identifiers"
+    (block
+      (let tokens (propagate (call (name tokenize) (arg (text "let x = 42")))))
+      (assert (binary == (call (member (name tokens) len)) (int 5)))
+      (assert
+        (binary == (member (index (name tokens) (int 0)) kind) (member (name TokenKind) KwLet)))
+      (assert
+        (binary == (member (index (name tokens) (int 1)) kind) (member (name TokenKind) Ident)))
+      (assert
+        (binary == (member (index (name tokens) (int 2)) kind) (member (name TokenKind) Assign)))
+      (assert (binary == (member (index (name tokens) (int 3)) kind) (member (name TokenKind) Int)))
+      (assert (binary == (member (index (name tokens) (int 4)) kind) (member (name TokenKind) Eof)))))
+  (test "two-byte operators"
+    (block
+      (let tokens (propagate (call (name tokenize) (arg (text "a -> b => c")))))
+      (assert
+        (binary == (member (index (name tokens) (int 1)) kind) (member (name TokenKind) Arrow)))
+      (assert
+        (binary == (member (index (name tokens) (int 3)) kind) (member (name TokenKind) FatArrow)))))
+  (test "comment is skipped"
+    (block
+      (let tokens (propagate (call (name tokenize) (arg (text "x // note")))))
+      (assert (binary == (call (member (name tokens) len)) (int 2)))))
+  (test "unterminated text fails"
+    (block
+      (let outcome (try (call (name tokenize) (arg (text "\"abc")))))
+      (assert (call (member (name outcome) is_err))))))

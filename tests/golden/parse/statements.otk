@@ -1,0 +1,19 @@
+fn f() {
+    let a = 1
+    let b: i64 = 2
+    let _ = g()
+    var c = 3
+    var d: Vec<i64> = []
+    c = 4
+    self.tokens[c].kind = a
+    while a {
+        break
+    }
+    for x in d {
+        continue
+    }
+    for i in 0..c - 1 {}
+    for _ in 0..3 {}
+    assert a == 1
+    g()
+}

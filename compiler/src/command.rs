@@ -5,6 +5,7 @@ const JSON_OPTION: &str = "--json";
 
 pub enum Command {
     Lex { file: PathBuf },
+    Parse { file: PathBuf },
     Check { path: PathBuf, json: bool },
 }
 
@@ -17,6 +18,10 @@ impl Command {
             Some("lex") => {
                 let file = single_path("lex", rest)?;
                 Ok(Command::Lex { file })
+            }
+            Some("parse") => {
+                let file = single_path("parse", rest)?;
+                Ok(Command::Parse { file })
             }
             Some("check") => {
                 let mut paths = rest.to_vec();

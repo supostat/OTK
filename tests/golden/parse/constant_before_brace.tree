@@ -1,0 +1,13 @@
+(file
+  (fn f
+    (params)
+    (block
+      (while (binary < (name depth) (name MAX_DEPTH)) (block (call (name g))))
+      (if (binary == (name a) (member (name TokenKind) Plus)) (block (name b)) (block (name c)))
+      (if (name LIMIT) (block (assign (name point) (int 1))))
+      (match (name LIMIT) (arm (int 1) (name a)))
+      (for x (name ITEMS) (block))
+      (for i (range (name FIRST) (name LAST)) (block))
+      (if (binary == (paren (struct-literal Point (init x (int 1)))) (name p)) (block))
+      (if (call (name g) (arg (struct-literal Point (init x (int 1))))) (block))
+      (let q (struct-literal Point (init x (int 1)))))))

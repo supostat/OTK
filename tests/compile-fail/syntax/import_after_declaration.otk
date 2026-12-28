@@ -1,0 +1,5 @@
+import std.fs
+
+const A: i64 = 1
+
+import std.io // expect-error: E0108

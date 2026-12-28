@@ -378,7 +378,7 @@ impl Lexer {
     }
 
     fn reject_semicolon(&mut self, source: &SourceFile) {
-        let mut diagnostic = diagnostic_at(
+        let mut diagnostic = Diagnostic::at(
             source,
             DiagnosticCode::UnexpectedCharacter,
             self.offset,
@@ -438,24 +438,7 @@ impl Lexer {
         message: String,
     ) {
         self.diagnostics
-            .push(diagnostic_at(source, code, offset, message));
-    }
-}
-
-fn diagnostic_at(
-    source: &SourceFile,
-    code: DiagnosticCode,
-    offset: usize,
-    message: String,
-) -> Diagnostic {
-    let position = source.position(offset);
-    Diagnostic {
-        code,
-        file: source.path.clone(),
-        line: position.line,
-        col: position.column,
-        message,
-        fix: None,
+            .push(Diagnostic::at(source, code, offset, message));
     }
 }
 

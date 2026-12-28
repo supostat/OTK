@@ -1,0 +1,6 @@
+const A: Token = Token { kind: a, len: 1 }
+const B: Empty = Empty {}
+const C: Token = Token {
+    kind: a,
+    len: 1
+}

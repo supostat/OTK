@@ -1,0 +1,11 @@
+(file
+  (fn main (params) (block))
+  (fn pub add
+    (params
+      (param a (type i64))
+      (param mut total (type i64))
+      (param move names (type Vec (type Str))))
+    (type i64)
+    (block (return (name a))))
+  (fn len (params (param self (type Token))) (type i64) (block (return (member (name self) len))))
+  (fn skip (params (param mut self (type Parser)) (param _ (type i64))) (block)))

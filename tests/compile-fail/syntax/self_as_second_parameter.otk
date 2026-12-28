@@ -1,0 +1,1 @@
+fn f(a: i64, self: Token) {} // expect-error: E0101

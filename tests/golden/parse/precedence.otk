@@ -1,0 +1,14 @@
+const A: bool = a || b && c
+const B: bool = a && b || c
+const C: bool = a && b == c
+const D: bool = a == b && c
+const E: bool = a == b + c
+const F: bool = a + b == c
+const G: i64 = a + b * c
+const H: i64 = a * b + c
+const I: i64 = a * -b
+const J: i64 = -a * b
+const K: i64 = -a.b
+const L: bool = !f(x)
+const M: bool = a < b || c < d
+const N: i64 = try f() + a

@@ -1,0 +1,8 @@
+struct Empty {}
+
+pub struct Point {
+    x: i64,
+    y: f64,
+}
+
+struct Line { tokens: Vec<lexer.Token>, spans: Map<Str, Vec<i64>> }

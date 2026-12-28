@@ -1,0 +1,17 @@
+fn f() {
+    while depth < MAX_DEPTH {
+        g()
+    }
+    if a == TokenKind.Plus { b } else { c }
+    if LIMIT {
+        point = 1
+    }
+    match LIMIT {
+        1 => a,
+    }
+    for x in ITEMS {}
+    for i in FIRST..LAST {}
+    if (Point { x: 1 }) == p {}
+    if g(Point { x: 1 }) {}
+    let q = Point { x: 1 }
+}

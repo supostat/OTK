@@ -1,0 +1,4 @@
+fn f() {
+    assert a == b
+    assert a + 1 == b != c // expect-error: E0102
+}

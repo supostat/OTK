@@ -1,0 +1,8 @@
+(file
+  (const A (type i64) (binary - (binary - (name a) (name b)) (name c)))
+  (const B (type i64) (binary / (binary / (name a) (name b)) (name c)))
+  (const C (type i64) (binary + (binary - (name a) (name b)) (name c)))
+  (const D (type i64) (binary % (binary / (binary * (name a) (name b)) (name c)) (name d)))
+  (const E (type bool) (binary && (binary && (name a) (name b)) (name c)))
+  (const F (type bool) (binary || (binary || (name a) (name b)) (name c)))
+  (const G (type i64) (binary - (name a) (paren (binary - (name b) (name c))))))

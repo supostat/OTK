@@ -1,0 +1,5 @@
+@spec(
+    fails: { FsError },
+    needs: { fs }, // expect-error: E0106
+)
+fn f() {}

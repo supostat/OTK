@@ -1,0 +1,8 @@
+fn f() {
+    if a {
+        b
+    }
+    else { // expect-error: E0101
+        c
+    }
+}

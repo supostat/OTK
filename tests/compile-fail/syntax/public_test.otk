@@ -1,0 +1,1 @@
+pub test "a" {} // expect-error: E0101

@@ -1,0 +1,16 @@
+(file
+  (const A (type i64) (call (name f)))
+  (const B (type i64) (call (name f) (arg (name a)) (arg (name b))))
+  (const C (type i64) (call (name f) (arg mut (name a)) (arg move (name b))))
+  (const D
+    (type i64)
+    (call
+      (name f)
+      (arg (name a))
+      (arg (label width) (int 800))
+      (arg (label pos) mut (name pos))
+      (arg (label name) move (name name))))
+  (const E (type i64) (member (member (name a) b) c))
+  (const F (type i64) (index (index (name a) (int 0)) (name i)))
+  (const G (type i64) (propagate (call (member (propagate (call (name f) (arg (name x)))) g))))
+  (const H (type i64) (member (call (member (name list) first)) len)))

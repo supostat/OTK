@@ -1,0 +1,16 @@
+struct A { x: i64, }
+
+struct B {
+    x: i64
+}
+
+enum C { D(i64,), E }
+
+fn f(a: Map<Str, i64,>,) {
+    f(a,)
+    let v = [1, 2,]
+    let p = Point { x: 1, }
+    match a {
+        Pair(b, c,) => b
+    }
+}

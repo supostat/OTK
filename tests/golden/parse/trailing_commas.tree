@@ -1,0 +1,11 @@
+(file
+  (struct A (field x (type i64)))
+  (struct B (field x (type i64)))
+  (enum C (variant D (type i64)) (variant E))
+  (fn f
+    (params (param a (type Map (type Str) (type i64))))
+    (block
+      (call (name f) (arg (name a)))
+      (let v (vec (int 1) (int 2)))
+      (let p (struct-literal Point (init x (int 1))))
+      (match (name a) (arm (variant-pattern Pair (bind b) (bind c)) (name b))))))

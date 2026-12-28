@@ -1,0 +1,3 @@
+fn f() {
+    let type = 1 // expect-error: E0101
+}

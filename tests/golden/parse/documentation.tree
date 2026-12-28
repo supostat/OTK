@@ -1,0 +1,3 @@
+(file
+  (const pub ANSWER (doc "The answer.") (type i64) (int 42))
+  (fn say (doc "Says \"no\" \\ yes." "" " Twice.") (spec (needs io)) (params) (block)))

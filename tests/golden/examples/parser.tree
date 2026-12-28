@@ -1,0 +1,335 @@
+(file
+  (import lexer)
+  (import lexer.Token)
+  (import lexer.TokenKind)
+  (enum pub Expr
+    (variant Int (type i64))
+    (variant Name (type Str))
+    (variant Add (type Id (type Expr)) (type Id (type Expr)))
+    (variant Mul (type Id (type Expr)) (type Id (type Expr)))
+    (variant Call (type Str) (type Vec (type Id (type Expr)))))
+  (enum pub ParseError
+    (variant UnexpectedToken (type TokenKind) (type i64))
+    (variant BadInt (type i64)))
+  (struct pub Parser
+    (field tokens (type Vec (type Token)))
+    (field pos (type i64))
+    (field exprs (type Pool (type Expr))))
+  (fn pub parser_for
+    (params (param move tokens (type Vec (type Token))))
+    (type Parser)
+    (block
+      (return
+        (struct-literal Parser
+          (init tokens (name tokens))
+          (init pos (int 0))
+          (init exprs (call (member (type Pool (type Expr)) new)))))))
+  (fn peek
+    (spec
+      (requires (binary < (member (name self) pos) (call (member (member (name self) tokens) len)))))
+    (params (param self (type Parser)))
+    (type TokenKind)
+    (block (return (member (index (member (name self) tokens) (member (name self) pos)) kind))))
+  (fn advance
+    (spec
+      (requires (binary < (member (name self) pos) (call (member (member (name self) tokens) len))))
+      (ensures
+        (binary ==
+          (member (name self) pos)
+          (binary + (call (name old) (arg (member (name self) pos))) (int 1)))))
+    (params (param mut self (type Parser)))
+    (type Token)
+    (block
+      (let token (index (member (name self) tokens) (member (name self) pos)))
+      (assign (member (name self) pos) (binary + (member (name self) pos) (int 1)))
+      (return (name token))))
+  (fn expect
+    (spec
+      (fails ParseError)
+      (requires (binary < (member (name self) pos) (call (member (member (name self) tokens) len)))))
+    (params (param mut self (type Parser)) (param kind (type TokenKind)))
+    (type Token)
+    (block
+      (let token (index (member (name self) tokens) (member (name self) pos)))
+      (if
+        (binary != (member (name token) kind) (name kind))
+        (block
+          (fail
+            (call
+              (member (name ParseError) UnexpectedToken)
+              (arg (member (name token) kind))
+              (arg (member (name token) start))))))
+      (assign (member (name self) pos) (binary + (member (name self) pos) (int 1)))
+      (return (name token))))
+  (fn text_of
+    (params (param source (type Str)) (param token (type Token)))
+    (type Str)
+    (block
+      (return
+        (call
+          (member (name source) slice)
+          (arg (member (name token) start))
+          (arg (binary + (member (name token) start) (member (name token) len)))))))
+  (fn pub parse_expr
+    (spec (fails ParseError))
+    (params (param mut self (type Parser)) (param source (type Str)))
+    (type Id (type Expr))
+    (block
+      (var left (propagate (call (member (name self) parse_product) (arg (name source)))))
+      (while
+        (binary == (call (member (name self) peek)) (member (name TokenKind) Plus))
+        (block
+          (let _ (call (member (name self) advance)))
+          (let right (propagate (call (member (name self) parse_product) (arg (name source)))))
+          (assign
+            (name left)
+            (call
+              (member (member (name self) exprs) add)
+              (arg (call (member (name Expr) Add) (arg (name left)) (arg (name right))))))))
+      (return (name left))))
+  (fn parse_product
+    (spec (fails ParseError))
+    (params (param mut self (type Parser)) (param source (type Str)))
+    (type Id (type Expr))
+    (block
+      (var left (propagate (call (member (name self) parse_atom) (arg (name source)))))
+      (while
+        (binary == (call (member (name self) peek)) (member (name TokenKind) Star))
+        (block
+          (let _ (call (member (name self) advance)))
+          (let right (propagate (call (member (name self) parse_atom) (arg (name source)))))
+          (assign
+            (name left)
+            (call
+              (member (member (name self) exprs) add)
+              (arg (call (member (name Expr) Mul) (arg (name left)) (arg (name right))))))))
+      (return (name left))))
+  (fn parse_atom
+    (spec (fails ParseError))
+    (params (param mut self (type Parser)) (param source (type Str)))
+    (type Id (type Expr))
+    (block
+      (let token (call (member (name self) advance)))
+      (return
+        (match
+          (member (name token) kind)
+          (arm
+            (variant-pattern TokenKind.Int)
+            (block
+              (let text (call (name text_of) (arg (name source)) (arg (name token))))
+              (match
+                (call (member (name text) parse_i64))
+                (arm
+                  (variant-pattern Some (bind value))
+                  (call
+                    (member (member (name self) exprs) add)
+                    (arg (call (member (name Expr) Int) (arg (name value))))))
+                (arm
+                  (variant-pattern None)
+                  (fail (call (member (name ParseError) BadInt) (arg (member (name token) start))))))))
+          (arm
+            (variant-pattern TokenKind.Ident)
+            (block
+              (let name (call (name text_of) (arg (name source)) (arg (name token))))
+              (if
+                (binary == (call (member (name self) peek)) (member (name TokenKind) LParen))
+                (block
+                  (propagate
+                    (call
+                      (member (name self) parse_call)
+                      (arg (name source))
+                      (arg move (name name)))))
+                (block
+                  (call
+                    (member (member (name self) exprs) add)
+                    (arg (call (member (name Expr) Name) (arg (name name)))))))))
+          (arm
+            (variant-pattern TokenKind.LParen)
+            (block
+              (let inner (propagate (call (member (name self) parse_expr) (arg (name source)))))
+              (let _
+                (propagate
+                  (call (member (name self) expect) (arg (member (name TokenKind) RParen)))))
+              (name inner)))
+          (arm
+            (any)
+            (fail
+              (call
+                (member (name ParseError) UnexpectedToken)
+                (arg (member (name token) kind))
+                (arg (member (name token) start)))))))))
+  (fn parse_call
+    (spec (fails ParseError))
+    (params (param mut self (type Parser)) (param source (type Str)) (param move name (type Str)))
+    (type Id (type Expr))
+    (block
+      (let _ (propagate (call (member (name self) expect) (arg (member (name TokenKind) LParen)))))
+      (var args (call (member (type Vec (type Id (type Expr))) new)))
+      (while
+        (binary != (call (member (name self) peek)) (member (name TokenKind) RParen))
+        (block
+          (call
+            (member (name args) push)
+            (arg (propagate (call (member (name self) parse_expr) (arg (name source))))))
+          (if
+            (binary == (call (member (name self) peek)) (member (name TokenKind) Comma))
+            (block (let _ (call (member (name self) advance)))))))
+      (let _ (propagate (call (member (name self) expect) (arg (member (name TokenKind) RParen)))))
+      (return
+        (call
+          (member (member (name self) exprs) add)
+          (arg (call (member (name Expr) Call) (arg (name name)) (arg (name args))))))))
+  (fn pub show
+    (doc "Prints an expression with explicit parentheses.")
+    (params (param exprs (type Pool (type Expr))) (param id (type Id (type Expr))))
+    (type Str)
+    (block
+      (return
+        (match
+          (index (name exprs) (name id))
+          (arm (variant-pattern Expr.Int (bind value)) (text (path value)))
+          (arm (variant-pattern Expr.Name (bind name)) (call (member (name name) clone)))
+          (arm
+            (variant-pattern Expr.Add (bind left) (bind right))
+            (block
+              (let a (call (name show) (arg (name exprs)) (arg (name left))))
+              (let b (call (name show) (arg (name exprs)) (arg (name right))))
+              (text "(" (path a) " + " (path b) ")")))
+          (arm
+            (variant-pattern Expr.Mul (bind left) (bind right))
+            (block
+              (let a (call (name show) (arg (name exprs)) (arg (name left))))
+              (let b (call (name show) (arg (name exprs)) (arg (name right))))
+              (text "(" (path a) " * " (path b) ")")))
+          (arm
+            (variant-pattern Expr.Call (bind name) (bind args))
+            (block
+              (var text (text (path name) "("))
+              (for i
+                (range (int 0) (call (member (name args) len)))
+                (block
+                  (if
+                    (binary > (name i) (int 0))
+                    (block (call (member (name text) push_str) (arg (text ", ")))))
+                  (call
+                    (member (name text) push_str)
+                    (arg (call (name show) (arg (name exprs)) (arg (index (name args) (name i))))))))
+              (call (member (name text) push_str) (arg (text ")")))
+              (name text)))))))
+  (fn int_value
+    (params (param exprs (type Pool (type Expr))) (param id (type Id (type Expr))))
+    (type Option (type i64))
+    (block
+      (return
+        (match
+          (index (name exprs) (name id))
+          (arm (variant-pattern Expr.Int (bind value)) (call (name Some) (arg (name value))))
+          (arm (any) (name None))))))
+  (fn add_ints
+    (params (param a (type Option (type i64))) (param b (type Option (type i64))))
+    (type Option (type i64))
+    (block
+      (return
+        (match
+          (name a)
+          (arm
+            (variant-pattern Some (bind x))
+            (match
+              (name b)
+              (arm
+                (variant-pattern Some (bind y))
+                (call (name Some) (arg (binary + (name x) (name y)))))
+              (arm (variant-pattern None) (name None))))
+          (arm (variant-pattern None) (name None))))))
+  (fn call_args
+    (params (param exprs (type Pool (type Expr))) (param id (type Id (type Expr))))
+    (type Vec (type Id (type Expr)))
+    (block
+      (return
+        (match
+          (index (name exprs) (name id))
+          (arm (variant-pattern Expr.Call (bind _) (bind args)) (call (member (name args) clone)))
+          (arm (any) (vec))))))
+  (fn pub fold
+    (doc "Folds the sum of two integers into one integer, modifying the tree in place.")
+    (params (param mut exprs (type Pool (type Expr))) (param id (type Id (type Expr))))
+    (block
+      (match
+        (index (name exprs) (name id))
+        (arm
+          (variant-pattern Expr.Add (bind left) (bind right))
+          (block
+            (call (name fold) (arg mut (name exprs)) (arg (name left)))
+            (call (name fold) (arg mut (name exprs)) (arg (name right)))
+            (match
+              (call
+                (name add_ints)
+                (arg (call (name int_value) (arg (name exprs)) (arg (name left))))
+                (arg (call (name int_value) (arg (name exprs)) (arg (name right)))))
+              (arm
+                (variant-pattern Some (bind value))
+                (block
+                  (assign
+                    (index (name exprs) (name id))
+                    (call (member (name Expr) Int) (arg (name value))))))
+              (arm (variant-pattern None) (block)))))
+        (arm
+          (variant-pattern Expr.Mul (bind left) (bind right))
+          (block
+            (call (name fold) (arg mut (name exprs)) (arg (name left)))
+            (call (name fold) (arg mut (name exprs)) (arg (name right)))))
+        (arm
+          (alternatives
+            (variant-pattern Expr.Int (bind _))
+            (variant-pattern Expr.Name (bind _))
+            (variant-pattern Expr.Call (bind _) (bind _)))
+          (block)))
+      (for arg
+        (call (name call_args) (arg (name exprs)) (arg (name id)))
+        (block (call (name fold) (arg mut (name exprs)) (arg (name arg)))))))
+  (test "product binds tighter than sum"
+    (block
+      (let source (text "1 + 2 * x"))
+      (var p
+        (call
+          (name parser_for)
+          (arg (propagate (call (member (name lexer) tokenize) (arg (name source)))))))
+      (let root (propagate (call (member (name p) parse_expr) (arg (name source)))))
+      (assert
+        (binary ==
+          (call (name show) (arg (member (name p) exprs)) (arg (name root)))
+          (text "(1 + (2 * x))")))))
+  (test "call with arguments"
+    (block
+      (let source (text "f(a, b + 1)"))
+      (var p
+        (call
+          (name parser_for)
+          (arg (propagate (call (member (name lexer) tokenize) (arg (name source)))))))
+      (let root (propagate (call (member (name p) parse_expr) (arg (name source)))))
+      (assert
+        (binary ==
+          (call (name show) (arg (member (name p) exprs)) (arg (name root)))
+          (text "f(a, (b + 1))")))))
+  (test "constants are folded in place"
+    (block
+      (let source (text "f(1 + 2, y)"))
+      (var p
+        (call
+          (name parser_for)
+          (arg (propagate (call (member (name lexer) tokenize) (arg (name source)))))))
+      (let root (propagate (call (member (name p) parse_expr) (arg (name source)))))
+      (call (name fold) (arg mut (member (name p) exprs)) (arg (name root)))
+      (assert
+        (binary ==
+          (call (name show) (arg (member (name p) exprs)) (arg (name root)))
+          (text "f(3, y)")))))
+  (test "missing parenthesis fails"
+    (block
+      (let source (text "(1 + 2"))
+      (var p
+        (call
+          (name parser_for)
+          (arg (propagate (call (member (name lexer) tokenize) (arg (name source)))))))
+      (let outcome (try (call (member (name p) parse_expr) (arg (name source)))))
+      (assert (call (member (name outcome) is_err))))))

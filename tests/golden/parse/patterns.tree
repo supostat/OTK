@@ -1,0 +1,19 @@
+(file
+  (fn f
+    (params)
+    (block
+      (match
+        (name a)
+        (arm (any) (block))
+        (arm (int 42) (block))
+        (arm (float 1.5) (block))
+        (arm (byte 'a') (block))
+        (arm (text "fn") (block))
+        (arm (bool true) (block))
+        (arm (variant-pattern Expr.Int (bind value)) (block))
+        (arm (variant-pattern lexer.TokenKind.Plus) (block))
+        (arm (variant-pattern Some (bind x)) (block))
+        (arm (variant-pattern None) (block))
+        (arm (variant-pattern Err (bind e (type fs.FsError))) (block))
+        (arm (variant-pattern Pair (bind _) (bind b)) (block))
+        (arm (alternatives (int 1) (int 2) (variant-pattern Some (bind _))) (block))))))

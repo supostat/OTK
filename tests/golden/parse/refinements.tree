@@ -1,0 +1,5 @@
+(file
+  (refine Port
+    (type u32)
+    (binary && (binary >= (name self) (int 1)) (binary <= (name self) (int 65535))))
+  (refine pub Name (type Str) (binary > (call (member (name self) len)) (int 0))))

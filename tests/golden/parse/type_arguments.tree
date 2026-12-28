@@ -1,0 +1,10 @@
+(file
+  (const A (type i64) (call (member (type Vec (type Token)) new)))
+  (const B (type i64) (call (member (type Map (type Str) (type Vec (type i64))) new)))
+  (const C (type bool) (binary < (name a) (name b)))
+  (const D (type bool) (binary < (name LIMIT) (name MAX)))
+  (const E
+    (type i64)
+    (call (name f) (arg (binary < (name a) (name b))) (arg (binary > (name c) (name d)))))
+  (const F (type Str) (call (member (name Str) new)))
+  (const G (type i64) (call (member (name u8) from) (arg (name x)))))

@@ -1,0 +1,2 @@
+@spec(needs: { fs })
+struct A {} // expect-error: E0101

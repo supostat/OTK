@@ -1,0 +1,5 @@
+fn f() {
+    { // expect-error: E0101
+        a
+    }
+}

@@ -1,0 +1,9 @@
+const A: i64 = 0x2A
+const B: f64 = 3.14
+const C: bool = true
+const D: bool = false
+const E: u8 = '\n'
+const F: Str = "text"
+const G: Str = ""
+const H: Vec<i64> = []
+const I: Vec<i64> = [1, a]

@@ -1,0 +1,7 @@
+const A: i64 = a - b - c
+const B: i64 = a / b / c
+const C: i64 = a - b + c
+const D: i64 = a * b / c % d
+const E: bool = a && b && c
+const F: bool = a || b || c
+const G: i64 = a - (b - c)

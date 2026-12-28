@@ -58,6 +58,15 @@ fn codes_and_kinds_are_permanent() {
             ("E0006", "integer_out_of_range"),
             ("E0007", "malformed_number"),
             ("E0008", "invalid_utf8"),
+            ("E0101", "unexpected_token"),
+            ("E0102", "chained_comparison"),
+            ("E0103", "struct_literal_in_condition"),
+            ("E0104", "nested_pattern"),
+            ("E0105", "unknown_spec_key"),
+            ("E0106", "misplaced_spec_key"),
+            ("E0107", "empty_spec"),
+            ("E0108", "import_after_declaration"),
+            ("E0109", "invalid_assignment_target"),
         ]
     );
 }

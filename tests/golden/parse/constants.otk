@@ -1,0 +1,3 @@
+const LIMIT: i64 = 42
+
+pub const MAX_DEPTH: i64 = 64

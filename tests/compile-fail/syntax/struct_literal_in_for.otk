@@ -1,0 +1,3 @@
+fn f() {
+    for i in 0..Point { x: 1 } {} // expect-error: E0103
+}

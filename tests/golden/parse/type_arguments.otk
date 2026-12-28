@@ -1,0 +1,7 @@
+const A: i64 = Vec<Token>.new()
+const B: i64 = Map<Str, Vec<i64>>.new()
+const C: bool = a < b
+const D: bool = LIMIT < MAX
+const E: i64 = f(a < b, c > d)
+const F: Str = Str.new()
+const G: i64 = u8.from(x)

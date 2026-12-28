@@ -1,0 +1,3 @@
+fn f() {
+    g().size = 1 // expect-error: E0109
+}

@@ -1,0 +1,1 @@
+const A: bool = a < b < c // expect-error: E0102

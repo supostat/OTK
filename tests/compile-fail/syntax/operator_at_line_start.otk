@@ -1,0 +1,4 @@
+fn f() {
+    let a = b
+        + c // expect-error: E0101
+}

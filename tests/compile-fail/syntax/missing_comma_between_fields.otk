@@ -1,0 +1,4 @@
+struct A {
+    x: i64 // expect-error: E0101
+    y: i64
+}

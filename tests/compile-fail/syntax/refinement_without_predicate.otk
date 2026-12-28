@@ -1,0 +1,1 @@
+type Port = u32 // expect-error: E0101

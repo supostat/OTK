@@ -1,0 +1,2 @@
+@pure() // expect-error: E0101
+fn f() {}

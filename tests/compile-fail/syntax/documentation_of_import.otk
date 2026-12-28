@@ -1,0 +1,2 @@
+/// Imports are not documented.
+import std.fs // expect-error: E0101

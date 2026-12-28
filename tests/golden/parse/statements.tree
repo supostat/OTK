@@ -1,0 +1,17 @@
+(file
+  (fn f
+    (params)
+    (block
+      (let a (int 1))
+      (let b (type i64) (int 2))
+      (let _ (call (name g)))
+      (var c (int 3))
+      (var d (type Vec (type i64)) (vec))
+      (assign (name c) (int 4))
+      (assign (member (index (member (name self) tokens) (name c)) kind) (name a))
+      (while (name a) (block (break)))
+      (for x (name d) (block (continue)))
+      (for i (range (int 0) (binary - (name c) (int 1))) (block))
+      (for _ (range (int 0) (int 3)) (block))
+      (assert (binary == (name a) (int 1)))
+      (call (name g)))))

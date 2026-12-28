@@ -1,0 +1,17 @@
+fn f() {
+    match a {
+        _ => {},
+        42 => {},
+        1.5 => {},
+        'a' => {},
+        "fn" => {},
+        true => {},
+        Expr.Int(value) => {},
+        lexer.TokenKind.Plus => {},
+        Some(x) => {},
+        None => {},
+        Err(e: fs.FsError) => {},
+        Pair(_, b) => {},
+        1 | 2 | Some(_) => {},
+    }
+}

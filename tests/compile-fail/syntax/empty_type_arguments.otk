@@ -1,0 +1,3 @@
+struct A {
+    x: Vec<>, // expect-error: E0101
+}

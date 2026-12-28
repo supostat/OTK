@@ -1,0 +1,4 @@
+(file
+  (const A (type Token) (struct-literal Token (init kind (name a)) (init len (int 1))))
+  (const B (type Empty) (struct-literal Empty))
+  (const C (type Token) (struct-literal Token (init kind (name a)) (init len (int 1)))))

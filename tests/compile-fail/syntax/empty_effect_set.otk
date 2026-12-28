@@ -1,0 +1,2 @@
+@spec(needs: {}) // expect-error: E0107
+fn f() {}

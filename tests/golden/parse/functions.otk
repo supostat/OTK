@@ -1,0 +1,11 @@
+fn main() {}
+
+pub fn add(a: i64, mut total: i64, move names: Vec<Str>) -> i64 {
+    return a
+}
+
+fn len(self: Token) -> i64 {
+    return self.len
+}
+
+fn skip(mut self: Parser, _: i64) {}

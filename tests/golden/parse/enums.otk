@@ -1,0 +1,7 @@
+enum Empty {}
+
+pub enum Expr {
+    Name(Str),
+    Add(Id<Expr>, Id<Expr>),
+    End,
+}

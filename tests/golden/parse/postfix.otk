@@ -1,0 +1,12 @@
+const A: i64 = f()
+const B: i64 = f(a, b)
+const C: i64 = f(mut a, move b)
+const D: i64 = f(a, width: 800, pos: mut pos, name: move name)
+const E: i64 = a.b.c
+const F: i64 = a[0][i]
+const G: i64 = f(x)?.g()?
+const H: i64 = list
+    .first()
+
+    // comment
+    .len

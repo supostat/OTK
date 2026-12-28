@@ -1,0 +1,8 @@
+// before
+fn f( // parameters
+    a: i64, // first
+) { // body
+    // inside
+    a // after
+}
+// end
