@@ -1,0 +1,13 @@
+// A comment that is longer than one hundred columns stays as it is, because the formatter does not wrap anything.
+fn the_name_of_this_function(the_first_parameter: i64, the_second_parameter: i64, the_third_parameter: i64) -> i64 {
+    return the_first_parameter +
+        the_second_parameter +
+        the_third_parameter +
+        the_first_parameter +
+        the_second_parameter
+}
+
+@spec(
+    requires: { the_first_parameter + the_second_parameter + the_third_parameter > the_smallest_parameter },
+)
+fn g() {}

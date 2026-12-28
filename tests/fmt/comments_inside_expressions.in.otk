@@ -1,0 +1,51 @@
+const A: i64 = // inside a constant
+    1
+
+type Port = i64 where self > // inside a predicate
+    0
+
+struct Point {
+    x: // inside a field
+        i64,
+}
+
+enum Shape {
+    Line(Point, // inside a variant
+        Point),
+}
+
+fn f(a: i64, // inside a signature
+    b: i64) -> i64 {
+    // before the call
+    let x = g( // first
+        a,
+        // second
+        b, // third
+    ) // after the call
+    h
+        // between the links
+        .i()
+    x = a + // inside an assignment
+        b
+    while a && // inside a condition
+        b {
+        c()
+    }
+    if a {
+        b()
+    } else if c( // inside a second condition
+        d) {
+        e()
+    }
+    if a {} else if c( // after an empty block
+        d) {}
+    match g( // inside a subject
+        a) {
+        B | // inside a pattern
+        C => d,
+        D => // inside an arm
+            e,
+    }
+    return a + // inside a result
+        b
+}

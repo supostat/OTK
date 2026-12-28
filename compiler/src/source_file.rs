@@ -53,6 +53,18 @@ impl SourceFile {
         &self.text[span.start..span.end]
     }
 
+    pub fn text_without_trailing_blanks(&self, span: Span) -> &str {
+        self.text_of(span).trim_end_matches([' ', '\t', '\r'])
+    }
+
+    pub fn dotted_text(&self, path: &[Span]) -> String {
+        let mut names = Vec::new();
+        for name in path {
+            names.push(self.text_of(*name));
+        }
+        names.join(".")
+    }
+
     pub fn line_end(&self, offset: usize) -> usize {
         match self.text[offset..].find('\n') {
             Some(distance) => offset + distance,
@@ -62,14 +74,17 @@ impl SourceFile {
 
     pub fn position(&self, offset: usize) -> Position {
         Position {
-            line: self.line_starts.partition_point(|start| *start <= offset),
+            line: self.line_of(offset),
             column: self.line_before(offset).chars().count() + 1,
         }
     }
 
+    pub fn line_of(&self, offset: usize) -> usize {
+        self.line_starts.partition_point(|start| *start <= offset)
+    }
+
     pub fn line_before(&self, offset: usize) -> &str {
-        let line = self.line_starts.partition_point(|start| *start <= offset);
-        &self.text[self.line_starts[line - 1]..offset]
+        &self.text[self.line_starts[self.line_of(offset) - 1]..offset]
     }
 
     pub fn starts_line(&self, offset: usize) -> bool {

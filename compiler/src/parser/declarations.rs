@@ -113,7 +113,7 @@ impl Parser {
         self.advance();
         let name = self.expect(source, TokenKind::Ident, "a struct name")?.span;
         let mut fields = Vec::new();
-        self.expect(source, TokenKind::LBrace, "`{`")?;
+        let body_start = self.expect(source, TokenKind::LBrace, "`{`")?.span.start;
         while !self.consume(TokenKind::RBrace) {
             let field_name = self
                 .expect(source, TokenKind::Ident, "a field name or `}`")?
@@ -126,19 +126,27 @@ impl Parser {
             });
             self.separate(source, TokenKind::RBrace, "`,` or `}`")?;
         }
-        Ok(DeclarationKind::Structure(Structure { name, fields }))
+        Ok(DeclarationKind::Structure(Structure {
+            name,
+            fields,
+            body: self.span_from(body_start),
+        }))
     }
 
     fn parse_enumeration(&mut self, source: &SourceFile) -> Result<DeclarationKind, SyntaxError> {
         self.advance();
         let name = self.expect(source, TokenKind::Ident, "an enum name")?.span;
         let mut variants = Vec::new();
-        self.expect(source, TokenKind::LBrace, "`{`")?;
+        let body_start = self.expect(source, TokenKind::LBrace, "`{`")?.span.start;
         while !self.consume(TokenKind::RBrace) {
             variants.push(self.parse_variant(source)?);
             self.separate(source, TokenKind::RBrace, "`,` or `}`")?;
         }
-        Ok(DeclarationKind::Enumeration(Enumeration { name, variants }))
+        Ok(DeclarationKind::Enumeration(Enumeration {
+            name,
+            variants,
+            body: self.span_from(body_start),
+        }))
     }
 
     fn parse_variant(&mut self, source: &SourceFile) -> Result<Variant, SyntaxError> {

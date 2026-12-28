@@ -1,0 +1,42 @@
+struct Point {
+// first field
+      // of two
+    x: i64,
+  // second field
+    y: i64,
+        // after the fields
+}
+
+enum Shape {
+  // only variant
+  Dot,
+  // after the variants
+}
+
+fn f() {
+        // before the statement
+    a()
+
+    // before the condition
+
+    if b {
+  // inside a branch
+        c()
+            // after the last statement
+    } else {
+    // nothing here
+    }
+    match d {
+// before an arm
+        A => e,
+        B => {
+      // inside an arm
+        },
+        // after the arms
+    }
+    // at the end
+}
+
+fn g() {
+// only a comment
+}

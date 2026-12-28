@@ -1,0 +1,14 @@
+fn f() {
+    let a = (((b)))
+    let c = (b && d) || ((e)) || f == (g)
+    let h = 0x2A + 0x2a + 007 + 1.50
+    let i = '\n'
+    let j = "two  blanks\tand  ${user.name}  \$"
+    match a {
+        A => {
+            (b)
+        },
+        B => (b),
+    }
+    return (a)
+}

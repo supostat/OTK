@@ -1,0 +1,6 @@
+fn f() {
+    choose(if the_first_condition { the_first_value } else { b }, if the_second_condition { c } else { d })
+    choose(if a { b } else { c }, if the_condition_of_the_second_value { the_first_value_of_the_second } else { the_second_value_of_it })
+    let x = if the_outer_condition_of_the_value { if the_inner_condition { the_value } else { b } } else { c }
+    let y = if if the_condition_of_the_condition { a_condition } else { b } { the_first_value } else { the_other }
+}

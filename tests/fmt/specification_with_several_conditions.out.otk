@@ -1,0 +1,7 @@
+@spec(
+    requires: {
+        a > 0,
+        b > a,
+    },
+)
+fn f(a: i64, b: i64) {}

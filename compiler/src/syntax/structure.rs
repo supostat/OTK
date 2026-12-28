@@ -5,4 +5,5 @@ use crate::syntax::field::Field;
 pub struct Structure {
     pub name: Span,
     pub fields: Vec<Field>,
+    pub body: Span,
 }

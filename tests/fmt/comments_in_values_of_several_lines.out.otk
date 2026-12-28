@@ -1,0 +1,23 @@
+fn f() {
+    // before the match
+    g(match a { // after the subject
+        // before the arm
+        A => 1, // after the arm
+        // after the match
+        // before the second argument
+    }, b) // after the call
+    let x = if a { // first branch
+        b
+    } else {
+        // second branch
+        c
+    }
+    // inside the condition
+    let y = if g(a) { b } else { c } // after the value
+    choose(if the_first_condition { the_first_value } else { b }, if the_second_condition {
+        c
+    } else {
+        d
+        // after the second value
+    }, e)
+}

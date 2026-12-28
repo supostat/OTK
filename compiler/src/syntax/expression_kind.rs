@@ -53,6 +53,7 @@ pub enum ExpressionKind {
         moves_subject: bool,
         subject: ExpressionId,
         arms: Vec<MatchArm>,
+        body: Span,
     },
     Return(Option<ExpressionId>),
     Fail(ExpressionId),

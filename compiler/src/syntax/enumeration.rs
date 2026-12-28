@@ -5,4 +5,5 @@ use crate::syntax::variant::Variant;
 pub struct Enumeration {
     pub name: Span,
     pub variants: Vec<Variant>,
+    pub body: Span,
 }

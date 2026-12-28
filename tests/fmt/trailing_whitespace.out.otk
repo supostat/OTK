@@ -1,0 +1,8 @@
+// comment
+/// Documentation.
+///
+fn f() {
+    a()
+    // inside
+    b() // after a tab
+}

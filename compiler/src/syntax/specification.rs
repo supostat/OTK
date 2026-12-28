@@ -1,11 +1,13 @@
 use crate::span::Span;
-use crate::syntax::expression_id::ExpressionId;
+use crate::syntax::condition_set::ConditionSet;
+use crate::syntax::name_set::NameSet;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Specification {
-    pub needs: Vec<Span>,
-    pub fails: Vec<Span>,
-    pub requires: Vec<ExpressionId>,
-    pub ensures: Vec<ExpressionId>,
+    pub needs: Option<NameSet>,
+    pub fails: Option<NameSet>,
+    pub requires: Option<ConditionSet>,
+    pub ensures: Option<ConditionSet>,
+    pub body: Span,
     pub span: Span,
 }

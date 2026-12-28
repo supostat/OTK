@@ -1,0 +1,23 @@
+// At the top.
+
+// Directly above the first.
+fn first() {}
+
+// Directly above the second,
+// in two lines.
+/// Documentation.
+// Between documentation and function.
+fn second() {} // after the second
+
+// Below the second and alone.
+
+// First of two groups.
+
+// Second of two groups.
+
+fn third() {}
+
+// At the end,
+// in two lines.
+
+// Last.

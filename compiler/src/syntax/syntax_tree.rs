@@ -30,6 +30,15 @@ impl SyntaxTree {
         }
     }
 
+    pub fn has_comment_within(&self, span: Span) -> bool {
+        let next = self
+            .comments
+            .partition_point(|comment| comment.start < span.start);
+        self.comments
+            .get(next)
+            .is_some_and(|comment| comment.start < span.end)
+    }
+
     pub fn add_expression(&mut self, expression: Expression) -> ExpressionId {
         self.expressions.push(expression);
         ExpressionId(self.expressions.len() - 1)

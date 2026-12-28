@@ -1,0 +1,8 @@
+@spec(needs: { time, fs, io, env })
+fn a() {}
+
+@spec(
+    needs: { io, fs },
+    fails: { ParseError, FsError },
+)
+fn b() {}

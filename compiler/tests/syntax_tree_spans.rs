@@ -78,6 +78,9 @@ fn signature_parts_span_their_own_text() {
         source.text_of(specification.span),
         "@spec(requires: { a > 0 })"
     );
+    assert_eq!(source.text_of(specification.body), "(requires: { a > 0 })");
+    let requires = specification.requires.as_ref().expect("conditions");
+    assert_eq!(source.text_of(requires.body), "{ a > 0 }");
     assert_eq!(source.text_of(function.parameters[0].span), "a: i64");
     assert_eq!(
         source.text_of(function.parameters[1].span),
@@ -114,10 +117,37 @@ fn match_arms_and_patterns_span_their_own_text() {
     let StatementKind::Expression(expression) = tree.statement(statements[1]).kind else {
         panic!("expected an expression statement");
     };
-    let ExpressionKind::Match { arms, .. } = &tree.expression(expression).kind else {
+    let ExpressionKind::Match { arms, body, .. } = &tree.expression(expression).kind else {
         panic!("expected `match`");
     };
+    let body = source.text_of(*body);
+    assert!(body.starts_with("{\n        // fourth"), "{body}");
+    assert!(body.ends_with("=> x,\n    }"), "{body}");
     assert_eq!(source.text_of(arms[0].span), "Some(x: i64) | None => x");
     assert_eq!(source.text_of(arms[0].alternatives[0].span), "Some(x: i64)");
     assert_eq!(source.text_of(arms[0].alternatives[1].span), "None");
+}
+
+#[test]
+fn bodies_span_from_brace_to_brace() {
+    let (source, tree) = parsed("struct S { a: i64, }\nenum E { A, B }\n");
+    let DeclarationKind::Structure(structure) = &tree.declarations[0].kind else {
+        panic!("expected `struct`");
+    };
+    let DeclarationKind::Enumeration(enumeration) = &tree.declarations[1].kind else {
+        panic!("expected `enum`");
+    };
+    assert_eq!(source.text_of(structure.body), "{ a: i64, }");
+    assert_eq!(source.text_of(enumeration.body), "{ A, B }");
+}
+
+#[test]
+fn a_set_of_names_spans_from_brace_to_brace() {
+    let (source, tree) = parsed("@spec(needs: { io, fs, }, fails: { E })\nfn f() {}\n");
+    let specification = function_of(&tree).specification.as_ref();
+    let specification = specification.expect("a specification");
+    let needs = specification.needs.as_ref().expect("effects");
+    let fails = specification.fails.as_ref().expect("errors");
+    assert_eq!(source.text_of(needs.body), "{ io, fs, }");
+    assert_eq!(source.text_of(fails.body), "{ E }");
 }

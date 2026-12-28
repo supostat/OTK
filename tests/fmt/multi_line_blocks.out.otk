@@ -1,0 +1,40 @@
+struct Point {
+    x: i64,
+    y: i64,
+}
+
+enum Shape {
+    Dot,
+    Line(Point),
+}
+
+fn f() -> i64 {
+    return 1
+}
+
+test "one line" {
+    assert f() == 1
+}
+
+fn g() {
+    if a {
+        b()
+    }
+    if a {
+        b()
+    } else {
+        c()
+    }
+    while a {
+        b()
+    }
+    for i in items {
+        b()
+    }
+    match a {
+        A => b,
+        B => {
+            c()
+        },
+    }
+}

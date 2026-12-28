@@ -1,0 +1,9 @@
+fn f() {
+    g(match a { A => 1, B => 2 }, b)
+    let x = 1 + match a { A => 1 } + 2
+    let p = Point { x: match a { A => 1 }, y: 2 }
+    while match a { A => true } { b() }
+    h(match a { A => 1 }, match b { B => 2 })
+    let y = match match a { A => b } { B => c }
+    let z = (match a { A => b }).size()
+}

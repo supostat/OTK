@@ -1,0 +1,11 @@
+fn f() {
+    let without_else = if a { b }
+    let chain_without_else = if a { b } else if c { d }
+    let statement = if a { b = 1 } else { c }
+    let two_statements = if a { b
+        c } else { d }
+    let contains_match = if a { match b { C => d } } else { e }
+    let contains_block = if a { b } else { if c { d } }
+    let long_chain = if a { b } else if c { let e = f
+        e } else { g }
+}

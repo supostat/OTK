@@ -31,7 +31,7 @@ use crate::text_segment::TextSegment;
 pub fn syntax_dump(source: &SourceFile, tree: &SyntaxTree) -> String {
     let mut file = DumpNode::new("file");
     for import in &tree.imports {
-        file = file.node(DumpNode::new("import").atom(&dotted(source, &import.path)));
+        file = file.node(DumpNode::new("import").atom(&source.dotted_text(&import.path)));
     }
     for declaration in &tree.declarations {
         file = file.node(declaration_node(source, tree, declaration));
@@ -40,14 +40,6 @@ pub fn syntax_dump(source: &SourceFile, tree: &SyntaxTree) -> String {
     file.render(0, &mut dump);
     dump.push('\n');
     dump
-}
-
-fn dotted(source: &SourceFile, path: &[Span]) -> String {
-    let mut names = Vec::new();
-    for name in path {
-        names.push(source.text_of(*name));
-    }
-    names.join(".")
 }
 
 fn declaration_node(source: &SourceFile, tree: &SyntaxTree, declaration: &Declaration) -> DumpNode {
@@ -107,7 +99,7 @@ fn declaration_head(
 }
 
 fn documentation_text(source: &SourceFile, line: Span) -> &str {
-    let text = &source.text_of(line)["///".len()..];
+    let text = &source.text_without_trailing_blanks(line)["///".len()..];
     text.strip_prefix(' ').unwrap_or(text)
 }
 
@@ -163,10 +155,9 @@ fn parameter_node(source: &SourceFile, tree: &SyntaxTree, parameter: &Parameter)
 }
 
 fn with_passing_mode(node: DumpNode, mode: PassingMode) -> DumpNode {
-    match mode {
-        PassingMode::ReadOnly => node,
-        PassingMode::Mutable => node.atom("mut"),
-        PassingMode::Move => node.atom("move"),
+    match mode.keyword() {
+        None => node,
+        Some(keyword) => node.atom(keyword),
     }
 }
 
@@ -180,20 +171,20 @@ fn with_specification(
         return node;
     };
     let mut keys = Vec::new();
-    for (key, names) in [
+    for (key, set) in [
         ("needs", &specification.needs),
         ("fails", &specification.fails),
     ] {
-        if !names.is_empty() {
-            keys.push(name_set_node(source, key, names));
+        if let Some(set) = set {
+            keys.push(name_set_node(source, key, &set.names));
         }
     }
-    for (key, conditions) in [
+    for (key, set) in [
         ("requires", &specification.requires),
         ("ensures", &specification.ensures),
     ] {
-        if !conditions.is_empty() {
-            keys.push(DumpNode::new(key).nodes(expression_nodes(source, tree, conditions)));
+        if let Some(set) = set {
+            keys.push(DumpNode::new(key).nodes(expression_nodes(source, tree, &set.conditions)));
         }
     }
     node.node(DumpNode::new("spec").nodes(keys))
@@ -210,7 +201,7 @@ fn name_set_node(source: &SourceFile, key: &'static str, names: &[Span]) -> Dump
 fn type_node(source: &SourceFile, tree: &SyntaxTree, id: TypeId) -> DumpNode {
     let type_reference = tree.type_reference(id);
     DumpNode::new("type")
-        .atom(&dotted(source, &type_reference.path))
+        .atom(&source.dotted_text(&type_reference.path))
         .nodes(type_nodes(source, tree, &type_reference.arguments))
 }
 
@@ -356,6 +347,7 @@ fn expression_node(source: &SourceFile, tree: &SyntaxTree, id: ExpressionId) -> 
             moves_subject,
             subject,
             arms,
+            ..
         } => {
             let mut node = DumpNode::new("match");
             if *moves_subject {
@@ -434,7 +426,7 @@ fn pattern_node(source: &SourceFile, tree: &SyntaxTree, pattern: &Pattern) -> Du
         PatternKind::Anything => DumpNode::new("any"),
         PatternKind::Literal(literal) => literal_node(source, literal, pattern.span),
         PatternKind::Variant { path, bindings } => {
-            let mut node = DumpNode::new("variant-pattern").atom(&dotted(source, path));
+            let mut node = DumpNode::new("variant-pattern").atom(&source.dotted_text(path));
             for binding in bindings {
                 let mut binding_node = DumpNode::new("bind").atom(source.text_of(binding.name));
                 if let Some(declared_type) = binding.declared_type {

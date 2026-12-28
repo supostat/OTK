@@ -4,3 +4,13 @@ pub enum PassingMode {
     Mutable,
     Move,
 }
+
+impl PassingMode {
+    pub fn keyword(self) -> Option<&'static str> {
+        match self {
+            PassingMode::ReadOnly => None,
+            PassingMode::Mutable => Some("mut"),
+            PassingMode::Move => Some("move"),
+        }
+    }
+}

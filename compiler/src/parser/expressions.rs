@@ -345,7 +345,7 @@ impl Parser {
         let moves_subject = self.consume(TokenKind::KwMove);
         let subject = self.parse_condition(source)?;
         let mut arms = Vec::new();
-        self.expect(source, TokenKind::LBrace, "`{`")?;
+        let body_start = self.expect(source, TokenKind::LBrace, "`{`")?.span.start;
         while !self.consume(TokenKind::RBrace) {
             arms.push(self.parse_match_arm(source)?);
             self.separate(source, TokenKind::RBrace, "`,` or `}`")?;
@@ -354,6 +354,7 @@ impl Parser {
             moves_subject,
             subject,
             arms,
+            body: self.span_from(body_start),
         })
     }
 }

@@ -1,14 +1,17 @@
 use std::ffi::OsStr;
-use std::fs;
+use std::fs::{self, File, Permissions};
 use std::os::unix::ffi::OsStrExt;
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
+use std::time::{Duration, UNIX_EPOCH};
 
 const USAGE: &str = "\
 usage: otk0 <command> [arguments]
 commands:
   lex <file>             print the tokens of a file
   parse <file>           print the syntax tree of a file
+  fmt <path> [--check]   rewrite the files in the canonical layout, or only list those not in it
   check <path> [--json]  report the errors of a file or of every .otk file below a directory
 exit codes: 0 success, 1 errors in the source, 2 usage error";
 
@@ -42,6 +45,10 @@ fn directory_with(name: &str, files: &[(&str, &str)]) -> PathBuf {
     directory
 }
 
+fn text_of(directory: &Path, file: &str) -> String {
+    fs::read_to_string(directory.join(file)).expect("the file is readable")
+}
+
 fn assert_output(output: &Output, exit_code: i32, stdout: &str, stderr: &str) {
     assert_eq!(String::from_utf8_lossy(&output.stdout), stdout);
     assert_eq!(String::from_utf8_lossy(&output.stderr), stderr);
@@ -72,7 +79,7 @@ fn command_that_is_not_utf8_is_a_usage_error() {
 #[test]
 fn wrong_arguments_are_usage_errors() {
     let directory = directory_with("wrong_arguments", &[("a.otk", "a\n")]);
-    let cases: [(&[&str], &str); 9] = [
+    let cases: [(&[&str], &str); 13] = [
         (&["lex"], "`lex` needs a path"),
         (&["check", "--json"], "`check` needs a path"),
         (&["lex", "a.otk", "a.otk"], "`lex` takes one path"),
@@ -88,6 +95,10 @@ fn wrong_arguments_are_usage_errors() {
             &["check", "a.otk", "--fix"],
             "`check` has no option `--fix`",
         ),
+        (&["fmt"], "`fmt` needs a path"),
+        (&["fmt", "--check"], "`fmt` needs a path"),
+        (&["fmt", "a.otk", "a.otk"], "`fmt` takes one path"),
+        (&["fmt", "a.otk", "--json"], "`fmt` has no option `--json`"),
     ];
     for (arguments, problem) in cases {
         assert_usage_error(&run_in(&directory, arguments), problem);
@@ -101,6 +112,7 @@ fn unreadable_paths_are_usage_errors() {
     assert_usage_error(&run_in(&directory, &["lex", "b.otk"]), missing);
     assert_usage_error(&run_in(&directory, &["parse", "b.otk"]), missing);
     assert_usage_error(&run_in(&directory, &["check", "b.otk"]), missing);
+    assert_usage_error(&run_in(&directory, &["fmt", "b.otk"]), missing);
     assert_usage_error(
         &run_in(&directory, &["lex", "sources"]),
         "cannot read `sources`: Is a directory (os error 21)",
@@ -229,4 +241,93 @@ fn check_prints_json_lines_to_standard_output() {
     for arguments in [["check", "a.otk", "--json"], ["check", "--json", "a.otk"]] {
         assert_output(&run_in(&directory, &arguments), 1, lines, "");
     }
+}
+
+#[test]
+fn fmt_rewrites_the_sources_below_a_directory() {
+    let directory = directory_with(
+        "fmt_directory",
+        &[
+            ("sources/a.otk", "fn  f( ) { }"),
+            ("sources/nested/b.otk", "const A:i64=1"),
+            ("sources/notes.txt", "fn  f( ) { }"),
+        ],
+    );
+    assert_output(&run_in(&directory, &["fmt", "sources"]), 0, "", "");
+    assert_eq!(text_of(&directory, "sources/a.otk"), "fn f() {}\n");
+    assert_eq!(
+        text_of(&directory, "sources/nested/b.otk"),
+        "const A: i64 = 1\n"
+    );
+    assert_eq!(text_of(&directory, "sources/notes.txt"), "fn  f( ) { }");
+}
+
+#[test]
+fn fmt_does_not_write_a_canonical_file() {
+    let directory = directory_with("fmt_canonical", &[("a.otk", "fn f() {}\n")]);
+    let file = directory.join("a.otk");
+    let long_ago = UNIX_EPOCH + Duration::from_secs(1_000_000_000);
+    let opened = File::options().write(true).open(&file).expect("the file");
+    opened.set_modified(long_ago).expect("the time is settable");
+    drop(opened);
+    assert_output(&run_in(&directory, &["fmt", "a.otk"]), 0, "", "");
+    let modified = fs::metadata(&file).and_then(|metadata| metadata.modified());
+    assert_eq!(modified.expect("the time of the file"), long_ago);
+}
+
+#[test]
+fn fmt_check_names_the_first_line_that_differs_and_writes_nothing() {
+    let files = [
+        ("canonical.otk", "fn f() {}\n"),
+        ("first_line.otk", "\nfn f() {}\n"),
+        ("line_end.otk", "fn f() {}\n\nfn g() {}"),
+        ("extra_line.otk", "fn f() {}\n\n"),
+        ("third_line.otk", "fn f() {\n    a()\n  b()\n}\n"),
+    ];
+    let directory = directory_with("fmt_check", &files);
+    let listed = "./extra_line.otk:2\n./first_line.otk:1\n./line_end.otk:3\n./third_line.otk:3\n";
+    for arguments in [["fmt", ".", "--check"], ["fmt", "--check", "."]] {
+        assert_output(&run_in(&directory, &arguments), 1, listed, "");
+    }
+    for (file, text) in files {
+        assert_eq!(text_of(&directory, file), text);
+    }
+    assert_output(
+        &run_in(&directory, &["fmt", "canonical.otk", "--check"]),
+        0,
+        "",
+        "",
+    );
+}
+
+#[test]
+fn fmt_formats_the_correct_files_beside_a_broken_one() {
+    let files = [
+        ("a.otk", "fn  a( ) { }"),
+        ("b.otk", "fn  b( ) { # }"),
+        ("c.otk", "fn  c( ) { }"),
+    ];
+    let directory = directory_with("fmt_beside_broken", &files);
+    let problem = "./b.otk:1:12: error[E0001] unexpected_character: unexpected `#`\n";
+    assert_output(
+        &run_in(&directory, &["fmt", ".", "--check"]),
+        1,
+        "./a.otk:1\n./c.otk:1\n",
+        problem,
+    );
+    assert_output(&run_in(&directory, &["fmt", "."]), 1, "", problem);
+    assert_eq!(text_of(&directory, "a.otk"), "fn a() {}\n");
+    assert_eq!(text_of(&directory, "b.otk"), "fn  b( ) { # }");
+    assert_eq!(text_of(&directory, "c.otk"), "fn c() {}\n");
+}
+
+#[test]
+fn a_file_that_cannot_be_written_is_a_usage_error() {
+    let directory = directory_with("fmt_read_only", &[("a.otk", "fn  f( ) { }")]);
+    let file = directory.join("a.otk");
+    fs::set_permissions(&file, Permissions::from_mode(0o444)).expect("the mode is settable");
+    assert_usage_error(
+        &run_in(&directory, &["fmt", "a.otk"]),
+        "cannot write `a.otk`: Permission denied (os error 13)",
+    );
 }

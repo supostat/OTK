@@ -12,7 +12,9 @@ trap 'exit 1' HUP INT TERM
 
 for repository in valid undeclared; do
     cp -R "$harness/fixtures/$repository" "$work/$repository"
+    mkdir "$work/$repository/tests/harness"
     cp "$harness/../conformance.sh" "$work/$repository/tests/conformance.sh"
+    cp "$harness/compiler-checks.sh" "$work/$repository/tests/harness/compiler-checks.sh"
 done
 mkdir "$work/valid/tests/run-pass/empty" "$work/valid/tests/other"
 cp "$work/valid/tests/run-pass/hello.otk" "$work/valid/tests/other/hello.otk"
@@ -28,16 +30,20 @@ expect() {
     fi
 }
 
-expect_runner() {
-    name=$1
-    expected=$2
-    repository=$3
-    compiler=$4
+expect_script() {
+    script=$1
+    name=$2
+    expected=$3
+    repository=$4
     shift 4
-    output=$(cd "$work/$repository" && sh tests/conformance.sh "$compiler" "$@" 2>&1)
+    output=$(cd "$work/$repository" && sh "tests/$script" "$@" 2>&1)
     status=$?
     expect "$name" "$expected" "$(printf '%s\n' "$output" | sed '/^usage:/,$d')
 exit $status"
+}
+
+expect_runner() {
+    expect_script conformance.sh "$@"
 }
 
 expect_one_failure() {
@@ -159,6 +165,78 @@ exit 0' \
     valid "$fake_compilers/correct.sh" $all_suites
 expect 'R12 the suite is unchanged by a formatter that rewrites its input' \
     "$untouched_suite" "$(checksums "$work/valid")"
+
+programs=$work/programs
+mkdir -p "$programs/tests/harness" "$programs/tests/fmt" "$programs/right" "$programs/broken" \
+    "$programs/mixed" "$programs/unsorted" "$programs/empty"
+cp "$harness/../fmt-fixed-point.sh" "$programs/tests/fmt-fixed-point.sh"
+cp "$harness/compiler-checks.sh" "$programs/tests/harness/compiler-checks.sh"
+printf '// a program\nopen  file\nclose  file\n' > "$programs/right/spaced.otk"
+printf 'broken program\n' > "$programs/broken/broken.otk"
+cp "$programs/right/spaced.otk" "$programs/broken/broken.otk" "$programs/mixed"
+printf 'import b\nimport a\n' > "$programs/unsorted/imports.otk"
+cp "$programs/unsorted/imports.otk" "$programs/tests/fmt/imports.otk"
+untouched_programs=$(checksums "$programs")
+
+expect_fixed_point() {
+    expect_script fmt-fixed-point.sh "$1" "$2" programs "$fake_compilers/$3" "$4"
+}
+
+expect_fixed_point 'P1 a formatter that changes its own output fails' \
+    'FAIL right/spaced.otk: a second fmt changes the file at line 4
+0 passed, 1 failed, 0 skipped
+exit 1' \
+    formatter-that-appends-a-line.sh right
+expect_fixed_point 'P1 a formatter that fails when it changes a file fails' \
+    'FAIL right/spaced.otk: fmt exited with 1
+0 passed, 1 failed, 0 skipped
+exit 1' \
+    formatter-that-fails-on-a-change.sh right
+
+expect_fixed_point 'P2 a formatter that drops a statement fails' \
+    'FAIL right/spaced.otk: fmt changes the tree at line 2
+0 passed, 1 failed, 0 skipped
+exit 1' \
+    formatter-that-drops-a-statement.sh right
+expect_fixed_point 'P2 sorted names change the tree outside tests/fmt' \
+    'FAIL unsorted/imports.otk: fmt changes the tree at line 1
+0 passed, 1 failed, 0 skipped
+exit 1' \
+    formatter-with-fixed-point.sh unsorted
+expect_fixed_point 'P2 sorted names are allowed in tests/fmt' \
+    '1 passed, 0 failed, 0 skipped
+exit 0' \
+    formatter-with-fixed-point.sh tests/fmt
+
+expect_fixed_point 'P3 a run over broken files only is red' \
+    '0 passed, 0 failed, 1 skipped
+exit 1' \
+    formatter-with-fixed-point.sh broken
+expect_fixed_point 'P3 a broken file beside a right one is skipped' \
+    '1 passed, 0 failed, 1 skipped
+exit 0' \
+    formatter-with-fixed-point.sh mixed
+expect_fixed_point 'P3 a run without files is red' \
+    '0 passed, 0 failed, 0 skipped
+exit 1' \
+    formatter-with-fixed-point.sh empty
+expect_fixed_point 'P3 a parser that crashes is not taken for a broken file' \
+    'FAIL right/spaced.otk: parse exited with 101
+0 passed, 1 failed, 0 skipped
+exit 1' \
+    parser-that-crashes.sh right
+
+expect_fixed_point 'a missing path of the fixed-point script is a usage error' \
+    'fmt-fixed-point: no such path: absent
+exit 2' \
+    formatter-with-fixed-point.sh absent
+expect_script fmt-fixed-point.sh 'a missing compiler of the fixed-point script is a usage error' \
+    'fmt-fixed-point: no executable compiler at build/absent
+exit 2' \
+    programs build/absent right
+
+expect 'P4 the sources are unchanged by formatters that rewrite their input' \
+    "$untouched_programs" "$(checksums "$programs")"
 
 print_specification() {
     printf '# A specification\n\n## Appendix A: examples/lexer.otk\n\nA lexer.\n\n```\n'

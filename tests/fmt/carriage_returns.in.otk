@@ -1,0 +1,8 @@
+// comment
+// two carriage returns
+/// Documentation.
+fn f() { // body
+    a()
+
+    b()
+}

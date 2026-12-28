@@ -1,0 +1,10 @@
+fn f(a: i64, b: i64) -> i64 {
+    g(a, b)
+    let v = [1, 2]
+    let p = Point { x: 1, y: 2 }
+    let sum = a + b + c
+    let text = source.trim().slice(0, 10).clone()
+    a.b = c
+    let w = v[0]
+    return (sum)
+}

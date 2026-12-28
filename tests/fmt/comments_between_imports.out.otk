@@ -1,0 +1,14 @@
+// A program.
+
+// The lexer
+// of this program.
+import lexer
+// Tokens.
+// inside an import
+import lexer.TokenKind
+import std.fs
+import std.fs.FsError // errors
+
+// Alone.
+
+const A: i64 = 1

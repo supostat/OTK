@@ -1,0 +1,28 @@
+struct Nothing {}
+
+enum Never {}
+
+fn f() {}
+
+test "nothing" {}
+
+fn g() {
+    if a {}
+    if a {} else {}
+    if a {
+        b()
+    } else {}
+    if a {} else if b {} else {
+        c()
+    }
+    while a {}
+    for i in items {}
+    match a {}
+    match a {
+        None => {},
+        Some(_) => {},
+    }
+    let x = if a {} else {
+        b
+    }
+}

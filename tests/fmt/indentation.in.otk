@@ -1,0 +1,25 @@
+pub   struct Point {
+  x: i64,
+	y: i64,
+        }
+
+  enum Shape {
+      Dot,
+  Line(Point,Point),
+  }
+
+fn area( point:Point )->i64 {
+  var total=0
+	while total<10 {
+	  for i in 0 .. 3 {
+	  if i==2 {
+	  total=total+i
+	  }
+	  }
+	}
+      return total
+}
+
+test   "area"   {
+assert area(Point{x:1,y:2})==10
+}

@@ -1,0 +1,35 @@
+@spec(
+    requires: {
+        match kind {
+            Int => true,
+            _ => false,
+        },
+    },
+)
+fn f(kind: Kind) {}
+
+@spec(
+    needs: { io },
+    ensures: {
+        match result {
+            Some(size) => size > 0,
+            None => true,
+        },
+    },
+)
+fn g() -> Option<i64> {}
+
+@spec(requires: { if strict { size > 0 } else { true } })
+fn h(strict: bool, size: i64) {}
+
+@spec(
+    requires: { if first_condition_of_this_function { first_consequence } else { another_value } },
+)
+fn i() {}
+
+@spec(
+    requires: {
+        if the_first_condition_of_this_function { the_first_consequence } else { the_second_one },
+    },
+)
+fn j() {}

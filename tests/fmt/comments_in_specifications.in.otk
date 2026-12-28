@@ -1,0 +1,34 @@
+/// Documentation.
+  // before the block
+@spec( // after the parenthesis
+    // before a key
+    needs: { fs, // inside a set of names
+        io }, // after a key
+    requires: { // after a brace
+        // before a condition
+        a > 0, // after a condition
+        b > // inside a condition
+            0,
+        // after the conditions
+    },
+    ensures: {
+        // before the only condition
+        result > 0,
+    },
+    // after the keys
+) // after the block
+    // before the signature
+fn f(a: i64, b: i64) -> i64 {}
+
+@spec(
+    // before the only key
+    needs: { fs }, // after the only key
+)
+fn g() {}
+
+@spec(
+    needs: { io }
+    , // after a comma on its own line
+    fails: { E }
+)
+fn h() {}

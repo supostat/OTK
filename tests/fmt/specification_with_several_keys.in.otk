@@ -1,0 +1,10 @@
+/// Appends a line.
+@spec(needs: { fs }, fails: { FsError }, requires: { line.len() > 0, line.len() <= 4096 }, ensures: { log.size == old(log.size) + line.len() })
+pub fn append(mut log: Log, line: Str) -> i64 {}
+
+@spec(
+    requires: { pos < source.len() }, ensures: {
+        pos > old(pos)
+    }
+)
+fn skip(source: Str, mut pos: i64) {}

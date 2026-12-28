@@ -1,0 +1,32 @@
+const A: i64 = 1 // after a constant
+
+struct Point { // after an opening brace
+    x: i64, // after a field
+    y: i64, // after a field without its comma
+} // after a closing brace
+
+enum Shape { // after a name
+    Dot, // after a variant
+}
+
+fn f() { // after a signature
+    a() // after a statement
+    let x = match b { // after a subject
+        A => c, // after an arm
+        B => { // after an arrow
+            d
+        }, // after an arm block
+        C => e, // after the last arm
+    } // after a match
+    if a { // after a condition
+        b()
+    } else if c { // after a second condition
+        d()
+    } else { // after an else
+        e()
+    } // after an if
+    while a { // only this
+    }
+}
+
+fn g() {} // after an empty body

@@ -1,15 +1,17 @@
 use std::ffi::OsString;
 use std::io::{self, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use crate::command::Command;
 use crate::diagnostic::Diagnostic;
+use crate::formatter::formatted_text;
 use crate::lexed_source::LexedSource;
 use crate::lexer::lex;
 use crate::parser::parse;
 use crate::source_file::SourceFile;
 use crate::source_reader::{read_source, source_paths};
+use crate::source_writer::write_source;
 use crate::syntax::syntax_tree::SyntaxTree;
 use crate::syntax_dump::syntax_dump;
 use crate::token_dump::token_dump;
@@ -19,6 +21,7 @@ usage: otk0 <command> [arguments]
 commands:
   lex <file>             print the tokens of a file
   parse <file>           print the syntax tree of a file
+  fmt <path> [--check]   rewrite the files in the canonical layout, or only list those not in it
   check <path> [--json]  report the errors of a file or of every .otk file below a directory
 exit codes: 0 success, 1 errors in the source, 2 usage error";
 const DIAGNOSTICS_EXIT_CODE: u8 = 1;
@@ -28,6 +31,7 @@ pub fn run(arguments: &[OsString]) -> ExitCode {
     let outcome = match Command::parse(arguments) {
         Ok(Command::Lex { file }) => run_lex(&file),
         Ok(Command::Parse { file }) => run_parse(&file),
+        Ok(Command::Format { path, check }) => run_format(&path, check),
         Ok(Command::Check { path, json }) => run_check(&path, json),
         Err(problem) => Err(problem),
     };
@@ -68,14 +72,63 @@ fn parse_bytes(path: String, bytes: Vec<u8>) -> Result<(SourceFile, SyntaxTree),
     Ok((source, tree))
 }
 
-fn run_check(path: &Path, json: bool) -> Result<ExitCode, String> {
+fn run_format(path: &Path, check: bool) -> Result<ExitCode, String> {
+    let mut diagnostics = Vec::new();
+    let mut differences = String::new();
+    for (file, bytes) in read_sources(path)? {
+        match parse_bytes(file.display().to_string(), bytes) {
+            Ok((source, tree)) => {
+                let formatted = formatted_text(&source, &tree);
+                if formatted == source.text {
+                    continue;
+                }
+                if check {
+                    let line = first_differing_line(&source.text, &formatted);
+                    differences.push_str(&format!("{}:{line}\n", source.path));
+                } else {
+                    write_source(&file, &formatted)?;
+                }
+            }
+            Err(found) => diagnostics.extend(found),
+        }
+    }
+    let exit_code = if diagnostics.is_empty() {
+        ExitCode::SUCCESS
+    } else {
+        report(&diagnostics, false)
+    };
+    if differences.is_empty() {
+        Ok(exit_code)
+    } else {
+        Ok(print(&differences, ExitCode::from(DIAGNOSTICS_EXIT_CODE)))
+    }
+}
+
+fn first_differing_line(source: &str, formatted: &str) -> usize {
+    let mut formatted_lines = formatted.split_inclusive('\n');
+    let mut line = 1;
+    for source_line in source.split_inclusive('\n') {
+        if formatted_lines.next() != Some(source_line) {
+            break;
+        }
+        line += 1;
+    }
+    line
+}
+
+fn read_sources(path: &Path) -> Result<Vec<(PathBuf, Vec<u8>)>, String> {
     let mut sources = Vec::new();
     for file in source_paths(path)? {
-        sources.push((file.display().to_string(), read_source(&file)?));
+        let bytes = read_source(&file)?;
+        sources.push((file, bytes));
     }
+    Ok(sources)
+}
+
+fn run_check(path: &Path, json: bool) -> Result<ExitCode, String> {
     let mut diagnostics = Vec::new();
-    for (file, bytes) in sources {
-        if let Err(found) = parse_bytes(file, bytes) {
+    for (file, bytes) in read_sources(path)? {
+        if let Err(found) = parse_bytes(file.display().to_string(), bytes) {
             diagnostics.extend(found);
         }
     }

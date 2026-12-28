@@ -1,0 +1,37 @@
+fn f() {
+    let value = if the_condition {
+        the_value_of_the_first_branch
+    } else {
+        the_value_of_the_seconds
+    }
+    store(if the_condition {
+        the_value_of_the_first_branch
+    } else {
+        the_second_branch
+    }, the_suffix)
+    let text = if the_condition {
+        "é"
+    } else {
+        "the text of the second branch with twenty columns"
+    }
+    let x = if the_condition {
+        the_value_of_the_first_branch
+    } else {
+        the_second_half
+    } // a comment
+    store("жук", if the_condition {
+        the_value_of_the_first_branch
+    } else {
+        the_value_of_the_other
+    })
+    store(if the_condition {
+        the_value_of_the_first_branch
+    } else {
+        the_value_of_the_other
+    }, "жук")
+    let y = if the_condition {
+        the_value_of_the_first_branch
+    } else {
+        the_value_of_one_more
+    } // жук
+}

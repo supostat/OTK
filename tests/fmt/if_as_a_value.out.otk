@@ -1,0 +1,15 @@
+const LIMIT: i64 = if FAST { 1 } else { 2 }
+
+fn f(a: bool) -> i64 {
+    var x = if a { 1 } else { 2 }
+    x = if a { 1 } else if b { 2 } else { 3 }
+    g(if a { 1 } else { 2 }, size: if b { 3 } else { 4 })
+    let y = 1 + if a { 1 } else { 2 }
+    let z = [if a { 1 } else { 2 }]
+    match x {
+        1 => if a { 2 } else { 3 },
+        _ => if a { if b { 1 } else { 2 } } else { return 3 },
+    }
+    while if a { b } else { c } {}
+    return if a { 1 } else { 2 }
+}

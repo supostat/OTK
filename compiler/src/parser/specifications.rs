@@ -1,8 +1,8 @@
 use super::Parser;
 use crate::diagnostic_code::DiagnosticCode;
 use crate::source_file::SourceFile;
-use crate::span::Span;
-use crate::syntax::expression_id::ExpressionId;
+use crate::syntax::condition_set::ConditionSet;
+use crate::syntax::name_set::NameSet;
 use crate::syntax::specification::Specification;
 use crate::syntax::specification_key::SpecificationKey;
 use crate::syntax_error::SyntaxError;
@@ -21,17 +21,17 @@ impl Parser {
             return Err(self.unexpected(source, "`spec` after `@`"));
         }
         self.advance();
-        self.expect(source, TokenKind::LParen, "`(`")?;
-        let mut needs = Vec::new();
-        let mut fails = Vec::new();
-        let mut requires = Vec::new();
-        let mut ensures = Vec::new();
+        let body_start = self.expect(source, TokenKind::LParen, "`(`")?.span.start;
+        let mut needs = None;
+        let mut fails = None;
+        let mut requires = None;
+        let mut ensures = None;
         let mut last_key = None;
         while !self.consume(TokenKind::RParen) {
             let word = self.expect(source, TokenKind::Ident, "a key of `@spec` or `)`")?;
             let key = specification_key(source, word, last_key)?;
             self.expect(source, TokenKind::Colon, "`:`")?;
-            self.expect(source, TokenKind::LBrace, "`{`")?;
+            let set_start = self.expect(source, TokenKind::LBrace, "`{`")?.span.start;
             if self.kind() == TokenKind::RBrace {
                 return Err(SyntaxError {
                     code: DiagnosticCode::EmptySpec,
@@ -43,10 +43,18 @@ impl Parser {
                 });
             }
             match key {
-                SpecificationKey::Needs => needs = self.parse_names(source, "an effect name")?,
-                SpecificationKey::Fails => fails = self.parse_names(source, "an error type")?,
-                SpecificationKey::Requires => requires = self.parse_conditions(source)?,
-                SpecificationKey::Ensures => ensures = self.parse_conditions(source)?,
+                SpecificationKey::Needs => {
+                    needs = Some(self.parse_names(source, set_start, "an effect name")?);
+                }
+                SpecificationKey::Fails => {
+                    fails = Some(self.parse_names(source, set_start, "an error type")?);
+                }
+                SpecificationKey::Requires => {
+                    requires = Some(self.parse_conditions(source, set_start)?);
+                }
+                SpecificationKey::Ensures => {
+                    ensures = Some(self.parse_conditions(source, set_start)?);
+                }
             }
             last_key = Some(key);
             self.separate(source, TokenKind::RParen, "`,` or `)`")?;
@@ -58,6 +66,7 @@ impl Parser {
                 message: String::from("`@spec` has no keys; leave it out"),
             });
         }
+        let body = self.span_from(body_start);
         let span = self.span_from(start);
         self.end_line(source)?;
         Ok(Specification {
@@ -65,6 +74,7 @@ impl Parser {
             fails,
             requires,
             ensures,
+            body,
             span,
         })
     }
@@ -72,23 +82,34 @@ impl Parser {
     fn parse_names(
         &mut self,
         source: &SourceFile,
+        set_start: usize,
         expected: &str,
-    ) -> Result<Vec<Span>, SyntaxError> {
+    ) -> Result<NameSet, SyntaxError> {
         let mut names = Vec::new();
         while !self.consume(TokenKind::RBrace) {
             names.push(self.expect(source, TokenKind::Ident, expected)?.span);
             self.separate(source, TokenKind::RBrace, "`,` or `}`")?;
         }
-        Ok(names)
+        Ok(NameSet {
+            names,
+            body: self.span_from(set_start),
+        })
     }
 
-    fn parse_conditions(&mut self, source: &SourceFile) -> Result<Vec<ExpressionId>, SyntaxError> {
+    fn parse_conditions(
+        &mut self,
+        source: &SourceFile,
+        set_start: usize,
+    ) -> Result<ConditionSet, SyntaxError> {
         let mut conditions = Vec::new();
         while !self.consume(TokenKind::RBrace) {
             conditions.push(self.parse_expression(source)?);
             self.separate(source, TokenKind::RBrace, "`,` or `}`")?;
         }
-        Ok(conditions)
+        Ok(ConditionSet {
+            conditions,
+            body: self.span_from(set_start),
+        })
     }
 }
 

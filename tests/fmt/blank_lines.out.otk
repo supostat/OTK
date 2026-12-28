@@ -1,0 +1,30 @@
+const A: i64 = 1
+
+const B: i64 = 2
+
+fn f() {
+    a()
+    b()
+}
+
+fn g() {}
+
+struct S {
+    x: i64,
+    y: i64,
+}
+
+enum E {
+    A,
+}
+
+@spec(
+    needs: { fs },
+    fails: { E },
+)
+fn h() {
+    match a {
+        A => b,
+        _ => c,
+    }
+}

@@ -1,0 +1,26 @@
+@spec(
+    needs: { fs },
+)
+fn a() {}
+
+@spec(
+    fails: {
+        FsError,
+        ParseError,
+    },
+)
+fn b() {}
+
+@spec(
+    requires: {
+        total > 0,
+    },
+)
+fn c(total: i64) {}
+
+@spec(ensures: { result > 0 },)
+fn d() -> i64 {}
+
+@spec(needs: { io })
+
+test "reads" {}
