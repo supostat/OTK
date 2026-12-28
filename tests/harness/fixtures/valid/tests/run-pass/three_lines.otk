@@ -1,0 +1,13 @@
+// expect-stdout: one
+// expect-stdout:
+// expect-stdout: three
+
+import std.io
+
+@spec(needs: { io })
+fn main() -> i64 {
+    io.println("one")
+    io.println("")
+    io.println("three")
+    return 0
+}

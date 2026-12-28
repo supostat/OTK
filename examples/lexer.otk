@@ -1,0 +1,254 @@
+// A lexer for a subset of OTK, written in OTK.
+// Reference example for specification v0. Covers the subset of tokens
+// that the expression parser in parser.otk needs.
+
+pub enum TokenKind {
+    Ident,
+    Int,
+    Text,
+    KwFn,
+    KwLet,
+    KwVar,
+    KwReturn,
+    KwIf,
+    KwElse,
+    KwMatch,
+    KwWhile,
+    KwFor,
+    KwIn,
+    KwFail,
+    KwTry,
+    LParen,
+    RParen,
+    LBrace,
+    RBrace,
+    Comma,
+    Colon,
+    Dot,
+    At,
+    Question,
+    Arrow,
+    FatArrow,
+    Assign,
+    Eq,
+    NotEq,
+    Not,
+    Less,
+    LessEq,
+    Greater,
+    GreaterEq,
+    Plus,
+    Minus,
+    Star,
+    Slash,
+    Newline,
+    Eof,
+}
+
+pub struct Token {
+    kind: TokenKind,
+    start: i64,
+    len: i64,
+}
+
+pub enum LexError {
+    UnexpectedByte(u8, i64),
+    UnterminatedText(i64),
+}
+
+@spec(
+    fails: { LexError },
+    ensures: { result.len() > 0 },
+)
+pub fn tokenize(source: Str) -> Vec<Token> {
+    var tokens = Vec<Token>.new()
+    var pos = 0
+    while pos < source.len() {
+        let c = source[pos]
+        if c == ' ' || c == '\t' || c == '\r' {
+            pos = pos + 1
+            continue
+        }
+        if c == '/' && peek(source, pos + 1) == '/' {
+            skip_comment(source, mut pos)
+            continue
+        }
+        let token = if is_ident_start(c) {
+            scan_word(source, mut pos)
+        } else if is_digit(c) {
+            scan_int(source, mut pos)
+        } else if c == '"' {
+            scan_text(source, mut pos)?
+        } else {
+            scan_symbol(source, mut pos)?
+        }
+        tokens.push(token)
+    }
+    tokens.push(Token { kind: TokenKind.Eof, start: pos, len: 0 })
+    return tokens
+}
+
+fn peek(source: Str, at: i64) -> u8 {
+    if at < source.len() {
+        return source[at]
+    }
+    return 0
+}
+
+fn is_digit(c: u8) -> bool {
+    return c >= '0' && c <= '9'
+}
+
+fn is_ident_start(c: u8) -> bool {
+    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_'
+}
+
+fn is_ident_part(c: u8) -> bool {
+    return is_ident_start(c) || is_digit(c)
+}
+
+@spec(
+    requires: { pos < source.len() },
+    ensures: { pos > old(pos) },
+)
+fn skip_comment(source: Str, mut pos: i64) {
+    while pos < source.len() && source[pos] != '\n' {
+        pos = pos + 1
+    }
+}
+
+@spec(
+    requires: { pos < source.len() },
+    ensures: { pos > old(pos) },
+)
+fn scan_word(source: Str, mut pos: i64) -> Token {
+    let start = pos
+    while pos < source.len() && is_ident_part(source[pos]) {
+        pos = pos + 1
+    }
+    let kind = keyword_or_ident(source.slice(start, pos))
+    return Token { kind: kind, start: start, len: pos - start }
+}
+
+fn keyword_or_ident(word: Str) -> TokenKind {
+    return match word {
+        "fn" => TokenKind.KwFn,
+        "let" => TokenKind.KwLet,
+        "var" => TokenKind.KwVar,
+        "return" => TokenKind.KwReturn,
+        "if" => TokenKind.KwIf,
+        "else" => TokenKind.KwElse,
+        "match" => TokenKind.KwMatch,
+        "while" => TokenKind.KwWhile,
+        "for" => TokenKind.KwFor,
+        "in" => TokenKind.KwIn,
+        "fail" => TokenKind.KwFail,
+        "try" => TokenKind.KwTry,
+        _ => TokenKind.Ident,
+    }
+}
+
+@spec(
+    requires: { pos < source.len() },
+    ensures: { pos > old(pos) },
+)
+fn scan_int(source: Str, mut pos: i64) -> Token {
+    let start = pos
+    while pos < source.len() && is_digit(source[pos]) {
+        pos = pos + 1
+    }
+    return Token { kind: TokenKind.Int, start: start, len: pos - start }
+}
+
+@spec(
+    fails: { LexError },
+    requires: { pos < source.len() },
+    ensures: { pos > old(pos) },
+)
+fn scan_text(source: Str, mut pos: i64) -> Token {
+    let start = pos
+    pos = pos + 1
+    while pos < source.len() && source[pos] != '"' {
+        if source[pos] == '\\' {
+            pos = pos + 1
+        }
+        pos = pos + 1
+    }
+    if pos >= source.len() {
+        fail LexError.UnterminatedText(start)
+    }
+    pos = pos + 1
+    return Token { kind: TokenKind.Text, start: start, len: pos - start }
+}
+
+@spec(
+    fails: { LexError },
+    requires: { pos < source.len() },
+    ensures: { pos > old(pos) },
+)
+fn scan_symbol(source: Str, mut pos: i64) -> Token {
+    let start = pos
+    let c = source[pos]
+    let next = peek(source, pos + 1)
+    let kind = match c {
+        '(' => TokenKind.LParen,
+        ')' => TokenKind.RParen,
+        '{' => TokenKind.LBrace,
+        '}' => TokenKind.RBrace,
+        ',' => TokenKind.Comma,
+        ':' => TokenKind.Colon,
+        '.' => TokenKind.Dot,
+        '@' => TokenKind.At,
+        '?' => TokenKind.Question,
+        '+' => TokenKind.Plus,
+        '*' => TokenKind.Star,
+        '/' => TokenKind.Slash,
+        '\n' => TokenKind.Newline,
+        '-' => if next == '>' { TokenKind.Arrow } else { TokenKind.Minus },
+        '=' => match next {
+            '=' => TokenKind.Eq,
+            '>' => TokenKind.FatArrow,
+            _ => TokenKind.Assign,
+        },
+        '!' => if next == '=' { TokenKind.NotEq } else { TokenKind.Not },
+        '<' => if next == '=' { TokenKind.LessEq } else { TokenKind.Less },
+        '>' => if next == '=' { TokenKind.GreaterEq } else { TokenKind.Greater },
+        _ => fail LexError.UnexpectedByte(c, pos),
+    }
+    pos = pos + token_width(kind)
+    return Token { kind: kind, start: start, len: pos - start }
+}
+
+fn token_width(kind: TokenKind) -> i64 {
+    return match kind {
+        TokenKind.Arrow | TokenKind.FatArrow | TokenKind.Eq => 2,
+        TokenKind.NotEq | TokenKind.LessEq | TokenKind.GreaterEq => 2,
+        _ => 1,
+    }
+}
+
+test "keywords and identifiers" {
+    let tokens = tokenize("let x = 42")?
+    assert tokens.len() == 5
+    assert tokens[0].kind == TokenKind.KwLet
+    assert tokens[1].kind == TokenKind.Ident
+    assert tokens[2].kind == TokenKind.Assign
+    assert tokens[3].kind == TokenKind.Int
+    assert tokens[4].kind == TokenKind.Eof
+}
+
+test "two-byte operators" {
+    let tokens = tokenize("a -> b => c")?
+    assert tokens[1].kind == TokenKind.Arrow
+    assert tokens[3].kind == TokenKind.FatArrow
+}
+
+test "comment is skipped" {
+    let tokens = tokenize("x // note")?
+    assert tokens.len() == 2
+}
+
+test "unterminated text fails" {
+    let outcome = try tokenize("\"abc")
+    assert outcome.is_err()
+}

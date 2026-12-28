@@ -1,0 +1,250 @@
+// An expression parser and two tree walks, written in OTK.
+// Reference example for specification v0: a tree in a Pool, name binding
+// in match, and in-place modification of the tree.
+//
+// Grammar:
+//   expr    = product ("+" product)*
+//   product = atom ("*" atom)*
+//   atom    = Int | Ident | Ident "(" expr ("," expr)* ")" | "(" expr ")"
+
+import lexer
+import lexer.Token
+import lexer.TokenKind
+
+pub enum Expr {
+    Int(i64),
+    Name(Str),
+    Add(Id<Expr>, Id<Expr>),
+    Mul(Id<Expr>, Id<Expr>),
+    Call(Str, Vec<Id<Expr>>),
+}
+
+pub enum ParseError {
+    UnexpectedToken(TokenKind, i64),
+    BadInt(i64),
+}
+
+pub struct Parser {
+    tokens: Vec<Token>,
+    pos: i64,
+    exprs: Pool<Expr>,
+}
+
+pub fn parser_for(move tokens: Vec<Token>) -> Parser {
+    return Parser { tokens: tokens, pos: 0, exprs: Pool<Expr>.new() }
+}
+
+// ---------- Token stream ----------
+
+@spec(requires: { self.pos < self.tokens.len() })
+fn peek(self: Parser) -> TokenKind {
+    return self.tokens[self.pos].kind
+}
+
+@spec(
+    requires: { self.pos < self.tokens.len() },
+    ensures: { self.pos == old(self.pos) + 1 },
+)
+fn advance(mut self: Parser) -> Token {
+    let token = self.tokens[self.pos]
+    self.pos = self.pos + 1
+    return token
+}
+
+@spec(
+    fails: { ParseError },
+    requires: { self.pos < self.tokens.len() },
+)
+fn expect(mut self: Parser, kind: TokenKind) -> Token {
+    let token = self.tokens[self.pos]
+    if token.kind != kind {
+        fail ParseError.UnexpectedToken(token.kind, token.start)
+    }
+    self.pos = self.pos + 1
+    return token
+}
+
+fn text_of(source: Str, token: Token) -> Str {
+    return source.slice(token.start, token.start + token.len)
+}
+
+// ---------- Parsing ----------
+
+@spec(fails: { ParseError })
+pub fn parse_expr(mut self: Parser, source: Str) -> Id<Expr> {
+    var left = self.parse_product(source)?
+    while self.peek() == TokenKind.Plus {
+        let _ = self.advance()
+        let right = self.parse_product(source)?
+        left = self.exprs.add(Expr.Add(left, right))
+    }
+    return left
+}
+
+@spec(fails: { ParseError })
+fn parse_product(mut self: Parser, source: Str) -> Id<Expr> {
+    var left = self.parse_atom(source)?
+    while self.peek() == TokenKind.Star {
+        let _ = self.advance()
+        let right = self.parse_atom(source)?
+        left = self.exprs.add(Expr.Mul(left, right))
+    }
+    return left
+}
+
+@spec(fails: { ParseError })
+fn parse_atom(mut self: Parser, source: Str) -> Id<Expr> {
+    let token = self.advance()
+    return match token.kind {
+        TokenKind.Int => {
+            let text = text_of(source, token)
+            match text.parse_i64() {
+                Some(value) => self.exprs.add(Expr.Int(value)),
+                None => fail ParseError.BadInt(token.start),
+            }
+        },
+        TokenKind.Ident => {
+            let name = text_of(source, token)
+            if self.peek() == TokenKind.LParen {
+                self.parse_call(source, move name)?
+            } else {
+                self.exprs.add(Expr.Name(name))
+            }
+        },
+        TokenKind.LParen => {
+            let inner = self.parse_expr(source)?
+            let _ = self.expect(TokenKind.RParen)?
+            inner
+        },
+        _ => fail ParseError.UnexpectedToken(token.kind, token.start),
+    }
+}
+
+@spec(fails: { ParseError })
+fn parse_call(mut self: Parser, source: Str, move name: Str) -> Id<Expr> {
+    let _ = self.expect(TokenKind.LParen)?
+    var args = Vec<Id<Expr>>.new()
+    while self.peek() != TokenKind.RParen {
+        args.push(self.parse_expr(source)?)
+        if self.peek() == TokenKind.Comma {
+            let _ = self.advance()
+        }
+    }
+    let _ = self.expect(TokenKind.RParen)?
+    return self.exprs.add(Expr.Call(name, args))
+}
+
+// ---------- Read-only walk ----------
+
+/// Prints an expression with explicit parentheses.
+pub fn show(exprs: Pool<Expr>, id: Id<Expr>) -> Str {
+    return match exprs[id] {
+        Expr.Int(value) => "${value}",
+        Expr.Name(name) => name.clone(),
+        Expr.Add(left, right) => {
+            let a = show(exprs, left)
+            let b = show(exprs, right)
+            "(${a} + ${b})"
+        },
+        Expr.Mul(left, right) => {
+            let a = show(exprs, left)
+            let b = show(exprs, right)
+            "(${a} * ${b})"
+        },
+        Expr.Call(name, args) => {
+            var text = "${name}("
+            for i in 0..args.len() {
+                if i > 0 {
+                    text.push_str(", ")
+                }
+                text.push_str(show(exprs, args[i]))
+            }
+            text.push_str(")")
+            text
+        },
+    }
+}
+
+// ---------- Walk that modifies the tree ----------
+
+fn int_value(exprs: Pool<Expr>, id: Id<Expr>) -> Option<i64> {
+    return match exprs[id] {
+        Expr.Int(value) => Some(value),
+        _ => None,
+    }
+}
+
+fn add_ints(a: Option<i64>, b: Option<i64>) -> Option<i64> {
+    return match a {
+        Some(x) => match b {
+            Some(y) => Some(x + y),
+            None => None,
+        },
+        None => None,
+    }
+}
+
+// An arm that binds the argument vector binds a view and freezes the pool,
+// so the call arguments are copied out by a separate function.
+fn call_args(exprs: Pool<Expr>, id: Id<Expr>) -> Vec<Id<Expr>> {
+    return match exprs[id] {
+        Expr.Call(_, args) => args.clone(),
+        _ => [],
+    }
+}
+
+/// Folds the sum of two integers into one integer, modifying the tree in place.
+pub fn fold(mut exprs: Pool<Expr>, id: Id<Expr>) {
+    match exprs[id] {
+        Expr.Add(left, right) => {
+            // Both names are copied identifiers, so the pool is not frozen.
+            fold(mut exprs, left)
+            fold(mut exprs, right)
+            match add_ints(int_value(exprs, left), int_value(exprs, right)) {
+                Some(value) => {
+                    exprs[id] = Expr.Int(value)
+                },
+                None => {},
+            }
+        },
+        Expr.Mul(left, right) => {
+            fold(mut exprs, left)
+            fold(mut exprs, right)
+        },
+        Expr.Int(_) | Expr.Name(_) | Expr.Call(_, _) => {},
+    }
+    for arg in call_args(exprs, id) {
+        fold(mut exprs, arg)
+    }
+}
+
+// ---------- Tests ----------
+
+test "product binds tighter than sum" {
+    let source = "1 + 2 * x"
+    var p = parser_for(lexer.tokenize(source)?)
+    let root = p.parse_expr(source)?
+    assert show(p.exprs, root) == "(1 + (2 * x))"
+}
+
+test "call with arguments" {
+    let source = "f(a, b + 1)"
+    var p = parser_for(lexer.tokenize(source)?)
+    let root = p.parse_expr(source)?
+    assert show(p.exprs, root) == "f(a, (b + 1))"
+}
+
+test "constants are folded in place" {
+    let source = "f(1 + 2, y)"
+    var p = parser_for(lexer.tokenize(source)?)
+    let root = p.parse_expr(source)?
+    fold(mut p.exprs, root)
+    assert show(p.exprs, root) == "f(3, y)"
+}
+
+test "missing parenthesis fails" {
+    let source = "(1 + 2"
+    var p = parser_for(lexer.tokenize(source)?)
+    let outcome = try p.parse_expr(source)
+    assert outcome.is_err()
+}

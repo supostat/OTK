@@ -1,0 +1,6 @@
+[package]
+name = "otk0"
+version = "0.1.0"
+edition = "2024"
+description = "Stage 0 compiler of the OTK language"
+publish = false

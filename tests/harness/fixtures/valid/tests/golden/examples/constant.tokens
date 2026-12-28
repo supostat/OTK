@@ -1,0 +1,9 @@
+1:1 KwPub
+1:5 KwConst
+1:11 Ident ANSWER
+1:17 Colon
+1:19 Ident i64
+1:23 Assign
+1:25 Int 42
+1:27 Newline
+2:1 Eof

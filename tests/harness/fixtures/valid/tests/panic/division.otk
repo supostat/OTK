@@ -1,0 +1,4 @@
+fn main() -> i64 {
+    let divisor = 0
+    return 1 / divisor // expect-panic: division by zero
+}

@@ -1,0 +1,3 @@
+test "one and one is two" {
+    assert 1 + 1 == 2
+}

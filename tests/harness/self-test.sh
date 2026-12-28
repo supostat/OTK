@@ -1,0 +1,202 @@
+#!/bin/sh
+set -u
+LC_ALL=C
+export LC_ALL
+
+harness=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P) || exit 2
+fake_compilers=$harness/fake-compilers
+
+work=$(mktemp -d) || exit 2
+trap 'rm -rf "$work"' EXIT
+trap 'exit 1' HUP INT TERM
+
+for repository in valid undeclared; do
+    cp -R "$harness/fixtures/$repository" "$work/$repository"
+    cp "$harness/../conformance.sh" "$work/$repository/tests/conformance.sh"
+done
+mkdir "$work/valid/tests/run-pass/empty" "$work/valid/tests/other"
+cp "$work/valid/tests/run-pass/hello.otk" "$work/valid/tests/other/hello.otk"
+
+failed=0
+
+expect() {
+    if [ "$2" = "$3" ]; then
+        printf 'ok %s\n' "$1"
+    else
+        failed=$((failed + 1))
+        printf 'FAIL %s\n--- expected\n%s\n--- actual\n%s\n---\n' "$1" "$2" "$3"
+    fi
+}
+
+expect_runner() {
+    name=$1
+    expected=$2
+    repository=$3
+    compiler=$4
+    shift 4
+    output=$(cd "$work/$repository" && sh tests/conformance.sh "$compiler" "$@" 2>&1)
+    status=$?
+    expect "$name" "$expected" "$(printf '%s\n' "$output" | sed '/^usage:/,$d')
+exit $status"
+}
+
+expect_one_failure() {
+    expect_runner "$1" "FAIL $4: $5
+0 passed, 1 failed
+exit 1" "$2" "$fake_compilers/$3" "$4"
+}
+
+checksums() {
+    (cd "$1" && find . -type f -exec cksum {} + | sort)
+}
+
+untouched_suite=$(checksums "$work/valid")
+
+all_suites='tests/run-pass/hello.otk tests/run-pass/three_lines.otk tests/compile-fail tests/panic tests/fmt tests/unit tests/golden'
+
+expect_runner 'R1 one wrong case among right ones is named and the run is red' \
+    'FAIL tests/run-pass/three_lines.otk: standard output differs at line 3
+1 passed, 1 failed
+exit 1' \
+    valid "$fake_compilers/one-wrong-program.sh" tests/run-pass/hello.otk tests/run-pass/three_lines.otk
+
+expect_one_failure 'R2 a directory without cases is red' \
+    valid correct.sh tests/run-pass/empty 'holds no cases'
+expect_runner 'R2 a directory without cases is red beside a green one' \
+    'FAIL tests/run-pass/empty: holds no cases
+1 passed, 1 failed
+exit 1' \
+    valid "$fake_compilers/correct.sh" tests/unit tests/run-pass/empty
+
+expect_one_failure 'R3 run-pass without a marker fails' \
+    undeclared correct.sh tests/run-pass/no_marker.otk 'has no // expect-stdout: marker'
+expect_one_failure 'R3 compile-fail without a marker fails' \
+    undeclared correct.sh tests/compile-fail/no_marker.otk 'needs exactly one // expect-error: marker, has 0'
+expect_one_failure 'R3 compile-fail with two markers fails' \
+    undeclared correct.sh tests/compile-fail/two_markers.otk 'needs exactly one // expect-error: marker, has 2'
+expect_one_failure 'R3 panic without a marker fails' \
+    undeclared correct.sh tests/panic/no_marker.otk 'needs exactly one // expect-panic: marker, has 0'
+expect_one_failure 'R3 name.in.otk without name.out.otk fails' \
+    undeclared correct.sh tests/fmt/no_output.in.otk 'is not a pair of name.in.otk and name.out.otk'
+expect_runner 'R3 name.out.otk without name.in.otk fails' \
+    'FAIL tests/fmt/no_input.in.otk: is not a pair of name.in.otk and name.out.otk
+FAIL tests/fmt/no_output.in.otk: is not a pair of name.in.otk and name.out.otk
+0 passed, 2 failed
+exit 1' \
+    undeclared "$fake_compilers/correct.sh" tests/fmt
+expect_one_failure 'R3 unit without a test block fails' \
+    undeclared correct.sh tests/unit/no_test.otk 'has no test block'
+expect_runner 'R3 a golden source without a dump fails' \
+    'FAIL tests/golden/lex/no_dump.tokens: the dump is missing
+0 passed, 1 failed
+exit 1' \
+    undeclared "$fake_compilers/correct.sh" tests/golden/lex
+expect_one_failure 'R3 a golden dump without a source fails' \
+    undeclared correct.sh tests/golden/examples/no_source.tokens 'has no source file'
+
+expect_one_failure 'R4 a failed build fails the case' \
+    valid build-fails.sh tests/run-pass/hello.otk 'build exited with 1'
+expect_one_failure 'R4 exit 1 with the right output fails' \
+    valid program-with-exit-1.sh tests/run-pass/hello.otk 'the program exited with 1 instead of 0'
+expect_one_failure 'R4 one extra line of output fails' \
+    valid program-with-extra-line.sh tests/run-pass/hello.otk 'standard output differs at line 1'
+
+expect_one_failure 'R5 another code on the marked line fails' \
+    valid diagnostic-with-other-code.sh tests/compile-fail/unexpected_token.otk \
+    'expected E0101 at line 2, got E0199 at line 2'
+expect_one_failure 'R5 the marked code on another line fails' \
+    valid diagnostic-on-other-line.sh tests/compile-fail/unexpected_token.otk \
+    'expected E0101 at line 2, got E0101 at line 1'
+expect_one_failure 'R5 a second diagnostic fails' \
+    valid diagnostic-with-second-one.sh tests/compile-fail/unexpected_token.otk \
+    'check reported 2 diagnostics instead of 1'
+expect_one_failure 'R5 the right diagnostic with exit 0 fails' \
+    valid diagnostic-with-exit-0.sh tests/compile-fail/unexpected_token.otk \
+    'check exited with 0 instead of 1'
+
+expect_runner 'R6 the line inside fix is not the line of the diagnostic' \
+    '1 passed, 0 failed
+exit 0' \
+    valid "$fake_compilers/correct.sh" tests/compile-fail/undeclared_effect.otk
+
+expect_one_failure 'R7 the panic text with exit 1 fails' \
+    valid panic-with-exit-1.sh tests/panic/division.otk 'the program exited with 1 instead of 101'
+expect_one_failure 'R7 exit 101 without the panic text fails' \
+    valid panic-without-text.sh tests/panic/division.otk \
+    'standard error does not contain: division by zero'
+
+expect_one_failure 'R8 a wrong formatter output fails' \
+    valid formatter-without-effect.sh tests/fmt/spacing.in.otk 'formatted text differs at line 1'
+expect_one_failure 'R8 a formatter without a fixed point fails' \
+    valid formatter-without-fixed-point.sh tests/fmt/spacing.in.otk \
+    'name.out.otk is not a fixed point, it changes at line 3'
+
+expect_one_failure 'R9 failing tests fail the case' \
+    valid failing-tests.sh tests/unit/sum.otk 'test exited with 1'
+
+expect_one_failure 'R10 a token dump without its last newline fails' \
+    valid dump-without-last-newline.sh tests/golden/lex/constant.tokens 'lex output differs at line 9'
+expect_one_failure 'R10 a tree dump without its last newline fails' \
+    valid dump-without-last-newline.sh tests/golden/parse/constant.tree 'parse output differs at line 1'
+
+expect_runner 'R11 an unknown suite directory is a usage error' \
+    'conformance: not inside a suite directory: tests/other
+exit 2' \
+    valid "$fake_compilers/correct.sh" tests/other
+expect_runner 'R11 a missing compiler is a usage error' \
+    'conformance: no executable compiler at build/absent
+exit 2' \
+    valid build/absent tests/unit
+expect_runner 'R11 a missing path is a usage error' \
+    'conformance: no such path: tests/unit/absent.otk
+exit 2' \
+    valid "$fake_compilers/correct.sh" tests/unit/absent.otk
+
+# shellcheck disable=SC2086
+expect_runner 'R13 a correct compiler passes every case' \
+    '11 passed, 0 failed
+exit 0' \
+    valid "$fake_compilers/correct.sh" $all_suites
+expect 'R12 the suite is unchanged by a formatter that rewrites its input' \
+    "$untouched_suite" "$(checksums "$work/valid")"
+
+print_specification() {
+    printf '# A specification\n\n## Appendix A: examples/lexer.otk\n\nA lexer.\n\n```\n'
+    cat "$harness/../../examples/lexer.otk"
+    printf '```\n'
+    if [ "$1" = with-both-appendices ]; then
+        printf '\n## Appendix B: examples/parser.otk\n\nA parser.\n\n```\n'
+        cat "$harness/../../examples/parser.otk"
+        printf '```\n'
+    fi
+}
+
+expect_appendix_check() {
+    output=$(sh "$harness/appendix-examples.sh" "$3")
+    status=$?
+    expect "$1" "$2" "$output
+exit $status"
+}
+
+print_specification with-both-appendices > "$work/equal.md"
+sed 's/pub struct Parser {/pub struct Parser  {/' "$work/equal.md" > "$work/changed.md"
+print_specification with-lexer-only > "$work/without-parser.md"
+
+expect_appendix_check 'A1 examples equal to the appendices pass' \
+    'ok examples/lexer.otk
+ok examples/parser.otk
+exit 0' \
+    "$work/equal.md"
+expect_appendix_check 'A1 one changed character is found' \
+    'ok examples/lexer.otk
+FAIL examples/parser.otk: differs from its appendix
+exit 1' \
+    "$work/changed.md"
+expect_appendix_check 'A2 a missing appendix is red' \
+    'ok examples/lexer.otk
+FAIL examples/parser.otk: the specification has no appendix with this program
+exit 1' \
+    "$work/without-parser.md"
+
+printf '%s failed\n' "$failed"
+[ "$failed" -eq 0 ]
