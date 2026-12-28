@@ -1,10 +1,16 @@
+mod otk0_command;
+mod source_directory;
+
 use std::ffi::OsStr;
 use std::fs::{self, File, Permissions};
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::PermissionsExt;
-use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::path::Path;
+use std::process::Output;
 use std::time::{Duration, UNIX_EPOCH};
+
+use otk0_command::{assert_output, run_in, run_otk0};
+use source_directory::{directory_with, text_of};
 
 const USAGE: &str = "\
 usage: otk0 <command> [arguments]
@@ -15,46 +21,7 @@ commands:
   check <path> [--json]  report the errors of a file or of every .otk file below a directory
 exit codes: 0 success, 1 errors in the source, 2 usage error";
 
-fn run_otk0(directory: &Path, arguments: &[&OsStr]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_otk0"))
-        .current_dir(directory)
-        .args(arguments)
-        .output()
-        .expect("otk0 starts")
-}
-
-fn run_in(directory: &Path, arguments: &[&str]) -> Output {
-    let mut raw_arguments = Vec::new();
-    for argument in arguments {
-        raw_arguments.push(OsStr::new(*argument));
-    }
-    run_otk0(directory, &raw_arguments)
-}
-
-fn directory_with(name: &str, files: &[(&str, &str)]) -> PathBuf {
-    let directory = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
-    if directory.exists() {
-        fs::remove_dir_all(&directory).expect("the old directory is removable");
-    }
-    for (file, text) in files {
-        let path = directory.join(file);
-        let parent = path.parent().expect("a file has a parent directory");
-        fs::create_dir_all(parent).expect("the directory is creatable");
-        fs::write(path, text).expect("the file is writable");
-    }
-    directory
-}
-
-fn text_of(directory: &Path, file: &str) -> String {
-    fs::read_to_string(directory.join(file)).expect("the file is readable")
-}
-
-fn assert_output(output: &Output, exit_code: i32, stdout: &str, stderr: &str) {
-    assert_eq!(String::from_utf8_lossy(&output.stdout), stdout);
-    assert_eq!(String::from_utf8_lossy(&output.stderr), stderr);
-    assert_eq!(output.status.code(), Some(exit_code));
-}
-
+#[track_caller]
 fn assert_usage_error(output: &Output, problem: &str) {
     assert_output(output, 2, "", &format!("otk0: {problem}\n{USAGE}\n"));
 }
