@@ -1,0 +1,14 @@
+import std.fs
+
+@spec(needs: { fs })
+pub fn count_of_files(paths: Vec<Str>) -> i64 {
+    var found = 0
+    for path in paths {
+        if fs.exists(path) {
+            found = found + 1
+        }
+    }
+    let fs = [found]
+    let text = fs.read_text("a.txt") // expect-error: E0208
+    return fs.len() + text.len()
+}

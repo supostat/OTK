@@ -1,0 +1,4 @@
+@spec(ensures: { names == old(names) }) // expect-error: E0213
+pub fn keep(mut names: Vec<Str>) {
+    names.sort()
+}

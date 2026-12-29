@@ -1,0 +1,7 @@
+pub struct Token {
+    width: i64,
+}
+
+pub fn token_of(width: i64) -> Token {
+    return Token(width) // expect-error: E0214
+}

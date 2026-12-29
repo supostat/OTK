@@ -1,0 +1,4 @@
+pub fn port_of(text: Str) -> i64 {
+    let port: u32 = text.len() // expect-error: E0209
+    return port.to_i64()
+}

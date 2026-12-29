@@ -1,0 +1,1 @@
+pub type Percent = i64 where self + 1 // expect-error: E0209

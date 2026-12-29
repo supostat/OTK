@@ -1,0 +1,3 @@
+pub fn name_of(names: Map<i64, Str>, line: i64) -> Option<Str> {
+    return names.get(line) // expect-error: E0213
+}

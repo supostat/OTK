@@ -1,0 +1,7 @@
+fn limit() -> i64 {
+    return 10
+}
+
+pub fn double_limit() -> i64 {
+    return limit()() // expect-error: E0214
+}

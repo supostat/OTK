@@ -15,4 +15,20 @@ impl IntegerType {
             IntegerType::U64 => "u64",
         }
     }
+
+    pub fn highest(self) -> u64 {
+        match self {
+            IntegerType::I64 => i64::MAX.unsigned_abs(),
+            IntegerType::U8 => u64::from(u8::MAX),
+            IntegerType::U32 => u64::from(u32::MAX),
+            IntegerType::U64 => u64::MAX,
+        }
+    }
+
+    pub fn magnitude_of_lowest(self) -> u64 {
+        match self {
+            IntegerType::I64 => i64::MIN.unsigned_abs(),
+            IntegerType::U8 | IntegerType::U32 | IntegerType::U64 => 0,
+        }
+    }
 }

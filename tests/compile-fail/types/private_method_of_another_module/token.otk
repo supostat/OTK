@@ -1,0 +1,11 @@
+pub struct Token {
+    text: Str,
+}
+
+pub fn is_word(self: Token) -> bool {
+    return self.width() > 0
+}
+
+fn width(self: Token) -> i64 {
+    return self.text.len()
+}

@@ -1,0 +1,6 @@
+pub fn sign(size: i64) -> i64 {
+    let found = if size > 0 { // expect-error: E0209
+        1
+    }
+    return found
+}

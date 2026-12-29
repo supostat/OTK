@@ -74,11 +74,13 @@ struct Shares {
 fn answers(types: &ProgramTypes, id: CheckedTypeId) -> String {
     let answers = [
         ("copyable", types.is_copyable(id)),
-        ("clone", types.has_clone(id)),
-        ("equal", types.has_equality(id)),
-        ("ordered", types.is_ordered(id)),
+        ("clone", types.part_without_clone(id).is_none()),
+        ("equal", types.part_without_equality(id).is_none()),
+        (
+            "ordered",
+            types.declared.arena.checked_type(id).is_ordered(),
+        ),
         ("key", types.part_refused_as_key(id).is_none()),
-        ("pool", types.holds_pool(id)),
     ];
     let mut given = Vec::new();
     for (answer, is_given) in answers {
@@ -153,12 +155,12 @@ fn built_in_types() {
             "Str: clone equal ordered key",
             "Vec<i64>: clone equal",
             "Map<Str, i64>: equal",
-            "Pool<i64>: pool",
+            "Pool<i64>: ",
             "Id<Nodes>: copyable clone equal",
             "Option<i64>: clone equal",
             "Vec<Map<i64, i64>>: equal",
-            "Option<Pool<i64>>: pool",
-            "Map<i64, Vec<Pool<i64>>>: pool",
+            "Option<Pool<i64>>: ",
+            "Map<i64, Vec<Pool<i64>>>: ",
         ]
     );
 }
@@ -178,8 +180,8 @@ fn declared_types() {
             "Plain: copyable clone equal",
             "Named: clone equal key",
             "Deep: clone equal",
-            "Nodes: pool",
-            "Tree: pool",
+            "Nodes: ",
+            "Tree: ",
             "Table: equal",
             "Folder: clone equal",
             "Empty: copyable clone equal key",

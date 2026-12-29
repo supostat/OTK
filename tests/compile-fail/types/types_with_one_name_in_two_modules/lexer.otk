@@ -1,0 +1,7 @@
+pub struct Token {
+    text: Str,
+}
+
+pub fn first_token(text: Str) -> Token {
+    return Token { text: text.clone() }
+}

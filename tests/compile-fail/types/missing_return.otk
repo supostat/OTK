@@ -1,0 +1,4 @@
+pub fn size_of(text: Str) -> i64 {
+    var size = 0
+    size = size + text.len()
+} // expect-error: E0220

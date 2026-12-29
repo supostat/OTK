@@ -34,7 +34,7 @@ pub struct DeclaredTypes {
 impl DeclaredTypes {
     pub fn of(graph: &ModuleGraph, names: &ProgramNames) -> DeclaredTypes {
         let mut types = DeclaredTypes {
-            arena: TypeArena::with_unknown_type(),
+            arena: TypeArena::with_types_of_no_value(),
             modules: Vec::new(),
             standard: BTreeMap::new(),
         };
@@ -217,6 +217,54 @@ impl DeclaredTypes {
 
     pub fn declaration(&self, id: DeclarationId) -> &DeclarationTypes {
         &self.modules[id.module.0][id.index]
+    }
+
+    fn variants_of(&self, owner: CheckedType) -> &[VariantTypes] {
+        match owner {
+            CheckedType::Standard(standard) => self.variants_of_standard_type(standard),
+            CheckedType::Declared(id) => match self.declaration(id) {
+                DeclarationTypes::Enumeration(variants) => variants,
+                _ => &[],
+            },
+            _ => &[],
+        }
+    }
+
+    pub fn payload_of_variant(&self, owner: CheckedType, name: &str) -> Option<Vec<CheckedTypeId>> {
+        for variant in self.variants_of(owner) {
+            if variant.name == name {
+                return Some(variant.payload.clone());
+            }
+        }
+        None
+    }
+
+    pub fn fields_of(&self, owner: CheckedType) -> &[FieldType] {
+        if let CheckedType::Declared(id) = owner
+            && let DeclarationTypes::Structure(fields) = self.declaration(id)
+        {
+            return fields;
+        }
+        &[]
+    }
+
+    pub fn type_of_field(&self, owner: CheckedType, name: &str) -> Option<CheckedTypeId> {
+        for field in self.fields_of(owner) {
+            if field.name == name {
+                return Some(field.declared_type);
+            }
+        }
+        None
+    }
+
+    pub fn without_refinement(&self, id: CheckedTypeId) -> CheckedType {
+        let checked_type = self.arena.checked_type(id);
+        if let CheckedType::Declared(declaration) = checked_type
+            && let DeclarationTypes::Refinement(base) = self.declaration(declaration)
+        {
+            return self.arena.checked_type(*base);
+        }
+        checked_type
     }
 
     pub fn declarations_of_types(&self) -> Vec<DeclarationId> {

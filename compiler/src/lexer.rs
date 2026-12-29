@@ -2,6 +2,7 @@ use crate::built_in_type::is_built_in_generic_type;
 use crate::diagnostic::Diagnostic;
 use crate::diagnostic_code::DiagnosticCode;
 use crate::fix::Fix;
+use crate::integer_literal::integer_magnitude;
 use crate::lexed_source::LexedSource;
 use crate::source_file::SourceFile;
 use crate::span::Span;
@@ -257,7 +258,7 @@ impl Lexer {
         } else if digits.start == digits.end {
             let message = format!("`{number}` has no hexadecimal digits");
             self.report(source, DiagnosticCode::MalformedNumber, start, message);
-        } else if kind == TokenKind::Int && exceeds_u64(source.text_of(digits), is_hexadecimal) {
+        } else if kind == TokenKind::Int && integer_magnitude(number).is_none() {
             let message = format!("`{number}` is larger than the maximum of `u64`");
             self.report(source, DiagnosticCode::IntegerOutOfRange, start, message);
         } else {
@@ -508,11 +509,6 @@ fn find_closing_quote(source: &SourceFile, content_start: usize, quote: u8) -> O
             _ => offset += 1,
         }
     }
-}
-
-fn exceeds_u64(digits: &str, is_hexadecimal: bool) -> bool {
-    let radix = if is_hexadecimal { 16 } else { 10 };
-    u64::from_str_radix(digits, radix).is_err()
 }
 
 fn is_field_path(path: &str) -> bool {

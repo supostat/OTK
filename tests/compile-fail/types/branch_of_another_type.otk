@@ -1,0 +1,4 @@
+pub fn label(size: i64) -> Str {
+    let text = if size > 0 { "positive" } else { size } // expect-error: E0209
+    return text
+}

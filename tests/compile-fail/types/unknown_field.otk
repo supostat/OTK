@@ -1,0 +1,7 @@
+pub struct Token {
+    text: Str,
+}
+
+pub fn width(token: Token) -> i64 {
+    return token.width // expect-error: E0208
+}

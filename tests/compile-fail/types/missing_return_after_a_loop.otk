@@ -1,0 +1,8 @@
+pub fn first_large(sizes: Vec<i64>) -> i64 {
+    while true {
+        if sizes.is_empty() {
+            break
+        }
+        return sizes[0]
+    }
+} // expect-error: E0220

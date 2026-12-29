@@ -1,0 +1,5 @@
+const LIMIT: i64 = 10
+
+pub fn limit() -> i64 {
+    return LIMIT() // expect-error: E0214
+}

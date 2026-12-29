@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::mem;
 
 use crate::diagnostic_code::DiagnosticCode;
@@ -28,10 +29,7 @@ pub fn check_declared_types(
     parsed: &ParsedSource,
     report: &mut ModuleReport,
 ) {
-    let mut check = TypeCheck {
-        module,
-        errors: Vec::new(),
-    };
+    let mut check = TypeCheck::of_module(module, BTreeSet::new());
     let mut next_named = 0;
     for (index, declaration) in parsed.tree.declarations.iter().enumerate() {
         for reference in type_references_of(&declaration.kind) {
@@ -115,13 +113,13 @@ fn error_names_of(declaration: &DeclarationKind) -> &[Span] {
     }
 }
 
-fn check_type_reference(
+pub fn check_type_reference(
     check: &mut TypeCheck,
     types: &mut ProgramTypes,
     names: &ProgramNames,
     parsed: &ParsedSource,
     id: TypeId,
-) {
+) -> CheckedTypeId {
     let reference = parsed.tree.type_reference(id);
     let arguments = &reference.arguments;
     let type_name = names.type_at_path(check.module, parsed, &reference.path);
@@ -142,6 +140,7 @@ fn check_type_reference(
             message,
         );
     }
+    checked_type
 }
 
 fn resolved(
@@ -154,7 +153,7 @@ fn resolved(
     type_of_reference(&mut types.declared.arena, names, check.module, parsed, id)
 }
 
-fn check_argument_count(
+pub fn check_argument_count(
     check: &mut TypeCheck,
     parsed: &ParsedSource,
     path: &[Span],

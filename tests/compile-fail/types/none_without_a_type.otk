@@ -1,0 +1,4 @@
+pub fn is_missing() -> bool {
+    let name = None // expect-error: E0212
+    return name.is_none()
+}

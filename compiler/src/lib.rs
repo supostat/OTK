@@ -9,6 +9,7 @@ pub mod dump_child;
 pub mod dump_node;
 pub mod fix;
 pub mod formatter;
+pub mod integer_literal;
 pub mod integer_type;
 pub mod json_text;
 pub mod lexed_source;

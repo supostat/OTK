@@ -14,6 +14,7 @@ use crate::names::name_check::check_names;
 use crate::names::program_names::ProgramNames;
 use crate::parsed_source::ParsedSource;
 use crate::syntax::declaration_kind::DeclarationKind;
+use crate::types::body_check::check_bodies;
 use crate::types::declaration_check::check_declared_types;
 use crate::types::program_types::ProgramTypes;
 
@@ -28,8 +29,16 @@ pub fn check_modules(graph: &ModuleGraph) -> Vec<Diagnostic> {
                 let id = ModuleId(index);
                 let mut report = ModuleReport::default();
                 report.add_errors(import_errors(graph, parsed, cycles.get(&id)));
-                check_names(&names, id, parsed, &mut report);
+                let loops_with_break = check_names(&names, id, parsed, &mut report);
                 check_declared_types(&mut types, &names, id, parsed, &mut report);
+                check_bodies(
+                    &mut types,
+                    &names,
+                    id,
+                    parsed,
+                    loops_with_break,
+                    &mut report,
+                );
                 diagnostics.extend(report.into_diagnostics());
             }
             Err(found) => diagnostics.extend_from_slice(found),

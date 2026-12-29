@@ -1,0 +1,3 @@
+pub fn at(sizes: Vec<i64>, place: u32) -> i64 {
+    return sizes[place] // expect-error: E0209
+}

@@ -1,0 +1,8 @@
+pub struct Token {
+    width: i64,
+}
+
+pub fn width() -> i64 {
+    let token = Token // expect-error: E0215
+    return token.width
+}

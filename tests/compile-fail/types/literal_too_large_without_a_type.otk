@@ -1,0 +1,4 @@
+pub fn is_large(size: i64) -> bool {
+    let limit = 9223372036854775808 // expect-error: E0224
+    return size > limit
+}

@@ -1,0 +1,3 @@
+pub fn are_equal() -> bool {
+    return [] == [] // expect-error: E0212
+}

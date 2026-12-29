@@ -1,0 +1,10 @@
+import lexer
+import parser.Token
+
+fn width(token: Token) -> i64 {
+    return token.text.len()
+}
+
+pub fn first_width(text: Str) -> i64 {
+    return width(lexer.first_token(text)) // expect-error: E0209
+}

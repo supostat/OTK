@@ -1,0 +1,8 @@
+pub enum Shape {
+    Circle(i64),
+    Square(i64),
+}
+
+pub fn small_circle() -> Shape {
+    return Shape { radius: 1 } // expect-error: E0208
+}

@@ -1,0 +1,4 @@
+@spec(requires: { size + 1 }) // expect-error: E0209
+pub fn half(size: i64) -> i64 {
+    return size / 2
+}

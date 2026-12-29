@@ -4,6 +4,7 @@ use crate::modules::import_target::ImportTarget;
 use crate::modules::module_graph::ModuleGraph;
 use crate::modules::module_id::ModuleId;
 use crate::modules::standard_module::standard_module;
+use crate::names::built_in_name::is_built_in_type;
 use crate::names::declaration_id::DeclarationId;
 use crate::names::declared_name::DeclaredName;
 use crate::names::import_binding::ImportBinding;
@@ -76,6 +77,15 @@ impl ProgramNames {
         &self.module(id.module).declared[id.index]
     }
 
+    pub fn method_of(&self, owner: DeclarationId, name: &str) -> Option<DeclarationId> {
+        let receivers = self.module(owner.module).methods.get(name)?;
+        let index = receivers.get(&self.declared(owner).name)?;
+        Some(DeclarationId {
+            module: owner.module,
+            index: *index,
+        })
+    }
+
     pub fn type_named(&self, module: ModuleId, name: &str) -> Option<TypeName> {
         let candidates = [
             self.declared_type(module, name),
@@ -129,6 +139,7 @@ impl ProgramNames {
         match self.module(module).imports.get(name)?.meaning {
             Meaning::Type(type_name) => Some(type_name),
             Meaning::Unknown => Some(TypeName::Unknown),
+            Meaning::Module(_) if is_built_in_type(name) => Some(TypeName::Unknown),
             Meaning::Module(_) | Meaning::Value => None,
         }
     }

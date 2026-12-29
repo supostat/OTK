@@ -1,0 +1,1 @@
+pub const LIMIT: i64 = "ten" // expect-error: E0209

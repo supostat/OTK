@@ -1,0 +1,5 @@
+import std.fs
+
+pub fn is_known(name: Str) -> bool {
+    return name == fs // expect-error: E0215
+}

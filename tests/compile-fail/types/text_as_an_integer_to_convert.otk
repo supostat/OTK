@@ -1,0 +1,3 @@
+pub fn first_byte(text: Str) -> Option<u8> {
+    return u8.from(text) // expect-error: E0209
+}

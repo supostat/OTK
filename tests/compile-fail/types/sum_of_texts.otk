@@ -1,0 +1,3 @@
+pub fn whole_name(first: Str, last: Str) -> Str {
+    return first + last // expect-error: E0213
+}

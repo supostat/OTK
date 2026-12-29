@@ -159,7 +159,7 @@ test "only cold stations are found" {
   ]
   let found = readings_between( readings, -40, // the end of the scale
     0 )
-  assert found.size( )==1
+  assert found.len( )==1
 }"#;
 
 const CANONICAL_READINGS: &str = r#"//////////////// Readings ////////////////
@@ -213,7 +213,7 @@ test "only cold stations are found" {
         -40, // the end of the scale
         0,
     )
-    assert found.size() == 1
+    assert found.len() == 1
 }
 "#;
 

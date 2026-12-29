@@ -1,0 +1,35 @@
+type Percent = u8 where self <= 100
+
+pub fn literals_on_the_left(size: u8, ratio: f64, part: Percent) -> bool {
+    let sizes = [1, 2, size]
+    let parts = [50, part]
+    let options = [None, Some(1), Some(size)]
+    if 1 + size == sizes[0] && 0.5 < ratio {
+        return parts.len() == 2
+    }
+    return [1, 2] == sizes && Some(1) == options[0] && [Some(1), None] == options
+}
+
+pub fn literals_in_branches(size: Option<u32>) -> u32 {
+    let first = match size {
+        None => 0,
+        Some(found) => found,
+    }
+    let second = if first > 10 { 10 } else if first > 5 { 1 + 6 } else { first }
+    let third = if second > 5 { [0] } else { [first] }
+    return first + second + third[0]
+}
+
+pub fn branches_that_leave(size: Option<i64>) -> i64 {
+    let first = match size {
+        None => return 0,
+        Some(found) => found,
+    }
+    let second: i64 = if first > 10 { panic("the size is too large") } else { first + 1 }
+    for step in 0..second {
+        if step > first {
+            return step
+        }
+    }
+    return second
+}

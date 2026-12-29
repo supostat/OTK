@@ -1,0 +1,4 @@
+pub fn count() -> i64 {
+    let names = [] // expect-error: E0212
+    return names.len()
+}

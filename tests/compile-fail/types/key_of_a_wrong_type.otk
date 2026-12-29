@@ -1,0 +1,3 @@
+pub fn price_of(prices: Map<Str, i64>, line: i64) -> i64 {
+    return prices[line] // expect-error: E0209
+}

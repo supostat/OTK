@@ -1,0 +1,7 @@
+pub fn countdown(size: i64) -> i64 {
+    var left = size
+    while left { // expect-error: E0209
+        left = left - 1
+    }
+    return left
+}

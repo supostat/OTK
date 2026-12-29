@@ -1,0 +1,8 @@
+pub fn clear(mut sizes: Vec<i64>) {
+    sizes = []
+}
+
+pub fn count(mut sizes: Vec<i64>) -> i64 {
+    let left = clear(mut sizes) // expect-error: E0209
+    return left
+}

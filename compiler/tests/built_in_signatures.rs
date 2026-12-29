@@ -72,7 +72,7 @@ fn operation_text(operation: &BuiltInOperation, receiver: &str, arguments: &[&st
             format!("{text} for an integer or Str {}", arguments[0])
         }
         OperationCondition::CopyableValue => format!("{text} for a copyable {}", arguments[1]),
-        OperationCondition::ClonableElement => format!("{text} for a clonable {}", arguments[0]),
+        OperationCondition::ClonableParts => format!("{text} for a clonable {}", arguments[0]),
     }
 }
 

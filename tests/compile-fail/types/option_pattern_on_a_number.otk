@@ -1,0 +1,6 @@
+pub fn size_or_zero(size: i64) -> i64 {
+    return match size {
+        Some(found) => found, // expect-error: E0209
+        _ => 0,
+    }
+}

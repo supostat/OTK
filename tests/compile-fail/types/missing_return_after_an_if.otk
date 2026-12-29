@@ -1,0 +1,5 @@
+pub fn sign(size: i64) -> i64 {
+    if size > 0 {
+        return 1
+    }
+} // expect-error: E0220

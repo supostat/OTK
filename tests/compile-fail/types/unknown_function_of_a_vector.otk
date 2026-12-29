@@ -1,0 +1,3 @@
+pub fn row_of_cells() -> Vec<i64> {
+    return Vec<i64>.with_size(3) // expect-error: E0208
+}

@@ -16,3 +16,13 @@ pub const BUILT_IN_FUNCTIONS: [BuiltInFunction; 2] = [
         fails: &[],
     },
 ];
+
+pub fn built_in_function(name: &str) -> Option<&'static BuiltInFunction> {
+    let mut found = None;
+    for function in &BUILT_IN_FUNCTIONS {
+        if function.name == name {
+            found = Some(function);
+        }
+    }
+    found
+}

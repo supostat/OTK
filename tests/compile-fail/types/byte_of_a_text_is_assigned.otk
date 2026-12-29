@@ -1,0 +1,3 @@
+pub fn capitalize(mut text: Str) {
+    text[0] = 'A' // expect-error: E0213
+}

@@ -1,0 +1,4 @@
+pub fn no_names() -> i64 {
+    let names: Vec<Str, i64> = [] // expect-error: E0210
+    return names.len()
+}

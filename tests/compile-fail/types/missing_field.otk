@@ -1,0 +1,8 @@
+pub struct Token {
+    text: Str,
+    start: i64,
+}
+
+pub fn first_token(text: Str) -> Token {
+    return Token { text: text.clone() } // expect-error: E0217
+}

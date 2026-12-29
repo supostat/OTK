@@ -1,0 +1,12 @@
+import std.fs
+import std.fs.FsError
+import std.proc.ProcError
+
+@spec(needs: { fs })
+pub fn has_text(path: Str) -> bool {
+    return match try fs.read_text(path) {
+        Ok(text) => text.len() > 0,
+        Err(_: FsError) => false,
+        Err(_: ProcError) => false, // expect-error: E0209
+    }
+}

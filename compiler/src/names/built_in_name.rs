@@ -1,5 +1,5 @@
 use crate::built_in_type::BuiltInType;
-use crate::types::built_in_functions::BUILT_IN_FUNCTIONS;
+use crate::types::built_in_functions::built_in_function;
 
 const OPTION_VARIANTS: [&str; 2] = ["Some", "None"];
 const RESULT_VARIANTS: [&str; 2] = ["Ok", "Err"];
@@ -16,12 +16,7 @@ pub fn is_built_in_type(name: &str) -> bool {
 }
 
 pub fn is_built_in_function(name: &str) -> bool {
-    for function in &BUILT_IN_FUNCTIONS {
-        if function.name == name {
-            return true;
-        }
-    }
-    false
+    built_in_function(name).is_some()
 }
 
 pub fn is_option_variant(name: &str) -> bool {

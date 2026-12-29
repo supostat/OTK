@@ -1,0 +1,5 @@
+pub fn difference(first: i64, second: i64) -> i64 {
+    let left = first
+    -second // expect-error: E0704
+    return left
+}

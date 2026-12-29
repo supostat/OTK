@@ -1,0 +1,7 @@
+fn doubled(size: i64) -> i64 {
+    return size * 2
+}
+
+pub fn width(text: Str) -> i64 {
+    return doubled(text) // expect-error: E0209
+}

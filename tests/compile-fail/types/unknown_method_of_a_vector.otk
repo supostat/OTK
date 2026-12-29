@@ -1,0 +1,3 @@
+pub fn count(names: Vec<Str>) -> i64 {
+    return names.size() // expect-error: E0208
+}

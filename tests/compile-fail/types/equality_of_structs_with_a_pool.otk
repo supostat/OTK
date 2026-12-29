@@ -1,0 +1,7 @@
+pub struct Tree {
+    nodes: Pool<i64>,
+}
+
+pub fn are_different(first: Tree, second: Tree) -> bool {
+    return first != second // expect-error: E0213
+}

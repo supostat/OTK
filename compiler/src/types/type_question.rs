@@ -20,7 +20,7 @@ impl TypeQuestion {
 
     pub fn answer(self, checked_type: CheckedType) -> TypeAnswer {
         match checked_type {
-            CheckedType::Unknown => TypeAnswer::Yes,
+            CheckedType::Unknown | CheckedType::Nothing | CheckedType::Never => TypeAnswer::Yes,
             CheckedType::Declared(_) | CheckedType::Standard(_) => TypeAnswer::AsItsParts,
             CheckedType::Integer(_) => TypeAnswer::Yes,
             _ => match self {
@@ -43,7 +43,9 @@ fn is_copyable(checked_type: CheckedType) -> TypeAnswer {
 
 fn has_clone(checked_type: CheckedType) -> TypeAnswer {
     match checked_type {
-        CheckedType::Map { .. } | CheckedType::Pool(_) => TypeAnswer::No,
+        CheckedType::Map { .. } | CheckedType::Pool(_) | CheckedType::Outcome { .. } => {
+            TypeAnswer::No
+        }
         CheckedType::Vector(_) | CheckedType::Option(_) => TypeAnswer::AsItsParts,
         _ => TypeAnswer::Yes,
     }
@@ -51,7 +53,7 @@ fn has_clone(checked_type: CheckedType) -> TypeAnswer {
 
 fn has_equality(checked_type: CheckedType) -> TypeAnswer {
     match checked_type {
-        CheckedType::Pool(_) => TypeAnswer::No,
+        CheckedType::Pool(_) | CheckedType::Outcome { .. } => TypeAnswer::No,
         CheckedType::Vector(_) | CheckedType::Option(_) | CheckedType::Map { .. } => {
             TypeAnswer::AsItsParts
         }

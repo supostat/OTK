@@ -1,0 +1,6 @@
+pub fn is_empty(text: Str) -> bool {
+    return match text {
+        0 => true, // expect-error: E0209
+        _ => false,
+    }
+}

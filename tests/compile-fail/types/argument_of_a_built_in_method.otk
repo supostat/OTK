@@ -1,0 +1,3 @@
+pub fn add_size(mut sizes: Vec<i64>, name: Str) {
+    sizes.push(name.trim()) // expect-error: E0209
+}

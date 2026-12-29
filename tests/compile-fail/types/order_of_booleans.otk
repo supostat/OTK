@@ -1,0 +1,3 @@
+pub fn is_smaller(first: bool, second: bool) -> bool {
+    return first < second // expect-error: E0213
+}

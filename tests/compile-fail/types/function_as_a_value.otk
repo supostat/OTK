@@ -1,0 +1,7 @@
+fn limit() -> i64 {
+    return 10
+}
+
+pub fn is_reached(size: i64) -> bool {
+    return size == limit // expect-error: E0215
+}

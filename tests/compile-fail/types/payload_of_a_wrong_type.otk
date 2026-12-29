@@ -1,0 +1,8 @@
+pub enum Expr {
+    Int(i64),
+    Name(Str),
+}
+
+pub fn literal(text: Str) -> Expr {
+    return Expr.Int(text.trim()) // expect-error: E0209
+}

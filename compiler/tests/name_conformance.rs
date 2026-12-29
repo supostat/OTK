@@ -259,8 +259,8 @@ fn a_name_of_several_alternatives_is_one_name() {
 fn unreachable_code_is_reported_once_in_every_block() {
     let text = concat!(
         "pub fn f(a: i64) -> i64 {\n",
-        "    if a > 0 {\n        return 1\n        f(2)\n        f(3)\n    }\n",
-        "    return 4\n    f(5)\n    f(6)\n}\n",
+        "    if a > 0 {\n        return 1\n        let _ = f(2)\n        let _ = f(3)\n    }\n",
+        "    return 4\n    let _ = f(5)\n    let _ = f(6)\n}\n",
     );
     let message = "error[E0706] unreachable_code: this code is never reached: the statement before it never ends\n";
     assert_check(

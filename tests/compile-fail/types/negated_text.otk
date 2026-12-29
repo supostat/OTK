@@ -1,0 +1,3 @@
+pub fn negated(text: Str) -> Str {
+    return -text // expect-error: E0213
+}

@@ -1,0 +1,3 @@
+pub fn are_equal(first: Pool<i64>, second: Pool<i64>) -> bool {
+    return first == second // expect-error: E0213
+}

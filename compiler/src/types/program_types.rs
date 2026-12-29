@@ -50,20 +50,12 @@ impl ProgramTypes {
         self.refusing_part(TypeQuestion::IsCopyable, id).is_none()
     }
 
-    pub fn has_clone(&self, id: CheckedTypeId) -> bool {
-        self.refusing_part(TypeQuestion::HasClone, id).is_none()
+    pub fn part_without_clone(&self, id: CheckedTypeId) -> Option<CheckedTypeId> {
+        self.refusing_part(TypeQuestion::HasClone, id)
     }
 
-    pub fn has_equality(&self, id: CheckedTypeId) -> bool {
-        !self.holds_pool(id)
-    }
-
-    pub fn holds_pool(&self, id: CheckedTypeId) -> bool {
-        self.refusing_part(TypeQuestion::HasEquality, id).is_some()
-    }
-
-    pub fn is_ordered(&self, id: CheckedTypeId) -> bool {
-        self.declared.arena.checked_type(id).is_ordered()
+    pub fn part_without_equality(&self, id: CheckedTypeId) -> Option<CheckedTypeId> {
+        self.refusing_part(TypeQuestion::HasEquality, id)
     }
 
     pub fn part_refused_as_key(&self, id: CheckedTypeId) -> Option<CheckedTypeId> {

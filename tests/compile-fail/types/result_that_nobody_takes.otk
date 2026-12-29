@@ -1,0 +1,3 @@
+pub fn drop_last(mut sizes: Vec<i64>) {
+    sizes.pop() // expect-error: E0704
+}

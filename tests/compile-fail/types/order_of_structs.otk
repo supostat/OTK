@@ -1,0 +1,7 @@
+pub struct Point {
+    line: i64,
+}
+
+pub fn is_before(first: Point, second: Point) -> bool {
+    return first < second // expect-error: E0213
+}

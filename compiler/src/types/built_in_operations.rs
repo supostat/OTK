@@ -232,7 +232,7 @@ pub const VECTOR_OPERATIONS: [BuiltInOperation; 7] = [
     },
     BuiltInOperation {
         receiver: Some(PassingMode::ReadOnly),
-        condition: OperationCondition::ClonableElement,
+        condition: OperationCondition::ClonableParts,
         function: BuiltInFunction {
             name: "clone",
             parameters: &[],
@@ -374,7 +374,7 @@ pub const OPTION_OPERATIONS: [BuiltInOperation; 4] = [
     },
     BuiltInOperation {
         receiver: Some(PassingMode::ReadOnly),
-        condition: OperationCondition::ClonableElement,
+        condition: OperationCondition::ClonableParts,
         function: BuiltInFunction {
             name: "clone",
             parameters: &[],
@@ -383,6 +383,17 @@ pub const OPTION_OPERATIONS: [BuiltInOperation; 4] = [
         },
     },
 ];
+
+pub const USER_TYPE_OPERATIONS: [BuiltInOperation; 1] = [BuiltInOperation {
+    receiver: Some(PassingMode::ReadOnly),
+    condition: OperationCondition::ClonableParts,
+    function: BuiltInFunction {
+        name: "clone",
+        parameters: &[],
+        result: Some(TypeForm::Receiver),
+        fails: &[],
+    },
+}];
 
 pub const TRY_OPERATIONS: [BuiltInOperation; 3] = [
     BuiltInOperation {
@@ -494,4 +505,28 @@ pub fn operation_tables(built_in_type: BuiltInType) -> &'static [&'static [Built
         BuiltInType::Integer(IntegerType::I64 | IntegerType::U64) => &[&INTEGER_OPERATIONS],
         BuiltInType::Float | BuiltInType::Boolean | BuiltInType::Identifier => &[],
     }
+}
+
+pub fn operation_of_type(
+    built_in_type: BuiltInType,
+    name: &str,
+) -> Option<&'static BuiltInOperation> {
+    let mut found = None;
+    for table in operation_tables(built_in_type) {
+        found = found.or(operation_named(table, name));
+    }
+    found
+}
+
+pub fn operation_named(
+    table: &'static [BuiltInOperation],
+    name: &str,
+) -> Option<&'static BuiltInOperation> {
+    let mut found = None;
+    for operation in table {
+        if operation.function.name == name {
+            found = Some(operation);
+        }
+    }
+    found
 }

@@ -1,0 +1,100 @@
+pub const HIGHEST: i64 = 9223372036854775807
+
+pub const HIGHEST_BYTE: u8 = 255
+
+pub const HIGHEST_OF_32_BITS: u32 = 4294967295
+
+pub const HIGHEST_OF_64_BITS: u64 = 18446744073709551615
+
+pub const LOWEST: i64 = -9223372036854775808
+
+pub const LOWEST_BYTE: u8 = 0
+
+pub const LOWEST_OF_32_BITS: u32 = 0
+
+pub const LOWEST_OF_64_BITS: u64 = 0
+
+pub const PRIMES: Vec<u8> = [2, 3, 5, 0x7, 'a']
+
+pub type Digit = u8 where self >= '0' && self <= '9'
+
+pub type Name = Str where self.len() > 0
+
+pub type Offset = i64 where self != 0
+
+pub struct Limits {
+    byte: u8,
+    port: u32,
+    size: Option<u64>,
+    rows: Vec<Vec<u8>>,
+}
+
+pub fn limits() -> Limits {
+    return Limits { byte: 255, port: 4294967295, size: Some(0xFFFFFFFFFFFFFFFF), rows: [[], [0]] }
+}
+
+pub fn ends_of_every_type() -> bool {
+    let highest = 9223372036854775807
+    let lowest = -9223372036854775808
+    let byte: u8 = 0xFF
+    let port: u32 = 0xFFFFFFFF
+    let size: u64 = 0xFFFFFFFFFFFFFFFF
+    let share: f64 = -0.5
+    let is_narrow = byte == 255 && port == 4294967295
+    return highest > lowest && is_narrow && size == 18446744073709551615 && share < 0.0
+}
+
+pub fn literal_takes_the_type_of_the_other_operand(byte: u8, port: u32) -> bool {
+    let is_digit = '0' <= byte && byte <= 57
+    let is_high = 1024 + 1 < port
+    let next = 2 * (3 + 4) + port
+    return is_digit || is_high || next % 2 == 0
+}
+
+pub fn literal_takes_the_type_of_the_other_branch(byte: u8, is_known: bool) -> Vec<u8> {
+    let found = if is_known { 0 } else { byte }
+    let other = match byte {
+        0 => 1,
+        255 => found,
+        _ => byte + 1,
+    }
+    let bytes = [0, found, other, 'z']
+    return bytes
+}
+
+pub fn literal_of_a_refinement() -> bool {
+    let digit: Digit = '7'
+    let code: Digit = 48
+    let name: Name = "otk"
+    let offset: Offset = -9223372036854775808
+    return digit != code && name.raw().len() == 3 && offset == -1
+}
+
+pub fn literal_without_a_context(sizes: Vec<i64>) -> i64 {
+    let first = 0
+    let last = [1, 2, 3]
+    let known = Some(4)
+    return sizes[first] + last[2] + known.unwrap()
+}
+
+pub fn empty_values(is_known: bool) -> bool {
+    let sizes: Vec<i64> = []
+    let size: Option<i64> = None
+    let sizes_or_none = if is_known { [] } else { [1] }
+    let size_or_none = if is_known { None } else { Some('a') }
+    let names = [None, Some("otk")]
+    let is_empty = sizes == [] && size == None && sizes_or_none == sizes
+    return is_empty && size_or_none != None && names != []
+}
+
+pub fn is_known_byte(byte: u8, size: i64) -> bool {
+    let is_byte = match byte {
+        0 | 255 | 'a' => true,
+        _ => false,
+    }
+    let is_size = match size {
+        -9223372036854775808 | 9223372036854775807 | 0xFF => true,
+        _ => false,
+    }
+    return is_byte && is_size
+}

@@ -1,0 +1,3 @@
+pub fn sum(size: i64, port: u32) -> i64 {
+    return size + port // expect-error: E0209
+}

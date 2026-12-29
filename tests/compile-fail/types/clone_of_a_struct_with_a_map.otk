@@ -1,0 +1,7 @@
+pub struct Index {
+    lines: Map<Str, i64>,
+}
+
+pub fn copy_of(index: Index) -> Index {
+    return index.clone() // expect-error: E0213
+}

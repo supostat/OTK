@@ -1,0 +1,3 @@
+pub fn lowest() -> i64 {
+    return -9223372036854775809 // expect-error: E0224
+}

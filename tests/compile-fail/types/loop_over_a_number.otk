@@ -1,0 +1,7 @@
+pub fn sum_below(limit: i64) -> i64 {
+    var sum = 0
+    for size in limit { // expect-error: E0213
+        sum = sum + size
+    }
+    return sum
+}

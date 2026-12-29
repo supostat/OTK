@@ -1,0 +1,17 @@
+pub enum Shape {
+    Circle,
+    Square,
+}
+
+pub enum Color {
+    Red,
+    Green,
+}
+
+pub fn is_red(color: Color) -> bool {
+    return match color {
+        Color.Red => true,
+        Shape.Square => false, // expect-error: E0209
+        _ => false,
+    }
+}

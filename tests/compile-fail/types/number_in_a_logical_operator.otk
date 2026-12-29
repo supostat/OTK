@@ -1,0 +1,3 @@
+pub fn is_usable(name: Str, size: i64) -> bool {
+    return name.len() > 0 && size // expect-error: E0209
+}

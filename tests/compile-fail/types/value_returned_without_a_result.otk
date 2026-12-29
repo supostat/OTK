@@ -1,0 +1,4 @@
+pub fn clear(mut sizes: Vec<i64>) {
+    sizes = []
+    return 0 // expect-error: E0209
+}

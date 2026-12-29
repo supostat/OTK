@@ -1,0 +1,8 @@
+pub enum Shape {
+    Circle(i64),
+    Square(i64),
+}
+
+pub fn side(shape: Shape) -> i64 {
+    return shape.side // expect-error: E0208
+}

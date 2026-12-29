@@ -1,0 +1,6 @@
+pub fn sign(size: i64) -> i64 {
+    if size { // expect-error: E0209
+        return 1
+    }
+    return 0
+}

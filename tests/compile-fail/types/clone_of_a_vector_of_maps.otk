@@ -1,0 +1,3 @@
+pub fn copy_of(indexes: Vec<Map<Str, i64>>) -> Vec<Map<Str, i64>> {
+    return indexes.clone() // expect-error: E0213
+}

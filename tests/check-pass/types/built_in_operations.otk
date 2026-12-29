@@ -1,0 +1,197 @@
+pub enum Kind {
+    Word(Str),
+    Space,
+}
+
+pub struct Node {
+    kind: Kind,
+    next: Option<Id<Node>>,
+    lines: Vec<i64>,
+}
+
+pub enum SizeError {
+    Empty,
+}
+
+pub type Percent = i64 where self >= 0 && self <= 100
+
+pub fn operations_of_a_text(text: Str) -> Str {
+    var copy = Str.new()
+    copy.push_str(text)
+    copy.push_byte(text[0])
+    copy.push_byte('!')
+    let found: Option<i64> = copy.find("a")
+    let has_ends: bool = copy.starts_with("a") || copy.ends_with("!")
+    let words: Vec<Str> = copy.trim().split(" ")
+    let lines: Vec<Str> = copy.lines()
+    let size: Option<i64> = copy.parse_i64()
+    let port: Option<u32> = copy.parse_u32()
+    let hash: u64 = copy.hash()
+    let middle: Str = copy.slice(0, copy.len() - 1).clone()
+    let is_number = size.is_some() || port.is_some() || hash == 0
+    if has_ends && found.is_some() && is_number && words == lines {
+        return middle
+    }
+    return copy
+}
+
+pub fn text_of_bytes(move bytes: Vec<u8>) -> Str {
+    return match Str.from_bytes(move bytes) {
+        Some(text) => text,
+        None => "",
+    }
+}
+
+pub fn operations_of_a_vector(mut names: Vec<Str>) -> Option<Str> {
+    var sizes = Vec<i64>.new()
+    for name in names {
+        sizes.push(name.len())
+    }
+    sizes.sort()
+    names.sort()
+    names[0] = "first"
+    let copy: Vec<Str> = names.clone()
+    let count: i64 = sizes.len() + copy.len()
+    if sizes.is_empty() || count == 0 {
+        return None
+    }
+    let largest: Option<i64> = sizes.pop()
+    if largest == Some(sizes[0]) {
+        return Some(names[0].clone())
+    }
+    return names.pop()
+}
+
+pub fn operations_of_a_map(prices: Map<Str, i64>) -> i64 {
+    var lines = Map<i64, Vec<Str>>.new()
+    var total = 0
+    for name in prices {
+        let price: Option<i64> = prices.get(name)
+        lines.insert(prices[name], [name.clone()])
+        total = total + price.unwrap()
+    }
+    for line in lines {
+        lines[line].push("end")
+        total = total + line
+    }
+    if prices.has("tea") {
+        lines[0] = ["tea"]
+    }
+    return total + lines.len()
+}
+
+pub fn operations_of_a_pool() -> i64 {
+    var nodes = Pool<Node>.new()
+    let first: Id<Node> = nodes.add(Node { kind: Kind.Space, next: None, lines: [1] })
+    let second = nodes.add(Node { kind: Kind.Word("a"), next: Some(first), lines: [] })
+    nodes[first].next = Some(second)
+    nodes[second] = nodes[first].clone()
+    nodes[second].lines.push(2)
+    if first != second && nodes[first] == nodes[second] {
+        return nodes.len()
+    }
+    return nodes[second].lines[0]
+}
+
+pub fn operations_of_an_option(name: Option<Str>) -> Str {
+    let copy: Option<Str> = name.clone()
+    if copy.is_none() || !name.is_some() {
+        return "none"
+    }
+    return copy.unwrap()
+}
+
+@spec(
+    fails: { SizeError },
+    requires: { text.len() < 100 },
+    ensures: { result == text.len() },
+)
+fn size_of(text: Str) -> i64 {
+    if text.len() == 0 {
+        fail SizeError.Empty
+    }
+    return text.len()
+}
+
+@spec(fails: { SizeError })
+fn refuse(text: Str) {
+    let _ = size_of(text)?
+}
+
+pub fn operations_of_a_result(text: Str) -> i64 {
+    let outcome = try size_of(text)
+    if outcome.is_err() || !outcome.is_ok() {
+        return 0
+    }
+    let refused = try refuse(text)
+    if refused.is_err() {
+        return 1
+    }
+    return outcome.unwrap() + match try size_of("abc") {
+        Ok(size) => size,
+        Err(_: SizeError) => 0,
+    }
+}
+
+pub fn operations_of_integers(byte: u8, port: u32, size: u64) -> i64 {
+    let narrow: Option<u8> = u8.from(port)
+    let wide: Option<u32> = u32.from(size)
+    let sum: u8 = byte.wrapping_add(200).wrapping_sub(1).wrapping_mul(2)
+    let total: u64 = port.to_u64() + size
+    if narrow == Some(sum) && wide.is_some() && total > 0 {
+        return -byte.to_i64()
+    }
+    return port.to_i64() / 2 - 7 % 3
+}
+
+pub fn operations_of_floating_point_numbers(share: f64) -> bool {
+    let half = share / 2.0
+    return -half * 3.0 + 1.0 - share <= 0.5 || half == share
+}
+
+pub fn operations_of_a_refinement(size: i64) -> Option<Percent> {
+    let share: Option<Percent> = Percent.check(size)
+    if share == Some(50) {
+        return share.clone()
+    }
+    return match share {
+        Some(found) => Percent.check(found.raw() + 1),
+        None => None,
+    }
+}
+
+pub fn values_in_a_string(name: Str, byte: u8, share: f64, node: Node) -> Str {
+    let is_long = name.len() > 80
+    let line = node.lines[0]
+    return "${name} ${byte} ${share} ${is_long} ${line}"
+}
+
+@spec(
+    ensures: {
+        total == old(total) + result,
+        result >= 0,
+    },
+)
+pub fn count_down(mut total: i64, from: u8) -> i64 {
+    var added = 0
+    for step in 0..from.to_i64() {
+        added = added + step
+    }
+    for byte in 1..from {
+        added = added + byte.to_i64()
+    }
+    total = total + added
+    debug(total)
+    debug([added])
+    return added
+}
+
+test "the operations are called" {
+    var names = ["b", "a"]
+    assert operations_of_a_vector(mut names).is_some()
+    assert text_of_bytes(['a', 'b']) == "ab"
+    refuse("abc")?
+    if names.len() == 0 {
+        panic("the names are gone")
+    }
+}

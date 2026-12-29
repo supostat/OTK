@@ -1,0 +1,6 @@
+pub fn is_last(byte: u8) -> bool {
+    return match byte {
+        256 => true, // expect-error: E0224
+        _ => false,
+    }
+}

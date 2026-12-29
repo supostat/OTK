@@ -1,0 +1,85 @@
+import std.env
+import std.fs
+import std.fs.FsError
+import std.io
+import std.mem
+import std.proc
+import std.rand
+import std.time
+
+struct Log {
+    path: Str,
+    lines: Vec<Str>,
+}
+
+@spec(needs: { env })
+fn directory() -> Str {
+    let names: Vec<Str> = env.args()
+    let home: Option<Str> = env.get("HOME")
+    if names.len() > 1 {
+        return names[1].clone()
+    }
+    return match home {
+        Some(path) => path,
+        None => ".",
+    }
+}
+
+@spec(
+    needs: { fs },
+    fails: { FsError },
+)
+fn copy_files(directory: Str) -> i64 {
+    var count = 0
+    for name in fs.list_dir(directory)? {
+        let path = "${directory}/${name}"
+        if !fs.exists(path) || fs.is_dir(path) {
+            continue
+        }
+        let text: Str = fs.read_text(path)?
+        let bytes: Vec<u8> = fs.read_bytes(path)?
+        fs.write_text("copy.txt", text)?
+        fs.append_text("copy.txt", "\n")?
+        fs.remove(path)?
+        count = count + bytes.len()
+    }
+    return count
+}
+
+@spec(needs: { proc })
+fn run_tool(name: Str) -> i64 {
+    return match try proc.run(name, ["--version"]) {
+        Ok(code) => code,
+        Err(error: proc.ProcError) => match error {
+            proc.ProcError.NotFound(_) => 127,
+            proc.ProcError.Other(_) => 1,
+        },
+    }
+}
+
+fn take_lines(mut log: Log) -> Vec<Str> {
+    let lines: Vec<Str> = mem.replace(mut log.lines, [])
+    let path = mem.replace(mut log.path, "empty.log")
+    if path == log.path {
+        return []
+    }
+    return lines
+}
+
+@spec(needs: { env, fs, io, proc, rand, time })
+fn main() -> i64 {
+    let start: i64 = time.now_ms()
+    let seed: u64 = rand.next_u64()
+    let copied = try copy_files(directory())
+    if copied.is_err() {
+        io.eprintln("the files are not copied")
+        proc.exit(2)
+    }
+    var log = Log { path: "a.log", lines: io.read_all().lines() }
+    let lines = take_lines(mut log)
+    let count = lines.len()
+    let passed = time.now_ms() - start
+    io.print("${count} lines, seed ${seed}")
+    io.println(", ${passed} ms")
+    return run_tool("otk")
+}

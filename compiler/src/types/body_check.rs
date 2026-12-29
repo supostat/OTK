@@ -1,0 +1,164 @@
+use std::collections::BTreeSet;
+use std::mem;
+
+use crate::diagnostic_code::DiagnosticCode;
+use crate::modules::module_id::ModuleId;
+use crate::modules::module_report::ModuleReport;
+use crate::names::program_names::ProgramNames;
+use crate::parsed_source::ParsedSource;
+use crate::syntax::condition_set::ConditionSet;
+use crate::syntax::constant::Constant;
+use crate::syntax::declaration_kind::DeclarationKind;
+use crate::syntax::function::Function;
+use crate::syntax::refinement::Refinement;
+use crate::syntax::specification::Specification;
+use crate::syntax::statement_id::StatementId;
+use crate::syntax::type_id::TypeId;
+use crate::types::block_check::check_block;
+use crate::types::checked_type_id::CheckedTypeId;
+use crate::types::constant_value::offset_of_forbidden_part;
+use crate::types::expected::Expected;
+use crate::types::expression_check::{check_condition, check_expression};
+use crate::types::program_types::ProgramTypes;
+use crate::types::type_arena::TypeArena;
+use crate::types::type_check::TypeCheck;
+use crate::types::type_references::type_of_reference;
+use crate::types::type_text::type_text;
+
+pub fn check_bodies(
+    types: &mut ProgramTypes,
+    names: &ProgramNames,
+    module: ModuleId,
+    parsed: &ParsedSource,
+    loops_with_break: BTreeSet<StatementId>,
+    report: &mut ModuleReport,
+) {
+    let mut check = TypeCheck::of_module(module, loops_with_break);
+    for (index, declaration) in parsed.tree.declarations.iter().enumerate() {
+        match &declaration.kind {
+            DeclarationKind::Structure(_) | DeclarationKind::Enumeration(_) => {}
+            DeclarationKind::Constant(constant) => {
+                check_constant(&mut check, types, names, parsed, constant);
+            }
+            DeclarationKind::Refinement(refinement) => {
+                check_predicate(&mut check, types, names, parsed, refinement);
+            }
+            DeclarationKind::Function(function) => {
+                check_function(&mut check, types, names, parsed, function);
+            }
+            DeclarationKind::Test(test) => {
+                let specification = test.specification.as_ref();
+                check.returned_type = TypeArena::NOTHING;
+                check_specification(&mut check, types, names, parsed, specification);
+                let expected = Expected::Discarded;
+                check_block(&mut check, types, names, parsed, &test.body, expected);
+            }
+        }
+        report.add_errors_in(index, mem::take(&mut check.errors));
+    }
+}
+
+fn check_constant(
+    check: &mut TypeCheck,
+    types: &mut ProgramTypes,
+    names: &ProgramNames,
+    parsed: &ParsedSource,
+    constant: &Constant,
+) {
+    if offset_of_forbidden_part(parsed, constant.value).is_some() {
+        return;
+    }
+    let declared = declared_type(check, types, names, parsed, constant.declared_type);
+    let expected = Expected::Type(declared);
+    check_expression(check, types, names, parsed, constant.value, expected);
+}
+
+fn check_predicate(
+    check: &mut TypeCheck,
+    types: &mut ProgramTypes,
+    names: &ProgramNames,
+    parsed: &ParsedSource,
+    refinement: &Refinement,
+) {
+    let base = declared_type(check, types, names, parsed, refinement.base);
+    let first_local = check.locals.count();
+    check.locals.declare("self", base);
+    check_condition(check, types, names, parsed, refinement.predicate);
+    check.locals.close_from(first_local);
+}
+
+fn check_function(
+    check: &mut TypeCheck,
+    types: &mut ProgramTypes,
+    names: &ProgramNames,
+    parsed: &ParsedSource,
+    function: &Function,
+) {
+    let first_local = check.locals.count();
+    for parameter in &function.parameters {
+        let parameter_type = declared_type(check, types, names, parsed, parameter.declared_type);
+        let name = parsed.source.text_of(parameter.name);
+        check.locals.declare(name, parameter_type);
+    }
+    check.returned_type = match function.result {
+        Some(result) => declared_type(check, types, names, parsed, result),
+        None => TypeArena::NOTHING,
+    };
+    let specification = function.specification.as_ref();
+    check_specification(check, types, names, parsed, specification);
+    let body = &function.body;
+    let left = check_block(check, types, names, parsed, body, Expected::Discarded);
+    if left == TypeArena::NOTHING && check.returned_type != TypeArena::NOTHING {
+        let result = type_text(&types.declared.arena, names, check.returned_type);
+        let name = parsed.source.text_of(function.name);
+        check.report(
+            &parsed.source,
+            DiagnosticCode::MissingReturn,
+            body.span.end - 1,
+            format!(
+                "the function `{name}` can end here without a `return`: its result is `{result}`"
+            ),
+        );
+    }
+    check.locals.close_from(first_local);
+}
+
+fn declared_type(
+    check: &TypeCheck,
+    types: &mut ProgramTypes,
+    names: &ProgramNames,
+    parsed: &ParsedSource,
+    id: TypeId,
+) -> CheckedTypeId {
+    type_of_reference(&mut types.declared.arena, names, check.module, parsed, id)
+}
+
+fn check_specification(
+    check: &mut TypeCheck,
+    types: &mut ProgramTypes,
+    names: &ProgramNames,
+    parsed: &ParsedSource,
+    specification: Option<&Specification>,
+) {
+    let Some(specification) = specification else {
+        return;
+    };
+    check_conditions(check, types, names, parsed, specification.requires.as_ref());
+    check.is_in_ensures = true;
+    check_conditions(check, types, names, parsed, specification.ensures.as_ref());
+    check.is_in_ensures = false;
+}
+
+fn check_conditions(
+    check: &mut TypeCheck,
+    types: &mut ProgramTypes,
+    names: &ProgramNames,
+    parsed: &ParsedSource,
+    conditions: Option<&ConditionSet>,
+) {
+    if let Some(conditions) = conditions {
+        for condition in &conditions.conditions {
+            check_condition(check, types, names, parsed, *condition);
+        }
+    }
+}

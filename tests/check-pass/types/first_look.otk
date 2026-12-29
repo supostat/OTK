@@ -1,0 +1,46 @@
+import std.fs
+import std.fs.FsError
+
+type Port = u32 where self >= 1 && self <= 65535
+
+struct Endpoint {
+    host: Str,
+    port: Port,
+}
+
+enum ParseError {
+    MissingColon,
+    BadPort(Str),
+}
+
+@spec(fails: { ParseError })
+fn parse_endpoint(text: Str) -> Endpoint {
+    let colon = match text.find(":") {
+        Some(i) => i,
+        None => fail ParseError.MissingColon,
+    }
+    let port_text = text.slice(colon + 1, text.len())
+    let number = match port_text.parse_u32() {
+        Some(n) => n,
+        None => fail ParseError.BadPort(port_text),
+    }
+    return match Port.check(number) {
+        Some(port) => Endpoint { host: text.slice(0, colon), port: port },
+        None => fail ParseError.BadPort(port_text),
+    }
+}
+
+@spec(
+    needs: { fs },
+    fails: { FsError, ParseError },
+)
+fn load_endpoint(path: Str) -> Endpoint {
+    let text = fs.read_text(path)?
+    return parse_endpoint(text.trim())?
+}
+
+test "host and port are parsed" {
+    let endpoint = parse_endpoint("localhost:8080")?
+    assert endpoint.host == "localhost"
+    assert endpoint.port.raw() == 8080
+}

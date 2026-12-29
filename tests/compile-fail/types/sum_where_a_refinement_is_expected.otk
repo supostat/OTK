@@ -1,0 +1,5 @@
+pub type Percent = i64 where self >= 0 && self <= 100
+
+pub fn most() -> Percent {
+    return 50 + 49 // expect-error: E0209
+}

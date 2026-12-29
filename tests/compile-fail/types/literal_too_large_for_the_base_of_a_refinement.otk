@@ -1,0 +1,5 @@
+pub type Digit = u8 where self <= 9
+
+pub fn largest() -> Digit {
+    return 300 // expect-error: E0224
+}

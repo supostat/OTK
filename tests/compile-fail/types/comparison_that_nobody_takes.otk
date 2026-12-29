@@ -1,0 +1,4 @@
+pub fn is_zero(size: i64) -> bool {
+    size == 0 // expect-error: E0704
+    return size == 0
+}

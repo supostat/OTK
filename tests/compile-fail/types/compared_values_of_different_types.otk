@@ -1,0 +1,3 @@
+pub fn is_letter(text: Str, letter: u8) -> bool {
+    return text == letter // expect-error: E0209
+}

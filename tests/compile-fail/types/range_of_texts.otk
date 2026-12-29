@@ -1,0 +1,7 @@
+pub fn count(first: Str, last: Str) -> i64 {
+    var count = 0
+    for _ in first..last { // expect-error: E0213
+        count = count + 1
+    }
+    return count
+}

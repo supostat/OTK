@@ -1,0 +1,8 @@
+pub enum Expr {
+    Int(i64),
+    Nothing,
+}
+
+pub fn zero() -> Expr {
+    return Expr.Int // expect-error: E0216
+}

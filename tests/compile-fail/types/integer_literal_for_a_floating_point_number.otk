@@ -1,0 +1,4 @@
+pub fn half() -> f64 {
+    let share: f64 = 1 // expect-error: E0209
+    return share / 2.0
+}

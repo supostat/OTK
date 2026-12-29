@@ -1,0 +1,7 @@
+pub struct Line {
+    text: Str,
+}
+
+pub fn first_byte(line: Line) -> u8 {
+    return line[0] // expect-error: E0213
+}

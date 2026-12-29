@@ -36,7 +36,7 @@ pub fn check_names(
     module: ModuleId,
     parsed: &ParsedSource,
     report: &mut ModuleReport,
-) {
+) -> BTreeSet<StatementId> {
     let mut check = NameCheck {
         module,
         locals: Locals::default(),
@@ -56,6 +56,7 @@ pub fn check_names(
         report.add_unused_locals(index, mem::take(&mut check.unused_locals));
     }
     report.add_unused_imports(check.unused_imports(names, parsed));
+    check.loops_with_break
 }
 
 impl NameCheck {

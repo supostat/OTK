@@ -1,0 +1,5 @@
+import token.Token
+
+pub fn is_empty(token: Token) -> bool {
+    return token.width() == 0 // expect-error: E0207
+}

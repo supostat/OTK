@@ -48,9 +48,7 @@ fn expression_never_ends(
         ExpressionKind::Parenthesized(inner) => {
             expression_never_ends(parsed, loops_with_break, *inner)
         }
-        ExpressionKind::Call { callee, .. } => {
-            has_text(parsed, *callee, FUNCTION_THAT_NEVER_RETURNS)
-        }
+        ExpressionKind::Call { callee, .. } => never_returns(parsed, *callee),
         ExpressionKind::If {
             then_block,
             else_branch,
@@ -89,7 +87,7 @@ fn arms_never_end(
     !arms.is_empty()
 }
 
-fn block_never_ends(
+pub fn block_never_ends(
     parsed: &ParsedSource,
     loops_with_break: &BTreeSet<StatementId>,
     block: &Block,
@@ -100,6 +98,10 @@ fn block_never_ends(
         }
     }
     false
+}
+
+pub fn never_returns(parsed: &ParsedSource, callee: ExpressionId) -> bool {
+    has_text(parsed, callee, FUNCTION_THAT_NEVER_RETURNS)
 }
 
 fn has_text(parsed: &ParsedSource, id: ExpressionId, text: &str) -> bool {

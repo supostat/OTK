@@ -1,0 +1,4 @@
+pub fn sizes() -> i64 {
+    let found = [1, 2, "three"] // expect-error: E0209
+    return found.len()
+}

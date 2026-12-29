@@ -1,0 +1,6 @@
+pub fn check_size(size: Option<i64>) {
+    match size {
+        Some(found) => found + 1, // expect-error: E0704
+        None => {},
+    }
+}

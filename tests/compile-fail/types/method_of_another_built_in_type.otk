@@ -1,0 +1,3 @@
+pub fn digits(size: i64) -> i64 {
+    return size.len() // expect-error: E0208
+}

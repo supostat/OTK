@@ -1,0 +1,4 @@
+pub fn port() -> u32 {
+    let port: u32 = -1 // expect-error: E0224
+    return port
+}

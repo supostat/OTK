@@ -1,0 +1,11 @@
+pub enum Expr {
+    Int(i64),
+    Nothing,
+}
+
+pub fn value_of(expr: Expr) -> i64 {
+    return match expr {
+        Expr.Int(value, _) => value, // expect-error: E0216
+        Expr.Nothing => 0,
+    }
+}

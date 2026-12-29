@@ -1,0 +1,3 @@
+pub fn doubled(size: i64) -> i64 {
+    return size(2) // expect-error: E0214
+}

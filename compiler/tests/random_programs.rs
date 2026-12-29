@@ -1,7 +1,8 @@
+mod random_sources;
+
 use std::collections::BTreeSet;
 use std::fs;
-use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::path::Path;
 
 use otk0::formatter::formatted_text;
 use otk0::lexer::lex;
@@ -12,9 +13,8 @@ use otk0::syntax::declaration_kind::DeclarationKind;
 use otk0::syntax::expression_kind::ExpressionKind;
 use otk0::syntax::syntax_tree::SyntaxTree;
 use otk0::syntax_dump::syntax_dump;
+use random_sources::{PROGRAMS, directory_of_random_programs, repository_root, run_script};
 
-const PROGRAMS: &str = "100";
-const SEED: &str = "1";
 const MAXIMUM_WIDTH: usize = 100;
 const KINDS_OF_LISTS: [&str; 4] = [
     "call arguments",
@@ -22,35 +22,6 @@ const KINDS_OF_LISTS: [&str; 4] = [
     "struct literal fields",
     "vector elements",
 ];
-
-fn repository_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("..")
-}
-
-fn run_script(script: &str, arguments: &[&str]) -> Output {
-    Command::new("sh")
-        .current_dir(repository_root())
-        .arg(script)
-        .args(arguments)
-        .output()
-        .expect("the script starts")
-}
-
-fn directory_of_random_programs(name: &str) -> PathBuf {
-    let directory = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
-    if directory.exists() {
-        fs::remove_dir_all(&directory).expect("the old directory is removable");
-    }
-    fs::create_dir(&directory).expect("the directory is creatable");
-    let path = directory.to_str().expect("a path in UTF-8");
-    let output = run_script("tests/random-programs.sh", &[path, PROGRAMS, SEED]);
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-    directory
-}
 
 fn texts_in(directory: &Path, extension: &str) -> Vec<String> {
     let mut texts = Vec::new();

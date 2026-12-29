@@ -1,0 +1,6 @@
+pub fn half(size: i64) -> i64 {
+    if size == 0 {
+        return // expect-error: E0209
+    }
+    return size / 2
+}
