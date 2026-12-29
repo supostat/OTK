@@ -1,0 +1,3 @@
+pub fn first_kind(text: Str) -> i64 {
+    return text.len()
+}

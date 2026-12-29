@@ -1,0 +1,5 @@
+import Token // expect-error: E0201
+
+pub fn first(tokens: Vec<Token>) -> Token {
+    return tokens[0].clone()
+}

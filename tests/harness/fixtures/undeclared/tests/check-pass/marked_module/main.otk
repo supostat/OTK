@@ -1,0 +1,5 @@
+import answers
+
+pub fn twice() -> i64 {
+    return answers.ANSWER * 2
+}

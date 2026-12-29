@@ -1,30 +1,19 @@
+mod file_text;
 mod otk0_command;
 mod source_directory;
+mod usage_error;
 
 use std::ffi::OsStr;
 use std::fs::{self, File, OpenOptions, Permissions};
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
-use std::process::Output;
 use std::time::{Duration, UNIX_EPOCH};
 
+use file_text::text_of;
 use otk0_command::{assert_output, run_in, run_otk0};
-use source_directory::{directory_with, text_of};
-
-const USAGE: &str = "\
-usage: otk0 <command> [arguments]
-commands:
-  lex <file>             print the tokens of a file
-  parse <file>           print the syntax tree of a file
-  fmt <path> [--check]   rewrite the files in the canonical layout, or only list those not in it
-  check <path> [--json]  report the errors of a file or of every .otk file below a directory
-exit codes: 0 success, 1 errors in the source, 2 usage error";
-
-#[track_caller]
-fn assert_usage_error(output: &Output, problem: &str) {
-    assert_output(output, 2, "", &format!("otk0: {problem}\n{USAGE}\n"));
-}
+use source_directory::directory_with;
+use usage_error::assert_usage_error;
 
 #[test]
 fn no_arguments_is_a_usage_error() {

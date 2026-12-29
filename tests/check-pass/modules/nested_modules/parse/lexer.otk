@@ -1,0 +1,10 @@
+import parse.token
+import parse.token.Token
+
+pub fn tokenize(text: Str) -> Vec<Token> {
+    var tokens = Vec<Token>.new()
+    for word in text.split(" ") {
+        tokens.push(token.token_of(word))
+    }
+    return tokens
+}

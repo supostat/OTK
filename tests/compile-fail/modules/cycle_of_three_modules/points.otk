@@ -1,0 +1,5 @@
+import main
+
+pub fn is_on_the_page(position: i64) -> bool {
+    return position < main.LARGEST_SIZE
+}

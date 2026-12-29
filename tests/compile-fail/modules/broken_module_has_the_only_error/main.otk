@@ -1,0 +1,6 @@
+import lexer
+import lexer.Token
+
+pub fn first(text: Str) -> Token {
+    return lexer.tokenize(text)[0].clone()
+}

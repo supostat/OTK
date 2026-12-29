@@ -1,0 +1,6 @@
+import std.env
+
+@spec(needs: { env })
+pub fn is_started_alone() -> bool {
+    return env.args().len() == 1
+}

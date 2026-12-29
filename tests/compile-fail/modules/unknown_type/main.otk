@@ -1,0 +1,5 @@
+import lexer.Tokens // expect-error: E0202
+
+pub fn count(tokens: Tokens) -> i64 {
+    return tokens.all.len()
+}

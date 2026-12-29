@@ -1,0 +1,5 @@
+import absent // expect-error: E0201
+
+pub fn size_of(text: Str) -> i64 {
+    return absent.size_of(text)
+}

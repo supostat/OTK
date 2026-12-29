@@ -1,0 +1,5 @@
+import widths // expect-error: E0201
+
+pub fn first_width(text: Str) -> i64 {
+    return widths.width_of(text)
+}

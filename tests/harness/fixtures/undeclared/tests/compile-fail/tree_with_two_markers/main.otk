@@ -1,0 +1,5 @@
+import lexer
+
+pub fn first_kind() -> i64 {
+    return ) // expect-error: E0101
+}

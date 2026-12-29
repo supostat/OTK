@@ -1,0 +1,5 @@
+import parse.lexer
+
+pub fn is_empty(text: Str) -> bool {
+    return lexer.first_width(text) == 0
+}

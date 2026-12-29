@@ -1,0 +1,6 @@
+import absent
+
+pub struct Token {
+    text: Str // expect-error: E0101
+    start: i64,
+}

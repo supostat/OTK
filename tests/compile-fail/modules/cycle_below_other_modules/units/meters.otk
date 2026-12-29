@@ -1,0 +1,5 @@
+import units.feet
+
+pub fn to_feet(length: i64) -> i64 {
+    return length * feet.FEET_IN_A_METER
+}

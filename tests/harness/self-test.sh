@@ -58,7 +58,7 @@ checksums() {
 
 untouched_suite=$(checksums "$work/valid")
 
-all_suites='tests/run-pass/hello.otk tests/run-pass/three_lines.otk tests/compile-fail tests/panic tests/fmt tests/unit tests/golden'
+all_suites='tests/run-pass/hello.otk tests/run-pass/three_lines.otk tests/compile-fail tests/check-pass tests/panic tests/fmt tests/unit tests/golden'
 
 expect_runner 'R1 one wrong case among right ones is named and the run is red' \
     'FAIL tests/run-pass/three_lines.otk: standard output differs at line 3
@@ -158,9 +158,40 @@ expect_runner 'R11 a missing path is a usage error' \
 exit 2' \
     valid "$fake_compilers/correct.sh" tests/unit/absent.otk
 
+expect_one_failure 'R14 check-pass with a diagnostic and exit 0 fails' \
+    valid check-with-output.sh tests/check-pass/constant.otk 'check printed something'
+expect_one_failure 'R14 check-pass with a message on standard error fails' \
+    valid check-with-error-output.sh tests/check-pass/constant.otk 'check printed something'
+expect_one_failure 'R14 check-pass with a silent exit 1 fails' \
+    valid check-with-exit-1.sh tests/check-pass/constant.otk 'check exited with 1'
+
+for path in check-pass/two_modules check-pass/two_modules/main.otk check-pass/two_modules/nested/main.otk \
+    check-pass/two_modules/nested compile-fail/two_modules compile-fail/two_modules/lexer.otk; do
+    expect_runner "R15 $path is one case" \
+        '1 passed, 0 failed
+exit 0' \
+        valid "$fake_compilers/correct.sh" "tests/$path"
+done
+
+expect_one_failure 'R16 modules without a marker fail' \
+    undeclared correct.sh tests/compile-fail/tree_without_marker \
+    'needs exactly one // expect-error: marker, has 0'
+expect_one_failure 'R16 modules with a marker in each of two files fail' \
+    undeclared correct.sh tests/compile-fail/tree_with_two_markers \
+    'needs exactly one // expect-error: marker, has 2'
+
+expect_one_failure 'R17 the right diagnostic in another file of the case fails' \
+    valid diagnostic-in-other-file.sh tests/compile-fail/two_modules \
+    'the diagnostic names tests/compile-fail/two_modules/main.otk instead of tests/compile-fail/two_modules/lexer.otk'
+
+expect_one_failure 'R18 check-pass with a marker fails' \
+    undeclared correct.sh tests/check-pass/marked.otk 'holds a // expect- marker'
+expect_one_failure 'R18 check-pass with a marker in an imported module fails' \
+    undeclared correct.sh tests/check-pass/marked_module 'holds a // expect- marker'
+
 # shellcheck disable=SC2086
 expect_runner 'R13 a correct compiler passes every case' \
-    '11 passed, 0 failed
+    '14 passed, 0 failed
 exit 0' \
     valid "$fake_compilers/correct.sh" $all_suites
 expect 'R12 the suite is unchanged by a formatter that rewrites its input' \

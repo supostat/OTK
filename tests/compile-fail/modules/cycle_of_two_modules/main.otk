@@ -1,0 +1,7 @@
+import shapes // expect-error: E0203
+
+pub const SIDES_OF_A_SQUARE: i64 = 4
+
+pub fn is_square(sides: i64) -> bool {
+    return shapes.is_known(sides) && sides == SIDES_OF_A_SQUARE
+}

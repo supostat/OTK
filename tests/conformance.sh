@@ -10,8 +10,8 @@ usage_error() {
     cat >&2 <<'EOF'
 usage: sh tests/conformance.sh <compiler> <path>...
   <compiler>  path of the executable under test
-  <path>      a case or a directory of cases inside tests/run-pass, tests/compile-fail,
-              tests/panic, tests/fmt, tests/unit or tests/golden
+  <path>      a case or a directory of cases inside tests/run-pass, tests/check-pass,
+              tests/compile-fail, tests/panic, tests/fmt, tests/unit or tests/golden
 exit codes: 0 every case passed, 1 a case failed or a path holds no cases, 2 usage error
 EOF
     exit 2
@@ -34,8 +34,28 @@ golden_dump_of() {
     esac
 }
 
+checked_case_of() {
+    directory=$tests_root/$1
+    path_below_directory=${2#"$directory"/}
+    while [ "$path_below_directory" != "${path_below_directory#*/}" ]; do
+        directory=$directory/${path_below_directory%%/*}
+        path_below_directory=${path_below_directory#*/}
+        if [ -f "$directory/main.otk" ]; then
+            printf '%s\n' "$directory"
+            return
+        fi
+    done
+    printf '%s\n' "$2"
+}
+
 list_cases() {
     case $1 in
+        check-pass | compile-fail)
+            find "$2" -type f -name '*.otk' |
+                while IFS= read -r source_file; do
+                    checked_case_of "$1" "$source_file"
+                done
+            ;;
         fmt)
             find "$2" -type f -name '*.otk' | sed 's/\.out\.otk$/.in.otk/'
             ;;
@@ -86,7 +106,15 @@ require_program_status() {
 }
 
 require_one_marker() {
-    list_markers "$1" "$2" > "$work/markers"
+    find "$2" -type f -name '*.otk' > "$work/sources"
+    : > "$work/markers"
+    while IFS= read -r source_file; do
+        list_markers "$1" "$source_file" > "$work/markers_of_source"
+        if [ -s "$work/markers_of_source" ]; then
+            marked_file=$source_file
+            cat "$work/markers_of_source" >> "$work/markers"
+        fi
+    done < "$work/sources"
     marker_count=$(count_lines "$work/markers")
     if [ "$marker_count" -ne 1 ]; then
         reason="needs exactly one // $1: marker, has $marker_count"
@@ -107,9 +135,21 @@ run_run_pass_case() {
     require_equal "$work/expected" "$work/stdout" 'standard output differs'
 }
 
-list_diagnostics() {
-    json_text='"([^"\\]|\\.)*"'
-    sed -n -E "s/^\\{ *\"code\": *\"([EW][0-9]+)\", *\"kind\": *$json_text, *\"severity\": *$json_text, *\"file\": *$json_text, *\"line\": *([0-9]+),.*/\\1 at line \\5/p" "$1"
+read_diagnostic() {
+    json_text='"(([^"\\]|\\.)*)"'
+    sed -n -E "s/^\\{ *\"code\": *\"([EW][0-9]+)\", *\"kind\": *$json_text, *\"severity\": *$json_text, *\"file\": *$json_text, *\"line\": *([0-9]+),.*/$1/p" "$2"
+}
+
+run_check_pass_case() {
+    if find "$1" -type f -name '*.otk' -exec cat {} + | grep -q -F -e '// expect-'; then
+        reason='holds a // expect- marker'
+        return 1
+    fi
+    require_success check --json "$1" || return 1
+    if [ -s "$work/stdout" ] || [ -s "$work/stderr" ]; then
+        reason='check printed something'
+        return 1
+    fi
 }
 
 run_compile_fail_case() {
@@ -128,9 +168,14 @@ run_compile_fail_case() {
         reason="check reported $diagnostic_count diagnostics instead of 1"
         return 1
     fi
-    reported=$(list_diagnostics "$work/stdout")
+    reported=$(read_diagnostic '\1 at line \8' "$work/stdout")
     if [ "$reported" != "$marker_text at line $marker_line" ]; then
         reason="expected $marker_text at line $marker_line, got ${reported:-an unreadable diagnostic}"
+        return 1
+    fi
+    reported_file=$(read_diagnostic '\6' "$work/stdout")
+    if [ "$reported_file" != "$(printf '%s\n' "$marked_file" | sed 's/[\\"]/\\&/g')" ]; then
+        reason="the diagnostic names ${reported_file#"$repository_root"/} instead of ${marked_file#"$repository_root"/}"
         return 1
     fi
     if [ "$compiler_status" -ne 1 ]; then
@@ -202,6 +247,7 @@ run_golden_case() {
 run_case() {
     case $1 in
         run-pass) run_run_pass_case "$2" ;;
+        check-pass) run_check_pass_case "$2" ;;
         compile-fail) run_compile_fail_case "$2" ;;
         panic) run_panic_case "$2" ;;
         fmt) run_fmt_case "$2" ;;
@@ -243,7 +289,7 @@ repository_root=$(dirname -- "$tests_root")
 for path in "$@"; do
     [ -e "$path" ] || usage_error "no such path: $path"
     case $(suite_of "$(absolute_path "$path")") in
-        run-pass | compile-fail | panic | fmt | unit | golden) ;;
+        run-pass | check-pass | compile-fail | panic | fmt | unit | golden) ;;
         *) usage_error "not inside a suite directory: $path" ;;
     esac
 done

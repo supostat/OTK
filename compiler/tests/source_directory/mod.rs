@@ -14,7 +14,3 @@ pub fn directory_with(name: &str, files: &[(&str, &str)]) -> PathBuf {
     }
     directory
 }
-
-pub fn text_of(directory: &Path, file: &str) -> String {
-    fs::read_to_string(directory.join(file)).expect("the file is readable")
-}

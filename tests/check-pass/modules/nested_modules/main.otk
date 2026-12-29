@@ -1,0 +1,17 @@
+import parse.lexer
+import parse.token.Token
+import parse.token.TokenKind
+
+pub fn first_name(text: Str) -> Option<Str> {
+    let tokens = lexer.tokenize(text)
+    for token in tokens {
+        if is_name(token) {
+            return Some(token.text.clone())
+        }
+    }
+    return None
+}
+
+fn is_name(token: Token) -> bool {
+    return token.kind == TokenKind.Name
+}

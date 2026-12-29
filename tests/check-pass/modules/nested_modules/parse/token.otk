@@ -1,0 +1,14 @@
+pub enum TokenKind {
+    Name,
+    Blank,
+}
+
+pub struct Token {
+    kind: TokenKind,
+    text: Str,
+}
+
+pub fn token_of(word: Str) -> Token {
+    let kind = if word.trim().len() == 0 { TokenKind.Blank } else { TokenKind.Name }
+    return Token { kind: kind, text: word.clone() }
+}

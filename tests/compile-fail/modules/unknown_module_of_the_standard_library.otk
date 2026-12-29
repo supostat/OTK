@@ -1,0 +1,5 @@
+import std.json // expect-error: E0201
+
+pub fn number_in(text: Str) -> i64 {
+    return json.number_in(text)
+}

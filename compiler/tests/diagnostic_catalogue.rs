@@ -71,6 +71,10 @@ fn codes_and_kinds_are_permanent() {
             ("E0111", "nesting_too_deep"),
             ("E0112", "compound_assignment"),
             ("E0113", "invalid_pattern_literal"),
+            ("E0201", "unknown_module"),
+            ("E0202", "unknown_imported_type"),
+            ("E0203", "import_cycle"),
+            ("E0207", "private_name"),
         ]
     );
 }

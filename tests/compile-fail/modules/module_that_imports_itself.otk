@@ -1,0 +1,7 @@
+import module_that_imports_itself // expect-error: E0203
+
+pub const LIMIT: i64 = 10
+
+pub fn is_large(size: i64) -> bool {
+    return size > module_that_imports_itself.LIMIT
+}

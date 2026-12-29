@@ -45,4 +45,8 @@ catalogue_of_codes! {
     NestingTooDeep = "E0111" "nesting_too_deep",
     CompoundAssignment = "E0112" "compound_assignment",
     InvalidPatternLiteral = "E0113" "invalid_pattern_literal",
+    UnknownModule = "E0201" "unknown_module",
+    UnknownImportedType = "E0202" "unknown_imported_type",
+    ImportCycle = "E0203" "import_cycle",
+    PrivateName = "E0207" "private_name",
 }

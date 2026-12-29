@@ -1,0 +1,6 @@
+import std // expect-error: E0201
+
+@spec(needs: { io })
+pub fn greet() {
+    std.println("hello")
+}

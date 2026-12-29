@@ -1,0 +1,1 @@
+pub const NO_WORDS: i64 = 0

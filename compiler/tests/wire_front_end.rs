@@ -1,11 +1,13 @@
+mod file_text;
 mod otk0_command;
 mod source_directory;
 
 use std::fs;
 use std::path::Path;
 
+use file_text::text_of;
 use otk0_command::{assert_output, run_in};
-use source_directory::{directory_with, text_of};
+use source_directory::directory_with;
 
 const PROGRAM: &str = "sources/nested/account.otk";
 const BROKEN: &str = "sources/broken.otk";

@@ -1,0 +1,1 @@
+pub const ANSWER: i64 = 42 // expect-error: E0101

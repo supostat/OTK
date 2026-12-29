@@ -1,0 +1,5 @@
+import main
+
+pub fn is_known(sides: i64) -> bool {
+    return sides <= main.SIDES_OF_A_SQUARE
+}

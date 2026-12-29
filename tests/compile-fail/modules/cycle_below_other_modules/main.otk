@@ -1,0 +1,5 @@
+import drawing
+
+pub fn is_small(size: i64) -> bool {
+    return drawing.is_flat(size)
+}

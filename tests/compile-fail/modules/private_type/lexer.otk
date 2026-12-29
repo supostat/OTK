@@ -1,0 +1,8 @@
+struct Token {
+    text: Str,
+}
+
+pub fn width_of(text: Str) -> i64 {
+    let token = Token { text: text.clone() }
+    return token.text.len()
+}

@@ -1,0 +1,7 @@
+import circles
+
+pub const LARGEST_SIZE: i64 = 100
+
+pub fn is_drawable(size: i64) -> bool {
+    return circles.has_room(size)
+}

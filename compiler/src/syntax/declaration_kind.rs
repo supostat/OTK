@@ -1,3 +1,4 @@
+use crate::span::Span;
 use crate::syntax::constant::Constant;
 use crate::syntax::enumeration::Enumeration;
 use crate::syntax::function::Function;
@@ -13,4 +14,17 @@ pub enum DeclarationKind {
     Refinement(Refinement),
     Function(Function),
     Test(TestBlock),
+}
+
+impl DeclarationKind {
+    pub fn name(&self) -> Option<Span> {
+        match self {
+            DeclarationKind::Constant(constant) => Some(constant.name),
+            DeclarationKind::Structure(structure) => Some(structure.name),
+            DeclarationKind::Enumeration(enumeration) => Some(enumeration.name),
+            DeclarationKind::Refinement(refinement) => Some(refinement.name),
+            DeclarationKind::Function(function) => Some(function.name),
+            DeclarationKind::Test(_) => None,
+        }
+    }
 }

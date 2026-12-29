@@ -1,0 +1,7 @@
+import units.meters // expect-error: E0203
+
+pub const FEET_IN_A_METER: i64 = 3
+
+pub fn to_meters(length: i64) -> i64 {
+    return length / meters.to_feet(1)
+}

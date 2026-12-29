@@ -1,0 +1,5 @@
+import lexer.tokenize // expect-error: E0202
+
+pub fn is_empty(text: Str) -> bool {
+    return tokenize(text).is_empty()
+}

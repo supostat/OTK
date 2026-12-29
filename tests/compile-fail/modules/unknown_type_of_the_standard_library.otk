@@ -1,0 +1,8 @@
+import std.fs.FileError // expect-error: E0202
+
+pub fn is_missing(error: FileError) -> bool {
+    return match error {
+        FileError.NotFound(_) => true,
+        _ => false,
+    }
+}

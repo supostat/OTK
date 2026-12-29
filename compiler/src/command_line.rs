@@ -8,11 +8,13 @@ use crate::diagnostic::Diagnostic;
 use crate::formatter::formatted_text;
 use crate::lexed_source::LexedSource;
 use crate::lexer::lex;
-use crate::parser::parse;
+use crate::modules::module_check::check_modules;
+use crate::modules::module_loader::load_modules;
+use crate::modules::module_root::path_below_root;
+use crate::parsed_source::ParsedSource;
 use crate::source_file::SourceFile;
 use crate::source_reader::{read_source, source_paths};
 use crate::source_writer::write_source;
-use crate::syntax::syntax_tree::SyntaxTree;
 use crate::syntax_dump::syntax_dump;
 use crate::token_dump::token_dump;
 
@@ -22,17 +24,20 @@ commands:
   lex <file>             print the tokens of a file
   parse <file>           print the syntax tree of a file
   fmt <path> [--check]   rewrite the files in the canonical layout, or only list those not in it
-  check <path> [--json]  report the errors of a file or of every .otk file below a directory
+  check <path> [--json]  report the errors of a file and of the modules it imports,
+                         or of every .otk file below a directory
+options:
+  --root <dir>           the module root of the given file, by default its directory
 exit codes: 0 success, 1 errors in the source, 2 usage error";
 const DIAGNOSTICS_EXIT_CODE: u8 = 1;
 const USAGE_ERROR_EXIT_CODE: u8 = 2;
 
 pub fn run(arguments: &[OsString]) -> ExitCode {
     let outcome = match Command::parse(arguments) {
-        Ok(Command::Lex { file }) => run_lex(&file),
-        Ok(Command::Parse { file }) => run_parse(&file),
-        Ok(Command::Format { path, check }) => run_format(&path, check),
-        Ok(Command::Check { path, json }) => run_check(&path, json),
+        Ok(Command::Lex { file, root }) => run_lex(&file, root.as_deref()),
+        Ok(Command::Parse { file, root }) => run_parse(&file, root.as_deref()),
+        Ok(Command::Format { path, root, check }) => run_format(&path, root.as_deref(), check),
+        Ok(Command::Check { path, root, json }) => run_check(&path, root.as_deref(), json),
         Err(problem) => Err(problem),
     };
     match outcome {
@@ -44,7 +49,15 @@ pub fn run(arguments: &[OsString]) -> ExitCode {
     }
 }
 
-fn run_lex(file: &Path) -> Result<ExitCode, String> {
+fn require_file_below_root(file: &Path, root: Option<&Path>) -> Result<(), String> {
+    if let Some(root) = root {
+        path_below_root(file, root)?;
+    }
+    Ok(())
+}
+
+fn run_lex(file: &Path, root: Option<&Path>) -> Result<ExitCode, String> {
+    require_file_below_root(file, root)?;
     let bytes = read_source(file)?;
     match lex_bytes(file.display().to_string(), bytes) {
         Ok((source, lexed)) => Ok(print(&token_dump(&source, &lexed), ExitCode::SUCCESS)),
@@ -58,27 +71,27 @@ fn lex_bytes(path: String, bytes: Vec<u8>) -> Result<(SourceFile, LexedSource), 
     Ok((source, lexed))
 }
 
-fn run_parse(file: &Path) -> Result<ExitCode, String> {
+fn run_parse(file: &Path, root: Option<&Path>) -> Result<ExitCode, String> {
+    require_file_below_root(file, root)?;
     let bytes = read_source(file)?;
-    match parse_bytes(file.display().to_string(), bytes) {
-        Ok((source, tree)) => Ok(print(&syntax_dump(&source, &tree), ExitCode::SUCCESS)),
+    match ParsedSource::parse(file.display().to_string(), bytes) {
+        Ok(parsed) => {
+            let dump = syntax_dump(&parsed.source, &parsed.tree);
+            Ok(print(&dump, ExitCode::SUCCESS))
+        }
         Err(diagnostics) => Ok(report(&diagnostics, false)),
     }
 }
 
-fn parse_bytes(path: String, bytes: Vec<u8>) -> Result<(SourceFile, SyntaxTree), Vec<Diagnostic>> {
-    let (source, lexed) = lex_bytes(path, bytes)?;
-    let tree = parse(&source, lexed)?;
-    Ok((source, tree))
-}
-
-fn run_format(path: &Path, check: bool) -> Result<ExitCode, String> {
+fn run_format(path: &Path, root: Option<&Path>, check: bool) -> Result<ExitCode, String> {
+    require_file_below_root(path, root)?;
     let mut diagnostics = Vec::new();
     let mut differences = String::new();
     for (file, bytes) in read_sources(path)? {
-        match parse_bytes(file.display().to_string(), bytes) {
-            Ok((source, tree)) => {
-                let formatted = formatted_text(&source, &tree);
+        match ParsedSource::parse(file.display().to_string(), bytes) {
+            Ok(parsed) => {
+                let source = &parsed.source;
+                let formatted = formatted_text(source, &parsed.tree);
                 if formatted == source.text {
                     continue;
                 }
@@ -125,13 +138,8 @@ fn read_sources(path: &Path) -> Result<Vec<(PathBuf, Vec<u8>)>, String> {
     Ok(sources)
 }
 
-fn run_check(path: &Path, json: bool) -> Result<ExitCode, String> {
-    let mut diagnostics = Vec::new();
-    for (file, bytes) in read_sources(path)? {
-        if let Err(found) = parse_bytes(file.display().to_string(), bytes) {
-            diagnostics.extend(found);
-        }
-    }
+fn run_check(path: &Path, root: Option<&Path>, json: bool) -> Result<ExitCode, String> {
+    let diagnostics = check_modules(&load_modules(path, root)?);
     if diagnostics.is_empty() {
         Ok(ExitCode::SUCCESS)
     } else {

@@ -1,0 +1,12 @@
+import std.fs
+import std.fs.FsError
+import std.io
+
+@spec(
+    needs: { fs, io },
+    fails: { FsError },
+)
+pub fn print_file(path: Str) {
+    let text = fs.read_text(path)?
+    io.print(text)
+}

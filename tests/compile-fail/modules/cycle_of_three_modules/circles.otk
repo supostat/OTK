@@ -1,0 +1,5 @@
+import points // expect-error: E0203
+
+pub fn has_room(radius: i64) -> bool {
+    return points.is_on_the_page(radius * 2)
+}

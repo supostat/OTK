@@ -1,0 +1,5 @@
+import nested.main
+
+pub fn twice() -> i64 {
+    return main.ANSWER * 2
+}

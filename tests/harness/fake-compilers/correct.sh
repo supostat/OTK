@@ -9,6 +9,10 @@ write_program() {
     chmod +x "$1"
 }
 
+report_unexpected_token() {
+    printf '{"code":"E0101","kind":"unexpected_token","severity":"error","file":"%s","line":2,"col":12,"message":"expected an expression, found )"}\n' "$1"
+}
+
 case $1 in
     build)
         case $(basename "$2") in
@@ -19,12 +23,16 @@ case $1 in
         esac
         ;;
     check)
-        case $(basename "$3") in
-            undeclared_effect.otk)
-                printf '%s\n' '{"code":"E0301","kind":"effect_not_declared","severity":"error","file":"undeclared_effect.otk","line":4,"col":5,"message":"main calls \"io.println\"","fix":{"line":3,"insert":"@spec(needs: { io })"}}'
+        case ${3#*/tests/} in
+            check-pass/constant.otk | check-pass/two_modules) exit 0 ;;
+            compile-fail/two_modules)
+                report_unexpected_token "$3/lexer.otk"
                 ;;
-            unexpected_token.otk)
-                printf '%s\n' '{"code":"E0101","kind":"unexpected_token","severity":"error","file":"unexpected_token.otk","line":2,"col":12,"message":"expected an expression, found )"}'
+            compile-fail/undeclared_effect.otk)
+                printf '{"code":"E0301","kind":"effect_not_declared","severity":"error","file":"%s","line":4,"col":5,"message":"main calls \\"io.println\\"","fix":{"line":3,"insert":"@spec(needs: { io })"}}\n' "$3"
+                ;;
+            compile-fail/unexpected_token.otk)
+                report_unexpected_token "$3"
                 ;;
             *) unexpected_input "$@" ;;
         esac

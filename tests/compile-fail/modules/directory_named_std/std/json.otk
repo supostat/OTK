@@ -1,0 +1,3 @@
+pub fn number_in(text: Str) -> i64 {
+    return text.len()
+}

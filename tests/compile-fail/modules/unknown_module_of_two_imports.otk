@@ -1,0 +1,6 @@
+import absent // expect-error: E0201
+import absent.Token
+
+pub fn first(text: Str) -> Token {
+    return absent.tokenize(text)[0].clone()
+}

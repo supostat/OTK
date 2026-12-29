@@ -1,0 +1,5 @@
+import units.meters
+
+pub fn is_flat(size: i64) -> bool {
+    return meters.to_feet(size) == 0
+}

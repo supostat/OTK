@@ -1,0 +1,5 @@
+import parse // expect-error: E0201
+
+pub fn first_kind(text: Str) -> i64 {
+    return parse.first_kind(text)
+}

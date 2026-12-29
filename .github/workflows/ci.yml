@@ -29,6 +29,6 @@ jobs:
       - name: Test the harness
         run: sh tests/harness/self-test.sh
       - name: Run the conformance suite
-        run: sh tests/conformance.sh compiler/target/debug/otk0 tests/compile-fail tests/fmt tests/golden
+        run: sh tests/conformance.sh compiler/target/debug/otk0 tests/compile-fail tests/check-pass tests/fmt tests/golden
       - name: Check the fixed point of the formatter
         run: sh tests/fmt-fixed-point.sh compiler/target/debug/otk0 tests/fmt tests/golden examples
