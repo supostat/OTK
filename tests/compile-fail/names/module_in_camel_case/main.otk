@@ -1,0 +1,5 @@
+import lexerTools
+
+pub fn size_of(text: Str) -> i64 {
+    return lexerTools.width_of(text)
+}

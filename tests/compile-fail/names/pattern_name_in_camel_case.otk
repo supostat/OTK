@@ -1,0 +1,6 @@
+pub fn size_or_zero(size: Option<i64>) -> i64 {
+    return match size {
+        Some(knownSize) => knownSize, // expect-error: E0701
+        None => 0,
+    }
+}

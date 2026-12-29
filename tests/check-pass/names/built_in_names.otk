@@ -1,0 +1,36 @@
+import std.fs
+import std.fs.FsError
+import std.io
+
+pub type Percent = i64 where self >= 0 && self <= 100
+
+pub fn percent_of(size: i64) -> Option<Percent> {
+    return Percent.check(size)
+}
+
+pub fn first_byte(text: Str) -> Option<u8> {
+    if text.len() == 0 {
+        return None
+    }
+    return u8.from(text[0].to_i64())
+}
+
+pub fn empty_text() -> Str {
+    let sizes = Map<Str, i64>.new()
+    if sizes.len() > 0 {
+        panic("a new map is empty")
+    }
+    debug(sizes.len())
+    return Str.new()
+}
+
+@spec(needs: { fs, io })
+pub fn show(path: Str) {
+    match try fs.read_text(path) {
+        Ok(text) => io.println(text),
+        Err(error: FsError) => match error {
+            FsError.NotFound(name) | FsError.Denied(name) => io.println(name),
+            FsError.Other(_) => {},
+        },
+    }
+}

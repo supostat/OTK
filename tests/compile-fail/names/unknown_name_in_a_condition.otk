@@ -1,0 +1,4 @@
+@spec(requires: { size > 0 }) // expect-error: E0205
+pub fn first_byte(text: Str) -> u8 {
+    return text[0]
+}

@@ -1,0 +1,8 @@
+pub struct Token {
+    firstByte: i64, // expect-error: E0701
+    end: i64,
+}
+
+pub fn token_until(end: i64) -> Token {
+    return Token { firstByte: 0, end: end }
+}

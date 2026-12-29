@@ -1,0 +1,4 @@
+@spec(ensures: { result > 0 })
+pub fn size_of(text: Str, result: i64) -> i64 { // expect-error: E0703
+    return text.len() + 1
+}

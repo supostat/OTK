@@ -1,0 +1,61 @@
+import std.fs.FsError
+
+pub struct Counter {
+    count: i64,
+    names: Vec<Str>,
+}
+
+pub fn reset(mut counter: Counter) {
+    counter.count = 0
+}
+
+pub fn replace_first(mut names: Vec<Str>, move name: Str) {
+    names[0] = name
+}
+
+pub fn overwrite(mut size: i64) {
+    size = 0
+}
+
+pub fn ignore(_: i64, _: Str) -> i64 {
+    let _ = 1
+    for _ in 0..3 {}
+    return 2
+}
+
+@spec(
+    requires: { limit > 0 },
+    ensures: {
+        result > old(start),
+        result > step,
+    },
+)
+pub fn advance(start: i64, limit: i64, step: i64) -> i64 {
+    return start + 1
+}
+
+@spec(fails: { FsError })
+pub fn refuse(name: Str) -> i64 {
+    fail FsError.Other("no ${name}")
+}
+
+pub fn label_of(counter: Counter) -> Str {
+    return "${counter.count} names"
+}
+
+pub fn filled(size: i64) -> Vec<i64> {
+    var sizes = Vec<i64>.new()
+    sizes.push(size)
+    return sizes
+}
+
+pub fn position_of_index(index: i64) -> Vec<i64> {
+    var sizes = [0, 0]
+    sizes[index] = 1
+    return sizes
+}
+
+pub fn first_name(counter: Counter) -> Str {
+    let place = 0
+    return counter.names[place].clone()
+}

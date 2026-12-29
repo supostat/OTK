@@ -1,0 +1,6 @@
+pub fn is_known(size: Option<i64>) -> bool {
+    return match size {
+        Some(known) => true, // expect-error: E0703
+        None => false,
+    }
+}

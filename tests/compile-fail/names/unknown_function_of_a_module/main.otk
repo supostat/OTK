@@ -1,0 +1,5 @@
+import lexer
+
+pub fn is_empty(text: Str) -> bool {
+    return lexer.widht_of(text) == 0 // expect-error: E0208
+}

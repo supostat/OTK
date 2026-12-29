@@ -1,0 +1,19 @@
+pub const LARGEST_SIZE: i64 = 10
+
+pub enum TokenKind {
+    Word,
+    Number(i64),
+    Other,
+}
+
+pub struct Token {
+    kind: TokenKind,
+    text: Str,
+}
+
+pub fn kind_of(text: Str) -> TokenKind {
+    return match text.parse_i64() {
+        Some(number) => TokenKind.Number(number),
+        None => TokenKind.Word,
+    }
+}

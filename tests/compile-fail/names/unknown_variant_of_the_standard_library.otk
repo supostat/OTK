@@ -1,0 +1,13 @@
+import std.fs
+import std.fs.FsError
+
+@spec(needs: { fs })
+pub fn is_absent(path: Str) -> bool {
+    return match try fs.read_text(path) {
+        Ok(_) => false,
+        Err(error: FsError) => match error {
+            FsError.Missing(_) => true, // expect-error: E0208
+            _ => false,
+        },
+    }
+}

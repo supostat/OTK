@@ -1,0 +1,12 @@
+pub struct Token {
+    start: i64,
+    end: i64,
+}
+
+fn width(self: Token) -> i64 {
+    return self.end - self.start
+}
+
+pub fn is_empty(token: Token) -> bool {
+    return width(token) == 0 // expect-error: E0205
+}

@@ -1,0 +1,8 @@
+pub enum Shape {
+    Circle,
+    Square,
+}
+
+pub fn default_shape() -> Shape {
+    return Shape.Triangle // expect-error: E0208
+}

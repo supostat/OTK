@@ -1,0 +1,7 @@
+pub struct Token {
+    text: Str,
+}
+
+pub fn token_of(text: Str) -> Token {
+    return Token { txt: text.clone() } // expect-error: E0208
+}

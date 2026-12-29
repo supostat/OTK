@@ -1,0 +1,5 @@
+const MAX_DEPTH: i64 = 64
+
+pub fn half_of_the_depth() -> i64 {
+    return MAX_DEPTH / 2
+}

@@ -1,6 +1,7 @@
 use crate::diagnostic_code::DiagnosticCode;
 use crate::fix::Fix;
 use crate::json_text::json_text;
+use crate::position::Position;
 use crate::source_file::SourceFile;
 
 const SEVERITY: &str = "error";
@@ -30,6 +31,13 @@ impl Diagnostic {
             col: position.column,
             message,
             fix: None,
+        }
+    }
+
+    pub fn position(&self) -> Position {
+        Position {
+            line: self.line,
+            column: self.col,
         }
     }
 

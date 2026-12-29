@@ -1,0 +1,4 @@
+pub struct Token {
+    kind: TokenKind, // expect-error: E0206
+    text: Str,
+}

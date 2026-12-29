@@ -1,0 +1,29 @@
+import parse.lexer
+import parse.lexer.Token
+
+const DOUBLE: i64 = 2
+
+pub struct Line {
+    tokens: Vec<lexer.Token>,
+    first: Option<lexer.TokenKind>,
+}
+
+@spec(fails: { Token })
+pub fn first_kind(text: Str) -> lexer.TokenKind {
+    let kind = lexer.kind_of(text)
+    if text.len() > lexer.LARGEST_SIZE * DOUBLE {
+        fail Token { kind: lexer.TokenKind.Other, text: text.clone() }
+    }
+    return match kind {
+        lexer.TokenKind.Word => lexer.TokenKind.Word,
+        lexer.TokenKind.Number(size) => lexer.TokenKind.Number(size + 1),
+        _ => kind,
+    }
+}
+
+test "the limit of the module is shown" {
+    let line = Line { tokens: [], first: Some(lexer.TokenKind.Word) }
+    assert line.tokens.len() == 0
+    assert line.first.is_some()
+    assert "${lexer.LARGEST_SIZE}" == "10"
+}

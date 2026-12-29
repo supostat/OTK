@@ -1,0 +1,4 @@
+@spec(ensures: { size > old }) // expect-error: E0205
+pub fn grow(mut size: i64) {
+    size = size + 1
+}

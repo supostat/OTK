@@ -1,0 +1,5 @@
+pub struct Token {
+    start: i64,
+    end: i64,
+    start: i64, // expect-error: E0204
+}

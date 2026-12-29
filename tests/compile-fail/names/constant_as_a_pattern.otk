@@ -1,0 +1,8 @@
+const NO_SIZE: i64 = 0
+
+pub fn at_least_one(size: i64) -> i64 {
+    return match size {
+        NO_SIZE => 1, // expect-error: E0205
+        _ => size,
+    }
+}

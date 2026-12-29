@@ -1,0 +1,7 @@
+pub struct User {
+    name: Str,
+}
+
+pub fn greeting_for(user: User) -> Str {
+    return "Hello, ${usr.name}!" // expect-error: E0205
+}

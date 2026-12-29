@@ -1,0 +1,7 @@
+pub struct HTTPServer { // expect-error: E0701
+    port: u32,
+}
+
+pub fn port_of(server: HTTPServer) -> u32 {
+    return server.port
+}

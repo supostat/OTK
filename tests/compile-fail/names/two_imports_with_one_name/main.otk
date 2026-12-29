@@ -1,0 +1,6 @@
+import parse.token
+import scan.token // expect-error: E0204
+
+pub fn width_of(text: Str) -> i64 {
+    return token.width_of(text)
+}

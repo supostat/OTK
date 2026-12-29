@@ -1,0 +1,5 @@
+pub fn double(size: i64) -> i64 {
+    var last = 0 // expect-error: E0703
+    last = size
+    return size * 2
+}

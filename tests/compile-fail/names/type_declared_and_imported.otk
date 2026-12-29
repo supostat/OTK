@@ -1,0 +1,9 @@
+import std.fs.FsError
+
+pub enum FsError { // expect-error: E0204
+    Missing,
+}
+
+pub fn is_known(error: Option<FsError>) -> bool {
+    return error.is_some()
+}

@@ -71,10 +71,20 @@ fn codes_and_kinds_are_permanent() {
             ("E0111", "nesting_too_deep"),
             ("E0112", "compound_assignment"),
             ("E0113", "invalid_pattern_literal"),
+            ("E0114", "interpolated_test_name"),
             ("E0201", "unknown_module"),
             ("E0202", "unknown_imported_type"),
             ("E0203", "import_cycle"),
+            ("E0204", "duplicate_name"),
+            ("E0205", "unknown_name"),
+            ("E0206", "unknown_type"),
             ("E0207", "private_name"),
+            ("E0208", "unknown_member"),
+            ("E0223", "outside_of_loop"),
+            ("E0701", "invalid_name"),
+            ("E0702", "shadowed_name"),
+            ("E0703", "unused_name"),
+            ("E0706", "unreachable_code"),
         ]
     );
 }

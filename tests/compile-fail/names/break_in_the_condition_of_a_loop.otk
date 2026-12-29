@@ -1,0 +1,7 @@
+pub fn count_down(start: i64) -> i64 {
+    var left = start
+    while if left == 0 { break } else { true } { // expect-error: E0223
+        left = left - 1
+    }
+    return left
+}

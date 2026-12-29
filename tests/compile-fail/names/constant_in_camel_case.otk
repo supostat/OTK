@@ -1,0 +1,5 @@
+const maxDepth: i64 = 64 // expect-error: E0701
+
+pub fn is_too_deep(depth: i64) -> bool {
+    return depth > maxDepth
+}

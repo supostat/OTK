@@ -1,0 +1,7 @@
+import std.fs
+import std.fs.FsError // expect-error: E0703
+
+@spec(needs: { fs })
+pub fn is_missing(path: Str) -> bool {
+    return !fs.exists(path)
+}

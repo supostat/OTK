@@ -1,0 +1,6 @@
+pub fn sum_of(size: i64, extra: Option<i64>) -> i64 {
+    return match extra {
+        Some(size) => size, // expect-error: E0702
+        None => size,
+    }
+}

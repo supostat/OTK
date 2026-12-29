@@ -1,0 +1,7 @@
+fn parseExpr(text: Str) -> i64 { // expect-error: E0701
+    return text.len()
+}
+
+pub fn size_of(text: Str) -> i64 {
+    return parseExpr(text) + parseExpr(text.trim())
+}

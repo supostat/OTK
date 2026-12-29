@@ -1,0 +1,3 @@
+pub fn double(textSize: i64) -> i64 { // expect-error: E0701
+    return textSize + textSize
+}

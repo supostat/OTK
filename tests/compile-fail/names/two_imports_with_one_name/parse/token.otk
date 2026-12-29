@@ -1,0 +1,3 @@
+pub fn width_of(text: Str) -> i64 {
+    return text.len()
+}

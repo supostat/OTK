@@ -1,0 +1,8 @@
+pub struct Token {
+    start: i64,
+    end: i64,
+}
+
+pub fn token_from(start: i64, end: i64) -> Token { // expect-error: E0703
+    return Token { start: start, end: 0 }
+}

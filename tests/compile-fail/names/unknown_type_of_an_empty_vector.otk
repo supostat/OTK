@@ -1,0 +1,4 @@
+pub fn count() -> i64 {
+    let tokens = Vec<Token>.new() // expect-error: E0206
+    return tokens.len()
+}

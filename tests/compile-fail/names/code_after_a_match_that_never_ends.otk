@@ -1,0 +1,9 @@
+pub fn size_of(size: Option<i64>) -> i64 {
+    match size {
+        Some(known) => return known,
+        None => {
+            return 0
+        },
+    }
+    return 1 // expect-error: E0706
+}

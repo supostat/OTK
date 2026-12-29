@@ -9,3 +9,4 @@ pub mod module_loader;
 pub mod module_name;
 pub mod module_root;
 pub mod standard_module;
+pub mod standard_type;

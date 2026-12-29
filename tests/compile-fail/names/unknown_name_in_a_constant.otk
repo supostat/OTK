@@ -1,0 +1,5 @@
+const LARGEST_SIZE: i64 = DEFAULT_SIZE * 2 // expect-error: E0205
+
+pub fn is_large(size: i64) -> bool {
+    return size > LARGEST_SIZE
+}

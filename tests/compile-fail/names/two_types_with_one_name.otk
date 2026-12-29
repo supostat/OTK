@@ -1,0 +1,12 @@
+pub struct Shape {
+    sides: i64,
+}
+
+pub enum Shape { // expect-error: E0204
+    Circle,
+    Square,
+}
+
+pub fn shape_with(sides: i64) -> Shape {
+    return Shape { sides: sides }
+}

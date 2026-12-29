@@ -1,0 +1,8 @@
+pub fn double(size: i64) -> i64 {
+    let half = size / 2 // expect-error: E0703
+    return half(size) * 4
+}
+
+fn half(size: i64) -> i64 {
+    return size / 2
+}

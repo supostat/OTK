@@ -1,0 +1,4 @@
+pub fn trimmed(text: Str) -> Str {
+    let text = text.trim() // expect-error: E0702
+    return text
+}

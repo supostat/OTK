@@ -1,0 +1,7 @@
+pub fn size_of(text: Str) -> i64 {
+    return widht_of(text) // expect-error: E0205
+}
+
+fn width_of(text: Str) -> i64 {
+    return text.len()
+}

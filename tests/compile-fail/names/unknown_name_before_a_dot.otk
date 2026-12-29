@@ -1,0 +1,3 @@
+pub fn size_of(text: Str) -> i64 {
+    return txt.len() // expect-error: E0205
+}

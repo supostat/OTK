@@ -9,17 +9,24 @@ use crate::modules::module_graph::ModuleGraph;
 use crate::modules::module_id::ModuleId;
 use crate::modules::module_name::ModuleName;
 use crate::modules::standard_module::{STANDARD_MODULES, standard_module};
+use crate::names::name_check::check_names;
+use crate::names::program_names::ProgramNames;
 use crate::parsed_source::ParsedSource;
 use crate::syntax::declaration_kind::DeclarationKind;
 
 pub fn check_modules(graph: &ModuleGraph) -> Vec<Diagnostic> {
     let cycles = import_cycles(graph);
+    let names = ProgramNames::of(graph);
     let mut diagnostics = Vec::new();
     for (index, module) in graph.modules.iter().enumerate() {
         match &module.parsed {
             Ok(parsed) => {
-                let cycle = cycles.get(&ModuleId(index));
-                check_imports(graph, parsed, cycle, &mut diagnostics);
+                let id = ModuleId(index);
+                let mut found = Vec::new();
+                check_imports(graph, parsed, cycles.get(&id), &mut found);
+                check_names(&names, id, parsed, &mut found);
+                found.sort_by_key(Diagnostic::position);
+                diagnostics.append(&mut found);
             }
             Err(found) => diagnostics.extend_from_slice(found),
         }
@@ -189,7 +196,7 @@ fn standard_library_problem(parsed: &ParsedSource, path: &ImportPath) -> Option<
     let name = path.last();
     let module_name = path.before_last();
     if let Some(module) = standard_module(&module_name.dotted()) {
-        if module.types.contains(&name) {
+        if module.type_named(name).is_some() {
             return None;
         }
         if module.functions.contains(&name) {

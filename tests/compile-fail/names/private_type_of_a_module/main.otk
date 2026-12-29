@@ -1,0 +1,5 @@
+import lexer
+
+pub fn text_of(token: lexer.Token) -> Str { // expect-error: E0207
+    return token.text.clone()
+}

@@ -1,0 +1,9 @@
+import std.fs
+
+@spec(needs: { fs })
+pub fn text_or_nothing(path: Str) -> Str {
+    return match try fs.read_text(path) {
+        Ok(text) => text,
+        Err(_: FileError) => "", // expect-error: E0206
+    }
+}

@@ -1,0 +1,9 @@
+pub fn first_of(sizes: Vec<i64>) -> i64 {
+    var found = 0
+    for size in sizes {
+        found = size
+        break
+        found = 0 // expect-error: E0706
+    }
+    return found
+}

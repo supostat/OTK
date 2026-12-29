@@ -1,0 +1,8 @@
+pub enum ReadError {
+    NotFound,
+    IOError(Str), // expect-error: E0701
+}
+
+pub fn is_known(error: ReadError) -> bool {
+    return error == ReadError.NotFound
+}

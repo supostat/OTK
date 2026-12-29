@@ -1,0 +1,3 @@
+pub fn greeting_for(name: Str) -> Str {
+    return "Hello, ${naem}!" // expect-error: E0205
+}

@@ -1,0 +1,6 @@
+import std.fs
+
+@spec(needs: { fs })
+pub fn is_present(path: Str) -> bool {
+    return fs.exists(path)
+}

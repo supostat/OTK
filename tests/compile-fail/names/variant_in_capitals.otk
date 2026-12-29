@@ -1,0 +1,11 @@
+pub enum Answer {
+    Found(i64),
+    NOT_FOUND, // expect-error: E0701
+}
+
+pub fn position_in(answer: Answer) -> i64 {
+    return match answer {
+        Answer.Found(position) => position,
+        Answer.NOT_FOUND => 0,
+    }
+}

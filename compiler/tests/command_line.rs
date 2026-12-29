@@ -155,7 +155,7 @@ fn check_reports_syntax_errors() {
 
 #[test]
 fn check_of_correct_sources_prints_nothing() {
-    let directory = directory_with("check_success", &[("a.otk", "const A: i64 = 1\n")]);
+    let directory = directory_with("check_success", &[("a.otk", "const LIMIT: i64 = 1\n")]);
     assert_output(&run_in(&directory, &["check", "."]), 0, "", "");
     assert_output(&run_in(&directory, &["check", ".", "--json"]), 0, "", "");
 }

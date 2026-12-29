@@ -1,0 +1,11 @@
+pub enum Shape {
+    Circle(i64),
+    Square(i64),
+}
+
+pub fn width_of(shape: Shape) -> i64 {
+    return match shape {
+        Shape.Circle(radius) => radius * 2,
+        Shape.Square(_) => radius, // expect-error: E0205
+    }
+}

@@ -1,0 +1,5 @@
+import parseTools.lexer
+
+pub fn size_of(text: Str) -> i64 {
+    return lexer.width_of(text)
+}

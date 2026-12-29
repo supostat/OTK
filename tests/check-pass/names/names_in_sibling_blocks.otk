@@ -1,0 +1,54 @@
+fn f(x: i64) -> i64 {
+    let y = x + 1
+    if x > 0 {
+        let z = 1
+        return z
+    } else {
+        let z = 2
+        return y + z
+    }
+}
+
+pub enum Shape {
+    Rectangle(i64, i64),
+    Triangle(i64, i64),
+    Circle(i64),
+}
+
+pub fn area_of(shape: Shape) -> i64 {
+    return match shape {
+        Shape.Rectangle(left, right) => {
+            let area = left * right
+            area
+        },
+        Shape.Triangle(left, right) => {
+            let area = left * right / 2
+            area
+        },
+        Shape.Circle(left) => f(left),
+    }
+}
+
+pub fn largest_side(shape: Shape) -> i64 {
+    return match shape {
+        Shape.Rectangle(left, right) | Shape.Triangle(left, right) => {
+            if left > right { left } else { right }
+        },
+        Shape.Circle(radius) => radius * 2,
+    }
+}
+
+pub fn count_twice(sizes: Vec<i64>) -> i64 {
+    var sum = 0
+    for size in sizes {
+        let half = size / 2
+        sum = sum + half
+    }
+    for size in 0..sum {
+        let half = size / 2
+        sum = sum + half
+    }
+    let half = sum / 2
+    let size = half + 1
+    return size
+}

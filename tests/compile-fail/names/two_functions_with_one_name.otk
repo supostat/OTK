@@ -1,0 +1,7 @@
+pub fn size_of(text: Str) -> i64 {
+    return text.len()
+}
+
+pub fn size_of(words: Vec<Str>) -> i64 { // expect-error: E0204
+    return words.len()
+}

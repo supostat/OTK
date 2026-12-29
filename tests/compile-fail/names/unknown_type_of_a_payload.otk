@@ -1,0 +1,4 @@
+pub enum Shape {
+    Circle(Radius), // expect-error: E0206
+    Square(i64),
+}

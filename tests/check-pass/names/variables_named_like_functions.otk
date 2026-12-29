@@ -1,0 +1,61 @@
+import std.fs
+
+pub struct Token {
+    text: Str,
+}
+
+fn width(text: Str) -> i64 {
+    return text.len()
+}
+
+fn total(sizes: Vec<i64>) -> i64 {
+    var sum = 0
+    for size in sizes {
+        sum = sum + size
+    }
+    return sum
+}
+
+fn known(size: Option<i64>) -> i64 {
+    return match size {
+        Some(known) => known,
+        None => 0,
+    }
+}
+
+fn is_wide(token: Token) -> bool {
+    let width = width(token.text)
+    return width > 10
+}
+
+fn sum_of(total: Option<i64>, sizes: Vec<i64>) -> i64 {
+    return match total {
+        Some(width) => width + total(sizes) + width("more"),
+        None => total(sizes),
+    }
+}
+
+fn grow(result: i64, old: i64) -> i64 {
+    return result + old
+}
+
+@spec(needs: { fs })
+pub fn count_of_files(paths: Vec<Str>) -> i64 {
+    var found = 0
+    for path in paths {
+        if fs.exists(path) {
+            found = found + 1
+        }
+    }
+    let fs = [found]
+    return fs.len() + fs[0]
+}
+
+pub fn use_everything(token: Token, sizes: Vec<i64>) -> i64 {
+    let debug = grow(known(Some(1)), 2)
+    if is_wide(token) {
+        panic("the token is too wide")
+    }
+    debug(debug)
+    return debug + sum_of(None, sizes)
+}

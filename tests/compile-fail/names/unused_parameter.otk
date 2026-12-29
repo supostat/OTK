@@ -1,0 +1,3 @@
+pub fn double(size: i64, limit: i64) -> i64 { // expect-error: E0703
+    return size * 2
+}

@@ -17,6 +17,7 @@ use crate::syntax::test_block::TestBlock;
 use crate::syntax::type_id::TypeId;
 use crate::syntax::variant::Variant;
 use crate::syntax_error::SyntaxError;
+use crate::text_segment::has_interpolation;
 use crate::token_kind::TokenKind;
 
 impl Parser {
@@ -270,14 +271,26 @@ impl Parser {
         specification: Option<Specification>,
     ) -> Result<DeclarationKind, SyntaxError> {
         self.advance();
-        let name = self
-            .expect(source, TokenKind::Text, "the name of the test as a string")?
-            .span;
+        let name = self.expect(source, TokenKind::Text, "the name of the test as a string")?;
+        if has_interpolation(self.lexed.segments_of(name)) {
+            self.errors.push(interpolated_test_name(name.span.start));
+        }
         let body = self.parse_block(source)?;
         Ok(DeclarationKind::Test(TestBlock {
-            name,
+            name: name.span,
             specification,
             body,
         }))
+    }
+}
+
+fn interpolated_test_name(offset: usize) -> SyntaxError {
+    SyntaxError {
+        code: DiagnosticCode::InterpolatedTestName,
+        offset,
+        message: String::from(
+            "the name of a test is fixed text: it holds no interpolation `${...}`",
+        ),
+        fix: None,
     }
 }

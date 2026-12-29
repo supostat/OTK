@@ -1,0 +1,7 @@
+pub fn total(sizes: Vec<i64>) -> i64 {
+    var size = 0
+    for size in sizes { // expect-error: E0702
+        size = size + size
+    }
+    return size
+}

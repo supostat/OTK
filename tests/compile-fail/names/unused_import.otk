@@ -1,0 +1,5 @@
+import std.fs // expect-error: E0703
+
+pub fn size_of(text: Str) -> i64 {
+    return text.len()
+}

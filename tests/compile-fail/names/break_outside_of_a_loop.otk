@@ -1,0 +1,6 @@
+pub fn first_large(sizes: Vec<i64>) -> i64 {
+    if sizes.len() == 0 {
+        break // expect-error: E0223
+    }
+    return sizes[0]
+}

@@ -1,0 +1,3 @@
+pub fn size_of(token: lexer.Token) -> i64 { // expect-error: E0205
+    return token.text.len()
+}

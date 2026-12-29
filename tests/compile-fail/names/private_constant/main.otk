@@ -1,0 +1,5 @@
+import limits
+
+pub fn is_too_deep(depth: i64) -> bool {
+    return depth > limits.MAX_DEPTH // expect-error: E0207
+}

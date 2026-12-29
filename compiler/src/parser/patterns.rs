@@ -8,7 +8,7 @@ use crate::syntax::match_arm::MatchArm;
 use crate::syntax::pattern::Pattern;
 use crate::syntax::pattern_kind::PatternKind;
 use crate::syntax_error::SyntaxError;
-use crate::text_segment::TextSegment;
+use crate::text_segment::has_interpolation;
 use crate::token_kind::TokenKind;
 
 const FLOAT_LITERAL: &str = "a float literal";
@@ -155,12 +155,6 @@ fn reject_literal_that_is_no_pattern(literal: &Literal, offset: usize) -> Result
         }
         _ => Ok(()),
     }
-}
-
-fn has_interpolation(segments: &[TextSegment]) -> bool {
-    segments
-        .iter()
-        .any(|segment| matches!(segment, TextSegment::Path(_)))
 }
 
 fn invalid_pattern_literal(literal: &str, offset: usize) -> SyntaxError {

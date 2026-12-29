@@ -1,0 +1,9 @@
+pub struct Counter {
+    count: i64,
+}
+
+pub fn double(size: i64) -> i64 {
+    var counter = Counter { count: 0 } // expect-error: E0703
+    counter.count = size
+    return size * 2
+}

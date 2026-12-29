@@ -13,6 +13,7 @@ pub mod json_text;
 pub mod lexed_source;
 pub mod lexer;
 pub mod modules;
+pub mod names;
 pub mod parsed_source;
 pub mod parser;
 pub mod position;

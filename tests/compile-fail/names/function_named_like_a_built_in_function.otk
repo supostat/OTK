@@ -1,0 +1,3 @@
+pub fn debug(text: Str) -> i64 { // expect-error: E0204
+    return text.len()
+}

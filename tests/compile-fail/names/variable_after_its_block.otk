@@ -1,0 +1,7 @@
+pub fn larger(left: i64, right: i64) -> i64 {
+    if left > right {
+        let found = left
+        return found
+    }
+    return found + right // expect-error: E0205
+}

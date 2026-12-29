@@ -1,0 +1,6 @@
+import lexer
+import lexer.Token
+
+pub fn is_empty(token: Token) -> bool {
+    return lexer.width(token) == 0 // expect-error: E0208
+}

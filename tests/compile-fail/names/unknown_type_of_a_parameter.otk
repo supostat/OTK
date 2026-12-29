@@ -1,0 +1,3 @@
+pub fn size_of(token: Token) -> i64 { // expect-error: E0206
+    return token.text.len()
+}

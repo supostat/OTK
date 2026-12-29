@@ -1,0 +1,9 @@
+import limits // expect-error: E0703
+
+pub fn total(sizes: Vec<i64>) -> i64 {
+    var limits = 0
+    for size in sizes {
+        limits = limits + size
+    }
+    return limits
+}

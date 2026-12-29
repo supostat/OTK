@@ -1,0 +1,10 @@
+pub fn larger(left: i64, right: i64) -> i64 {
+    if left > right {
+        return left
+    } else if left < right {
+        return right
+    } else {
+        panic("the sizes are equal")
+    }
+    return left // expect-error: E0706
+}

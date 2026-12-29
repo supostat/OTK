@@ -1,0 +1,8 @@
+pub enum color { // expect-error: E0701
+    Red,
+    Green,
+}
+
+pub fn is_red(paint: color) -> bool {
+    return paint == color.Red
+}

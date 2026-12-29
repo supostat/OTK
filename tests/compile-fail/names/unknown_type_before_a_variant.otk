@@ -1,0 +1,8 @@
+pub enum Shape {
+    Circle,
+    Square,
+}
+
+pub fn default_shape() -> Shape {
+    return Shap.Circle // expect-error: E0206
+}

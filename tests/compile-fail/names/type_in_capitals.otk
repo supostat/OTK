@@ -1,0 +1,7 @@
+pub struct IO { // expect-error: E0701
+    text: Str,
+}
+
+pub fn text_of(source: IO) -> Str {
+    return source.text.clone()
+}

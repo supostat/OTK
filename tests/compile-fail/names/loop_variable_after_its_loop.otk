@@ -1,0 +1,7 @@
+pub fn last_of(sizes: Vec<i64>) -> i64 {
+    var sum = 0
+    for size in sizes {
+        sum = sum + size
+    }
+    return sum + size // expect-error: E0205
+}

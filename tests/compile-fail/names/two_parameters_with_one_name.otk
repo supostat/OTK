@@ -1,0 +1,3 @@
+pub fn area_of(size: i64, size: i64) -> i64 { // expect-error: E0702
+    return size * size
+}

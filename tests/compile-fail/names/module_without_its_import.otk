@@ -1,0 +1,4 @@
+@spec(needs: { fs })
+pub fn is_missing(path: Str) -> bool {
+    return !fs.exists(path) // expect-error: E0205
+}

@@ -1,0 +1,5 @@
+import u8
+
+pub fn size_of(text: Str) -> i64 {
+    return u8.width_of(text)
+}

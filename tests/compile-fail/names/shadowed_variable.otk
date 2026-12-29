@@ -1,0 +1,12 @@
+fn f(x: i64) -> i64 {
+    let y = x + 1
+    if y > 0 {
+        let y = 2 // expect-error: E0702
+    }
+    if x > 0 {
+        let z = 1
+    } else {
+        let z = 2
+    }
+    return y
+}

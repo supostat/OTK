@@ -1,0 +1,29 @@
+pub struct Token {
+    text: Str,
+}
+
+pub struct Line {
+    tokens: Vec<Token>,
+}
+
+pub fn width(self: Token) -> i64 {
+    return self.text.len()
+}
+
+pub fn width(self: Line) -> i64 {
+    var sum = 0
+    for token in self.tokens {
+        sum = sum + token.width()
+    }
+    return sum
+}
+
+pub fn width(token: Token, line: Line) -> i64 {
+    return token.width() + line.width()
+}
+
+test "a function has the name of two methods" {
+    let token = Token { text: "a" }
+    let line = Line { tokens: [] }
+    assert width(token, line) == 1
+}

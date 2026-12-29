@@ -1,0 +1,11 @@
+pub enum Shape {
+    Circle,
+    Square,
+}
+
+pub fn sides_of(shape: Shape) -> i64 {
+    return match shape {
+        Shap.Circle => 0, // expect-error: E0206
+        Shape.Square => 4,
+    }
+}

@@ -1,0 +1,5 @@
+pub fn double(size: i64) -> i64 {
+    let doubled = size
+    let doubled = doubled * 2 // expect-error: E0702
+    return doubled
+}

@@ -1,0 +1,8 @@
+pub struct Token {
+    start: i64,
+    end: i64,
+}
+
+pub fn widthOf(self: Token) -> i64 { // expect-error: E0701
+    return self.end - self.start
+}

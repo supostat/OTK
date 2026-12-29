@@ -13,3 +13,9 @@ impl TextSegment {
         }
     }
 }
+
+pub fn has_interpolation(segments: &[TextSegment]) -> bool {
+    segments
+        .iter()
+        .any(|segment| matches!(segment, TextSegment::Path(_)))
+}

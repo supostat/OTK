@@ -1,0 +1,9 @@
+pub enum SizeError {
+    Negative,
+}
+
+@spec(fails: { SizeError })
+pub fn reject(size: i64) -> i64 {
+    fail SizeError.Negative
+    return size // expect-error: E0706
+}

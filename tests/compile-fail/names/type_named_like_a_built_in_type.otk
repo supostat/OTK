@@ -1,0 +1,4 @@
+pub struct Map { // expect-error: E0204
+    width: i64,
+    height: i64,
+}

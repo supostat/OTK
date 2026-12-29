@@ -1,0 +1,4 @@
+pub fn area_of(width: i64, height: i64) -> i64 {
+    let area = width * height
+    return areas // expect-error: E0205
+}

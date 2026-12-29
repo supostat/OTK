@@ -1,0 +1,4 @@
+pub fn next(text: Str) -> i64 {
+    let size = size + text.len() // expect-error: E0205
+    return size
+}

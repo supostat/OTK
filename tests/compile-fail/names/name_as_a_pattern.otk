@@ -1,0 +1,6 @@
+pub fn at_least_one(size: i64) -> i64 {
+    return match size {
+        0 => 1,
+        other => other + other, // expect-error: E0205
+    }
+}

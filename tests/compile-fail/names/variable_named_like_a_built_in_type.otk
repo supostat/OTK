@@ -1,0 +1,4 @@
+pub fn first_byte(text: Str) -> i64 {
+    let u8 = text[0] // expect-error: E0204
+    return u8.to_i64()
+}

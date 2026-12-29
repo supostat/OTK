@@ -1,0 +1,5 @@
+const LIMIT: i64 = 3
+
+test "sizes up to ${LIMIT} are small" { // expect-error: E0114
+    assert 2 < LIMIT
+}

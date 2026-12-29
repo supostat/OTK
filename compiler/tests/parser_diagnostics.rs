@@ -514,6 +514,25 @@ fn literals_that_are_no_patterns_are_named() {
 }
 
 #[test]
+fn an_interpolation_in_the_name_of_a_test_does_not_end_the_declaration() {
+    let text = "test \"a ${b} c\" {\n    x += 1\n    let = 1\n}\n\ntest \"${d}\" {}\n";
+    assert_eq!(
+        places_of(text),
+        [
+            ("E0114", 1, 6),
+            ("E0112", 2, 7),
+            ("E0101", 3, 9),
+            ("E0114", 6, 6),
+        ]
+    );
+    assert_eq!(places_of("test \"a \\${b} c\" {}\n"), []);
+    assert_eq!(
+        message_of("test \"${b}\" {}\n"),
+        "the name of a test is fixed text: it holds no interpolation `${...}`"
+    );
+}
+
+#[test]
 fn documentation_that_belongs_to_nothing_is_misplaced() {
     let cases = [
         ("fn f() {\n    /// a\n    /// b\n    c\n}\n", (2, 5)),

@@ -11,6 +11,17 @@ use otk0_command::{assert_output, run_in};
 use source_directory::directory_with;
 use usage_error::assert_usage_error;
 
+fn module_calling(imports: &[&str]) -> String {
+    let mut lines = String::new();
+    let mut calls = String::new();
+    for import in imports {
+        let (_, name) = import.rsplit_once('.').unwrap_or(("", import));
+        lines.push_str(&format!("import {import}\n"));
+        calls.push_str(&format!("    {name}.f()\n"));
+    }
+    format!("{lines}\npub fn f() {{\n{calls}}}\n")
+}
+
 #[test]
 fn import_errors_are_reported_once_in_their_file() {
     assert_suite_passes(&["tests/compile-fail/modules"]);
@@ -26,9 +37,9 @@ fn a_cycle_is_one_json_line_with_the_way_through_its_modules() {
     let directory = directory_with(
         "cycle_as_json",
         &[
-            ("main.otk", "import shapes.circle\n"),
-            ("shapes/circle.otk", "import shapes.point\n"),
-            ("shapes/point.otk", "import shapes.circle\n"),
+            ("main.otk", &module_calling(&["shapes.circle"])),
+            ("shapes/circle.otk", &module_calling(&["shapes.point"])),
+            ("shapes/point.otk", &module_calling(&["shapes.circle"])),
         ],
     );
     let line = concat!(
@@ -45,11 +56,11 @@ fn cycles_with_different_first_files_are_reported_each_in_its_own() {
     let directory = directory_with(
         "several_cycles",
         &[
-            ("a.otk", "import hub\n"),
-            ("b.otk", "import a\nimport hub\n"),
-            ("c.otk", "import d\n"),
-            ("d.otk", "import c\n"),
-            ("hub.otk", "import a\nimport b\n"),
+            ("a.otk", &module_calling(&["hub"])),
+            ("b.otk", &module_calling(&["a", "hub"])),
+            ("c.otk", &module_calling(&["d"])),
+            ("d.otk", &module_calling(&["c"])),
+            ("hub.otk", &module_calling(&["a", "b"])),
         ],
     );
     let lines = concat!(
@@ -65,11 +76,11 @@ fn the_shortest_of_several_cycles_is_shown() {
     let directory = directory_with(
         "shortest_cycle",
         &[
-            ("a.otk", "import b\nimport c\nimport d\n"),
-            ("b.otk", "import e\n"),
-            ("c.otk", "import a\n"),
-            ("d.otk", "import e\n"),
-            ("e.otk", "import a\n"),
+            ("a.otk", &module_calling(&["b", "c", "d"])),
+            ("b.otk", &module_calling(&["e"])),
+            ("c.otk", &module_calling(&["a"])),
+            ("d.otk", &module_calling(&["e"])),
+            ("e.otk", &module_calling(&["a"])),
         ],
     );
     let line = "./a.otk:2:8: error[E0203] import_cycle: modules import each other: `a -> c -> a`\n";
@@ -116,9 +127,15 @@ fn diagnostics_are_sorted_by_file_and_line() {
     let directory = directory_with(
         "sorted_diagnostics",
         &[
-            ("b.otk", "import absent\nimport c\nimport c.LIMIT\n"),
+            (
+                "b.otk",
+                "import absent\nimport c\nimport c.LIMIT\n\npub fn f() {}\n",
+            ),
             ("b/nested.otk", "import absent\n"),
-            ("c.otk", "import b\n\npub const LIMIT: i64 = 1\n"),
+            (
+                "c.otk",
+                "import b\n\npub const LIMIT: i64 = 1\n\npub fn f() {\n    b.f()\n}\n",
+            ),
             ("a.otk", "#"),
         ],
     );
@@ -138,10 +155,10 @@ fn check_of_a_file_covers_the_modules_it_reaches_and_no_others() {
     let directory = directory_with(
         "reached_modules",
         &[
-            ("main.otk", "import first\n"),
-            ("first.otk", "import nested.second\n"),
+            ("main.otk", &module_calling(&["first"])),
+            ("first.otk", &module_calling(&["nested.second"])),
             ("nested.otk", "import absent\n"),
-            ("nested/second.otk", "import absent\n"),
+            ("nested/second.otk", &module_calling(&["absent"])),
             ("unreached.otk", "import absent\n"),
         ],
     );
@@ -201,8 +218,8 @@ fn a_file_given_with_other_letter_case_is_the_module_on_disk() {
     let directory = directory_with(
         "letter_case_of_the_given_file",
         &[
-            ("main.otk", "import other\n"),
-            ("other.otk", "import main\n"),
+            ("main.otk", &module_calling(&["other"])),
+            ("other.otk", &module_calling(&["main"])),
         ],
     );
     if !directory.join("MAIN.otk").exists() {

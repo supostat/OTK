@@ -1,0 +1,45 @@
+const X1: i64 = 10
+
+pub struct Io {
+    text: Str,
+}
+
+pub struct HttpServer {
+    port: u32,
+}
+
+pub enum Utf8 {
+    A,
+    Ascii(u8),
+    Bytes2(u8, u8),
+}
+
+pub enum Bracket {
+    LParen,
+    RParen,
+}
+
+pub type T = i64 where self >= 0
+
+pub fn length_of(source: Io) -> i64 {
+    return source.text.len()
+}
+
+pub fn port_of(server: HttpServer) -> u32 {
+    return server.port
+}
+
+pub fn is_ascii(character: Utf8) -> bool {
+    return match character {
+        Utf8.A | Utf8.Ascii(_) => true,
+        Utf8.Bytes2(_, _) => false,
+    }
+}
+
+pub fn size_or_limit(size: T) -> i64 {
+    let _scratch = size.raw()
+    if _scratch > X1 {
+        return X1
+    }
+    return _scratch
+}

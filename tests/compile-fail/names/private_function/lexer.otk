@@ -1,0 +1,7 @@
+fn width_of(text: Str) -> i64 {
+    return text.len()
+}
+
+pub fn count_of_bytes(text: Str) -> i64 {
+    return width_of(text)
+}

@@ -1,0 +1,12 @@
+pub fn count_up(start: i64) -> i64 {
+    var size = start
+    while true {
+        for step in 0..10 {
+            if step == size {
+                break
+            }
+            size = size + 1
+        }
+    }
+    return size // expect-error: E0706
+}

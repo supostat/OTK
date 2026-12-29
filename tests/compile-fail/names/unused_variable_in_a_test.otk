@@ -1,0 +1,4 @@
+test "a sum is found" {
+    let sum = 1 + 1 // expect-error: E0703
+    assert 1 + 1 == 2
+}
