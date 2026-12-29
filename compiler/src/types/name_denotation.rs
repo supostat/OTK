@@ -11,6 +11,7 @@ use crate::syntax::expression_id::ExpressionId;
 use crate::syntax::expression_kind::ExpressionKind;
 use crate::types::built_in_function::BuiltInFunction;
 use crate::types::built_in_functions::built_in_function;
+use crate::types::callee::Callee;
 use crate::types::checked_type::CheckedType;
 use crate::types::checked_type_id::CheckedTypeId;
 use crate::types::declaration_check::{check_argument_count, check_type_reference};
@@ -21,6 +22,7 @@ use crate::types::expected::Expected;
 use crate::types::expression_check::check_value;
 use crate::types::function_types::FunctionTypes;
 use crate::types::generic_function::GenericFunction;
+use crate::types::marked_type::type_with_the_method;
 use crate::types::member_access::MemberAccess;
 use crate::types::member_denotation::denotation_of_member;
 use crate::types::member_use::MemberUse;
@@ -48,7 +50,12 @@ pub fn denotation_of(
             denotation_of_name(check, types, names, parsed.source.text_of(expression.span))
         }
         ExpressionKind::Member { object, name } => {
-            let object_denotation = denotation_of_object(check, types, names, parsed, *object);
+            let mut object_denotation = denotation_of_object(check, types, names, parsed, *object);
+            if let Denotation::Value(found) = object_denotation {
+                let method = parsed.source.text_of(*name);
+                let meant = type_with_the_method(check, types, parsed, *object, found, method);
+                object_denotation = Denotation::Value(meant.unwrap_or(found));
+            }
             let access = MemberAccess {
                 name: *name,
                 member_use,
@@ -229,7 +236,8 @@ fn denotation_of_declaration(
     match types.declared.declaration(id) {
         DeclarationTypes::Constant(declared_type) => Denotation::Value(*declared_type),
         DeclarationTypes::Function(function) => {
-            Denotation::Callable(signature_of(&names.declared(id).name, function, 0))
+            let name = &names.declared(id).name;
+            Denotation::Callable(signature_of(name, Callee::Declared(id), function, 0))
         }
         DeclarationTypes::Structure(_)
         | DeclarationTypes::Enumeration(_)
@@ -237,7 +245,12 @@ fn denotation_of_declaration(
     }
 }
 
-pub fn signature_of(name: &str, function: &FunctionTypes, first_parameter: usize) -> Signature {
+pub fn signature_of(
+    name: &str,
+    callee: Callee,
+    function: &FunctionTypes,
+    first_parameter: usize,
+) -> Signature {
     let mut parameter_names = Vec::new();
     let mut parameter_types = Vec::new();
     for parameter in &function.parameters[first_parameter..] {
@@ -246,6 +259,7 @@ pub fn signature_of(name: &str, function: &FunctionTypes, first_parameter: usize
     }
     Signature {
         kind: SignatureKind::Function,
+        callee,
         name: String::from(name),
         parameters: SignatureParameter::of_function(parameter_names, parameter_types),
         result: function.result.unwrap_or(TypeArena::NOTHING),
@@ -345,6 +359,7 @@ pub fn signature_of_built_in(
     };
     Signature {
         kind: SignatureKind::Function,
+        callee: Callee::WithoutBody,
         name: String::from(generic.function.name),
         parameters: SignatureParameter::of_function(parameter_names, parameter_types),
         result,

@@ -1,0 +1,19 @@
+pub enum StackError {
+    Empty,
+}
+
+pub struct Stack {
+    sizes: Vec<i64>,
+}
+
+@spec(fails: { StackError })
+pub fn top(self: Stack) -> i64 {
+    if self.sizes.is_empty() {
+        fail StackError.Empty
+    }
+    return self.sizes[self.sizes.len() - 1]
+}
+
+pub fn next(stack: Stack) -> i64 {
+    return stack.top() + 1 // expect-error: E0402
+}

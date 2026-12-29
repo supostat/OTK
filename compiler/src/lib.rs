@@ -8,6 +8,7 @@ pub mod diagnostic_code;
 pub mod directory_listing;
 pub mod dump_child;
 pub mod dump_node;
+pub mod effects;
 pub mod fix;
 pub mod formatter;
 pub mod integer_literal;

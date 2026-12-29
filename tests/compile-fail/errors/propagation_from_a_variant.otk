@@ -1,0 +1,7 @@
+pub enum Shape {
+    Circle(i64),
+}
+
+pub fn circle(size: i64) -> Shape {
+    return Shape.Circle(size)? // expect-error: E0404
+}

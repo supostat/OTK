@@ -1,0 +1,6 @@
+import std.fs
+
+@spec(needs: { fs })
+pub fn save(path: Str) {
+    fs.write_text(path, "text") // expect-error: E0402
+}

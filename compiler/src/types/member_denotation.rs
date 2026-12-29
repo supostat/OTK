@@ -7,6 +7,7 @@ use crate::types::built_in_operation::BuiltInOperation;
 use crate::types::built_in_operations::{
     TRY_OPERATIONS, USER_TYPE_OPERATIONS, operation_named, operation_of_type,
 };
+use crate::types::callee::Callee;
 use crate::types::checked_type::CheckedType;
 use crate::types::checked_type_id::CheckedTypeId;
 use crate::types::declaration_types::DeclarationTypes;
@@ -111,6 +112,7 @@ fn denotation_of_member_of_declared_type(
     let owner_text = type_text(&types.declared.arena, names, owner);
     Denotation::Callable(Signature {
         kind: SignatureKind::Variant,
+        callee: Callee::WithoutBody,
         name: format!("{owner_text}.{name}"),
         parameters: SignatureParameter::without_names(payload),
         result: owner,
@@ -133,6 +135,7 @@ fn signature_without_errors(
 ) -> Signature {
     Signature {
         kind: SignatureKind::Function,
+        callee: Callee::WithoutBody,
         name: String::from(name),
         parameters: SignatureParameter::without_names(parameters),
         result,
@@ -247,7 +250,8 @@ fn declared_method(
     check.add_call_of(method);
     match types.declared.declaration(method) {
         DeclarationTypes::Function(function) => {
-            Denotation::Callable(signature_of(name, function, 1))
+            let callee = Callee::Declared(method);
+            Denotation::Callable(signature_of(name, callee, function, 1))
         }
         _ => Denotation::Unknown,
     }

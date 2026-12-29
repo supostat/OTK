@@ -1,0 +1,4 @@
+pub fn number_in(text: Str) -> i64 {
+    let number: i64 = text.trim().parse_i64()? // expect-error: E0404
+    return number + 1
+}

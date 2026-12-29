@@ -1,0 +1,7 @@
+pub struct Line {
+    size: Option<i64>,
+}
+
+pub fn size_of(line: Line) -> i64 {
+    return line.size? // expect-error: E0405
+}

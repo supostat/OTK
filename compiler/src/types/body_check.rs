@@ -2,8 +2,10 @@ use std::collections::BTreeSet;
 use std::mem;
 
 use crate::diagnostic_code::DiagnosticCode;
+use crate::effects::declaration_facts::DeclarationFacts;
 use crate::modules::module_id::ModuleId;
 use crate::modules::module_report::ModuleReport;
+use crate::names::declaration_id::DeclarationId;
 use crate::names::program_names::ProgramNames;
 use crate::parsed_source::ParsedSource;
 use crate::syntax::condition_set::ConditionSet;
@@ -34,9 +36,10 @@ pub fn check_bodies(
     parsed: &ParsedSource,
     loops_with_break: BTreeSet<StatementId>,
     report: &mut ModuleReport,
-) {
+) -> Vec<DeclarationFacts> {
     let mut check = TypeCheck::of_module(module, loops_with_break);
     let mut calls = FunctionCalls::between(names.module(module).declared.len());
+    let mut facts = Vec::new();
     let mut next_named = 0;
     for (index, declaration) in parsed.tree.declarations.iter().enumerate() {
         match &declaration.kind {
@@ -65,12 +68,24 @@ pub fn check_bodies(
         } else {
             calls.add_calls_from_outside(called);
         }
+        let mut id = None;
         if declaration.kind.name().is_some() {
+            id = Some(DeclarationId {
+                module,
+                index: next_named,
+            });
             next_named += 1;
         }
+        facts.push(DeclarationFacts {
+            module,
+            position: index,
+            id,
+            body: mem::take(&mut check.facts),
+        });
     }
     let unused = calls.unused_functions(names.module(module), &parsed.source);
     report.add_unused_names_of_module(unused);
+    facts
 }
 
 fn check_constant(
@@ -99,7 +114,9 @@ fn check_predicate(
     let base = base_of_refinement(arena, names, check.module, parsed, refinement);
     let first_local = check.locals.count();
     check.locals.declare("self", base);
+    check.is_in_condition = true;
     check_condition(check, types, names, parsed, refinement.predicate);
+    check.is_in_condition = false;
     check.locals.close_from(first_local);
 }
 
@@ -159,10 +176,12 @@ fn check_specification(
     let Some(specification) = specification else {
         return;
     };
+    check.is_in_condition = true;
     check_conditions(check, types, names, parsed, specification.requires.as_ref());
     check.is_in_ensures = true;
     check_conditions(check, types, names, parsed, specification.ensures.as_ref());
     check.is_in_ensures = false;
+    check.is_in_condition = false;
 }
 
 fn check_conditions(

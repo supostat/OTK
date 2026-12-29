@@ -1,0 +1,14 @@
+pub enum SizeError {
+    TooLarge,
+}
+
+fn double(size: i64) -> i64 {
+    return size * 2
+}
+
+pub fn double_or_zero(size: i64) -> i64 {
+    return match try double(size) { // expect-error: E0404
+        Ok(doubled) => doubled,
+        Err(_: SizeError) => 0,
+    }
+}

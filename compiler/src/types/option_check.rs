@@ -8,6 +8,7 @@ use crate::syntax::argument::Argument;
 use crate::syntax::expression_id::ExpressionId;
 use crate::syntax::expression_kind::ExpressionKind;
 use crate::types::argument_names::check_argument_without_a_name;
+use crate::types::callee::Callee;
 use crate::types::checked_type::CheckedType;
 use crate::types::checked_type_id::CheckedTypeId;
 use crate::types::denoted_value::wrong_count_message;
@@ -50,6 +51,7 @@ pub fn type_of_option(
     if arguments.is_some() != has_value || given.len() != taken {
         let signature = Signature {
             kind: SignatureKind::Variant,
+            callee: Callee::WithoutBody,
             name: String::from(variant),
             parameters: SignatureParameter::without_names(vec![TypeArena::UNKNOWN; taken]),
             result: TypeArena::UNKNOWN,

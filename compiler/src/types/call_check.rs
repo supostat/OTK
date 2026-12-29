@@ -1,4 +1,9 @@
+use std::mem;
+
 use crate::diagnostic_code::DiagnosticCode;
+use crate::effects::call_mark::CallMark;
+use crate::effects::misplaced_mark::MisplacedMark;
+use crate::effects::recorded_call::RecordedCall;
 use crate::names::program_names::ProgramNames;
 use crate::parsed_source::ParsedSource;
 use crate::span::Span;
@@ -9,6 +14,7 @@ use crate::types::argument_names::{
     check_argument_names, check_argument_without_a_name, count_before_a_wrong_name,
 };
 use crate::types::call_types::CallTypes;
+use crate::types::checked_type::CheckedType;
 use crate::types::checked_type_id::CheckedTypeId;
 use crate::types::control_flow::never_returns;
 use crate::types::denotation::Denotation;
@@ -30,7 +36,7 @@ use crate::types::type_text::type_text;
 
 const VALUE_BEFORE_THE_CALL: &str = "old";
 
-pub fn check_call(
+fn check_call(
     check: &mut TypeCheck,
     types: &mut ProgramTypes,
     names: &ProgramNames,
@@ -52,15 +58,11 @@ pub fn check_call(
     match denotation_of_callee(check, types, names, parsed, callee) {
         Denotation::Callable(signature) => {
             check_arguments(check, types, names, parsed, &signature, name, arguments);
-            let result = if never_returns(parsed, callee) {
-                TypeArena::NEVER
-            } else {
-                signature.result
-            };
-            CallTypes {
-                result,
-                fails: signature.fails,
+            let mut call = CallTypes::of_signature(signature);
+            if never_returns(parsed, callee) {
+                call.result = TypeArena::NEVER;
             }
+            call
         }
         Denotation::Generic(generic) => {
             check_generic_call(check, types, names, parsed, generic, name, arguments)
@@ -75,7 +77,7 @@ pub fn check_call(
                     message,
                 );
             }
-            CallTypes::without_errors(TypeArena::UNKNOWN)
+            CallTypes::of_unknown_callee()
         }
     }
 }
@@ -107,21 +109,48 @@ fn not_callable_message(
     Some(format!("{called} {kind}, and only a function is called"))
 }
 
+pub fn type_of_bare_call(
+    check: &mut TypeCheck,
+    types: &mut ProgramTypes,
+    names: &ProgramNames,
+    parsed: &ParsedSource,
+    callee: ExpressionId,
+    arguments: &[Argument],
+    expected: Expected,
+) -> CheckedTypeId {
+    let call = check_call(check, types, names, parsed, callee, arguments, expected);
+    record_call(check, callee, &call, None);
+    call.result
+}
+
 pub fn type_of_propagated_call(
     check: &mut TypeCheck,
     types: &mut ProgramTypes,
     names: &ProgramNames,
     parsed: &ParsedSource,
     propagated: ExpressionId,
+    mark: CallMark,
+    expected: Expected,
 ) -> CheckedTypeId {
-    let ExpressionKind::Call {
-        callee, arguments, ..
-    } = &parsed.tree.expression(propagated).kind
-    else {
-        return check_value(check, types, names, parsed, propagated);
+    let Some(call) = check_marked_call(check, types, names, parsed, propagated, mark) else {
+        return TypeArena::UNKNOWN;
     };
-    let expected = Expected::Value;
-    check_call(check, types, names, parsed, *callee, arguments, expected).result
+    let arena = &types.declared.arena;
+    match arena.checked_type(call.result) {
+        CheckedType::Option(element) if call.fails.is_empty() && !is_option(arena, expected) => {
+            element
+        }
+        _ => call.result,
+    }
+}
+
+fn is_option(arena: &TypeArena, expected: Expected) -> bool {
+    match expected {
+        Expected::Type(expected) => {
+            matches!(arena.checked_type(expected), CheckedType::Option(_))
+        }
+        Expected::Value | Expected::Discarded => false,
+    }
 }
 
 pub fn type_of_attempt(
@@ -130,20 +159,70 @@ pub fn type_of_attempt(
     names: &ProgramNames,
     parsed: &ParsedSource,
     attempted: ExpressionId,
+    mark: CallMark,
+    expected: Expected,
 ) -> CheckedTypeId {
+    let Some(call) = check_marked_call(check, types, names, parsed, attempted, mark) else {
+        return TypeArena::UNKNOWN;
+    };
+    let has_a_needless_mark = call.fails.is_empty();
+    let is_result_expected =
+        matches!(expected, Expected::Type(_)) && expected != Expected::ANYTHING;
+    if call.result == TypeArena::UNKNOWN || has_a_needless_mark && is_result_expected {
+        return call.result;
+    }
+    types.declared.arena.add_outcome(call.result, call.fails)
+}
+
+fn check_marked_call(
+    check: &mut TypeCheck,
+    types: &mut ProgramTypes,
+    names: &ProgramNames,
+    parsed: &ParsedSource,
+    operand: ExpressionId,
+    mark: CallMark,
+) -> Option<CallTypes> {
+    let expression = parsed.tree.expression(operand);
     let ExpressionKind::Call {
         callee, arguments, ..
-    } = &parsed.tree.expression(attempted).kind
+    } = &expression.kind
     else {
-        check_value(check, types, names, parsed, attempted);
-        return TypeArena::UNKNOWN;
+        let is_under_another = mem::replace(&mut check.is_under_a_misplaced_mark, true);
+        let found = check_expression(check, types, names, parsed, operand, Expected::ANYTHING);
+        check.is_under_a_misplaced_mark = is_under_another;
+        let is_name = matches!(
+            expression.kind,
+            ExpressionKind::Name | ExpressionKind::Member { .. }
+        );
+        if !is_name || found != TypeArena::UNKNOWN {
+            check.facts.misplaced_marks.push(MisplacedMark {
+                mark,
+                operand: expression.span,
+            });
+        }
+        return None;
     };
     let expected = Expected::Value;
     let call = check_call(check, types, names, parsed, *callee, arguments, expected);
-    if call.result == TypeArena::UNKNOWN {
-        return TypeArena::UNKNOWN;
-    }
-    types.declared.arena.add_outcome(call.result, call.fails)
+    record_call(check, *callee, &call, Some(mark));
+    Some(call)
+}
+
+fn record_call(
+    check: &mut TypeCheck,
+    written_callee: ExpressionId,
+    call: &CallTypes,
+    mark: Option<CallMark>,
+) {
+    check.facts.calls.push(RecordedCall {
+        callee: call.callee,
+        written_callee,
+        result: call.result,
+        fails: call.fails.clone(),
+        mark,
+        is_in_condition: check.is_in_condition,
+        is_under_a_misplaced_mark: check.is_under_a_misplaced_mark,
+    });
 }
 
 fn type_of_old_value(
@@ -241,7 +320,7 @@ fn check_generic_call(
     let Some(deciding) = deciding else {
         let signature = signature_of_built_in(types, generic, &[TypeArena::UNKNOWN]);
         check_arguments(check, types, names, parsed, &signature, name, arguments);
-        return CallTypes::without_errors(signature.result);
+        return CallTypes::of_signature(signature);
     };
     let value = arguments[deciding].value;
     let mut found = check_value(check, types, names, parsed, value);
@@ -266,10 +345,7 @@ fn check_generic_call(
             check_expression(check, types, names, parsed, argument.value, expected);
         }
     }
-    CallTypes {
-        result: signature.result,
-        fails: signature.fails,
-    }
+    CallTypes::of_signature(signature)
 }
 
 fn deciding_argument(

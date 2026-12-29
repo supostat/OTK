@@ -1218,7 +1218,15 @@ fn a_match_on_a_call_without_errors_may_have_an_arm_for_an_error() {
             "\npub fn {name}() -> i64 {{\n    return match try size() {{\n        {arms},\n    }}\n}}\n"
         ));
     }
-    assert_check("match_on_a_call_without_errors", &text, "");
+    assert_check(
+        "match_on_a_call_without_errors",
+        &text,
+        concat!(
+            "main.otk:10:18: error[E0404] call_cannot_fail: `size` cannot fail: remove the `try`\n",
+            "main.otk:17:18: error[E0404] call_cannot_fail: `size` cannot fail: remove the `try`\n",
+            "main.otk:24:18: error[E0404] call_cannot_fail: `size` cannot fail: remove the `try`\n",
+        ),
+    );
 }
 
 #[test]

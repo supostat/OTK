@@ -2,6 +2,7 @@ use std::collections::BTreeSet;
 
 use crate::diagnostic::Diagnostic;
 use crate::diagnostic_code::DiagnosticCode;
+use crate::effects::fact_check::check_facts;
 use crate::modules::import_cycles::import_cycles;
 use crate::modules::import_path::ImportPath;
 use crate::modules::import_target::ImportTarget;
@@ -22,27 +23,33 @@ pub fn check_modules(graph: &ModuleGraph) -> Vec<Diagnostic> {
     let cycles = import_cycles(graph);
     let names = ProgramNames::of(graph);
     let mut types = ProgramTypes::of(graph, &names);
-    let mut diagnostics = Vec::new();
+    let mut reports = Vec::new();
+    let mut facts = Vec::new();
     for (index, module) in graph.modules.iter().enumerate() {
+        let mut report = ModuleReport::default();
         match &module.parsed {
             Ok(parsed) => {
                 let id = ModuleId(index);
-                let mut report = ModuleReport::default();
                 report.add_errors(import_errors(graph, parsed, cycles.get(&id)));
                 let loops_with_break = check_names(&names, id, parsed, &mut report);
                 check_declared_types(&mut types, &names, id, parsed, &mut report);
-                check_bodies(
+                facts.extend(check_bodies(
                     &mut types,
                     &names,
                     id,
                     parsed,
                     loops_with_break,
                     &mut report,
-                );
-                diagnostics.extend(report.into_diagnostics());
+                ));
             }
-            Err(found) => diagnostics.extend_from_slice(found),
+            Err(found) => report.add_errors(found.clone()),
         }
+        reports.push(report);
+    }
+    check_facts(graph, &names, &types, &facts, &mut reports);
+    let mut diagnostics = Vec::new();
+    for report in reports {
+        diagnostics.extend(report.into_diagnostics());
     }
     diagnostics
 }

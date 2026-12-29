@@ -1,5 +1,8 @@
 use crate::built_in_type::BuiltInType;
 use crate::diagnostic_code::DiagnosticCode;
+use crate::effects::call_mark::CallMark;
+use crate::effects::mark_kind::MarkKind;
+use crate::effects::recorded_failure::RecordedFailure;
 use crate::integer_type::IntegerType;
 use crate::names::program_names::ProgramNames;
 use crate::parsed_source::ParsedSource;
@@ -8,7 +11,7 @@ use crate::syntax::binary_operator::BinaryOperator;
 use crate::syntax::expression_id::ExpressionId;
 use crate::syntax::expression_kind::ExpressionKind;
 use crate::types::branch_check::{type_of_if, type_of_match};
-use crate::types::call_check::{check_call, type_of_attempt, type_of_propagated_call};
+use crate::types::call_check::{type_of_attempt, type_of_bare_call, type_of_propagated_call};
 use crate::types::checked_type::CheckedType;
 use crate::types::checked_type_id::CheckedTypeId;
 use crate::types::denoted_value::value_of_denotation;
@@ -121,7 +124,7 @@ fn type_of_expression(
         }
         ExpressionKind::Call {
             callee, arguments, ..
-        } => check_call(check, types, names, parsed, *callee, arguments, expected).result,
+        } => type_of_bare_call(check, types, names, parsed, *callee, arguments, expected),
         ExpressionKind::Index { collection, index } => {
             let element_use = ElementUse::Read;
             type_of_element(
@@ -135,9 +138,19 @@ fn type_of_expression(
             )
         }
         ExpressionKind::Propagate(inner) => {
-            type_of_propagated_call(check, types, names, parsed, *inner)
+            let mark = CallMark {
+                kind: MarkKind::Propagation,
+                offset: span.end - 1,
+            };
+            type_of_propagated_call(check, types, names, parsed, *inner, mark, expected)
         }
-        ExpressionKind::Try(inner) => type_of_attempt(check, types, names, parsed, *inner),
+        ExpressionKind::Try(inner) => {
+            let mark = CallMark {
+                kind: MarkKind::Try,
+                offset: span.start,
+            };
+            type_of_attempt(check, types, names, parsed, *inner, mark, expected)
+        }
         ExpressionKind::If { .. } => type_of_if(check, types, names, parsed, id, expected),
         ExpressionKind::Match { .. } => type_of_match(check, types, names, parsed, id, expected),
         ExpressionKind::Return(returned) => {
@@ -145,7 +158,12 @@ fn type_of_expression(
             TypeArena::NEVER
         }
         ExpressionKind::Fail(error) => {
-            check_value(check, types, names, parsed, *error);
+            let failure = RecordedFailure {
+                offset: span.start,
+                error: check_value(check, types, names, parsed, *error),
+                is_in_condition: check.is_in_condition,
+            };
+            check.facts.failures.push(failure);
             TypeArena::NEVER
         }
         ExpressionKind::Break | ExpressionKind::Continue => TypeArena::NEVER,

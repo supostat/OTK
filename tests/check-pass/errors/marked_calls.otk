@@ -1,0 +1,143 @@
+import std.fs
+import std.fs.FsError
+
+pub enum SizeError {
+    Negative,
+    TooLarge(i64),
+}
+
+pub struct Place {
+    line: i64,
+    column: i64,
+}
+
+type Even = i64 where match try checked(self) {
+    Ok(size) => size % 2 == 0,
+    Err(_: SizeError) => false,
+}
+
+@spec(fails: { SizeError })
+pub fn checked(size: i64) -> i64 {
+    if size < 0 {
+        fail SizeError.Negative
+    }
+    if size > 1000 {
+        fail SizeError.TooLarge(size)
+    }
+    return size
+}
+
+@spec(fails: { SizeError })
+fn is_small(size: i64) -> bool {
+    return checked(size)? < 10
+}
+
+@spec(fails: { SizeError })
+fn sizes_below(size: i64) -> Vec<i64> {
+    return [checked(size)? - 1, 0]
+}
+
+@spec(fails: { SizeError })
+fn require(size: i64) {
+    let _ = checked(size)?
+}
+
+@spec(fails: { SizeError })
+pub fn half(self: Place) -> i64 {
+    return checked(self.line)? / 2
+}
+
+fn area(width: i64, height: i64, depth: i64) -> i64 {
+    return width * height * depth
+}
+
+@spec(fails: { SizeError })
+pub fn in_statements(size: i64) -> i64 {
+    let first = checked(size)?
+    var second: i64 = checked(first)?
+    second = checked(second)? + 1
+    require(second)?
+    var sizes = sizes_below(size)?
+    sizes[checked(0)?] = checked(size)?
+    while !is_small(second)? {
+        second = second / 2
+    }
+    for item in sizes_below(second)? {
+        second = second + item
+    }
+    for item in checked(0)?..checked(size)? {
+        second = second + item
+    }
+    assert is_small(second)?
+    second = second + sizes[0]
+    if is_small(first)? {
+        return checked(second)?
+    } else if is_small(second)? && !is_small(size)? {
+        return -checked(second)?
+    }
+    return (checked(second)?)
+}
+
+@spec(fails: { SizeError })
+pub fn in_expressions(size: i64, place: Place) -> i64 {
+    let made = Place { line: checked(size)?, column: 1 }
+    let sizes = [checked(1)?, checked(2)?]
+    let found = Some(checked(size)?)
+    let reason = SizeError.TooLarge(checked(size)?)
+    let volume = area(checked(1)?, height: checked(2)?, depth: checked(checked(3)?)?)
+    let element = sizes[checked(0)?] + sizes_below(size)?[1] + sizes_below(size)?.len()
+    let chosen = if is_small(size)? { checked(size)? } else { place.half()? }
+    let matched = match checked(size)? {
+        0 => checked(1)?,
+        _ => {
+            require(size)?
+            checked(2)?
+        },
+    }
+    if reason == SizeError.Negative || found.is_none() {
+        fail SizeError.TooLarge(checked(size)?)
+    }
+    return made.line + volume + element + chosen + matched
+}
+
+@spec(
+    requires: {
+        size > 0,
+        match try checked(size) {
+            Ok(_) => true,
+            Err(_: SizeError) => false,
+        },
+    },
+    ensures: { (try checked(result)).is_ok() },
+)
+pub fn with_try(size: i64) -> i64 {
+    let outcome = try checked(size)
+    debug(try require(size))
+    if (try checked(size + 1)).is_err() {
+        return outcome.unwrap()
+    }
+    match try require(size) {
+        Ok(_) => {},
+        Err(reason: SizeError) => debug(reason),
+    }
+    return match try checked(size) {
+        Ok(found) => found,
+        Err(_: SizeError) => 0,
+    }
+}
+
+@spec(needs: { fs })
+pub fn with_errors_of_the_library(path: Str) -> i64 {
+    let _ = try fs.write_text(path, "text")
+    return match try fs.read_text(path) {
+        Ok(text) => text.len(),
+        Err(_: FsError) => 0,
+    }
+}
+
+test "an even size is found" {
+    let size = Even.check(checked(10)?)
+    require(4)?
+    assert size.is_some()
+    assert checked(4)? == 4
+}

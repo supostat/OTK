@@ -9,6 +9,7 @@ use crate::syntax::binding::Binding;
 use crate::syntax::pattern::Pattern;
 use crate::syntax::pattern_kind::PatternKind;
 use crate::types::bound_name::BoundName;
+use crate::types::callee::Callee;
 use crate::types::checked_pattern::CheckedPattern;
 use crate::types::checked_type::CheckedType;
 use crate::types::checked_type_id::CheckedTypeId;
@@ -187,6 +188,7 @@ fn built_in_variant(
     if is_fitting {
         return Some(Signature {
             kind: SignatureKind::Variant,
+            callee: Callee::WithoutBody,
             name: String::from(name),
             parameters: SignatureParameter::without_names(payload),
             result: subject,
@@ -232,6 +234,7 @@ fn variant_of_enumeration(
     let owner_text = type_text(&types.declared.arena, names, owner);
     Some(Signature {
         kind: SignatureKind::Variant,
+        callee: Callee::WithoutBody,
         name: format!("{owner_text}.{variant}"),
         parameters: SignatureParameter::without_names(payload),
         result: owner,
@@ -291,8 +294,11 @@ fn check_type_of_error(
         return;
     };
     let errors = arena.error_set(errors);
+    let name = parsed.source.text_of(binding.name);
+    if errors.is_empty() && (binding.declared_type.is_some() || name == DISCARD) {
+        return;
+    }
     let Some(reference) = binding.declared_type else {
-        let name = parsed.source.text_of(binding.name);
         let mut message = format!("the type of the error is missing: write `Err({name}: Type)`");
         if !errors.is_empty() && !errors.contains(&TypeArena::UNKNOWN) {
             let given = error_texts(types, names, errors);
@@ -307,7 +313,7 @@ fn check_type_of_error(
         return;
     };
     let is_known = declared != TypeArena::UNKNOWN && !errors.contains(&TypeArena::UNKNOWN);
-    if !is_known || errors.is_empty() || errors.contains(&declared) {
+    if !is_known || errors.contains(&declared) {
         return;
     }
     check.report(

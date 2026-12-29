@@ -1,0 +1,11 @@
+import std.fs
+import std.fs.FsError
+
+@spec(
+    needs: { fs },
+    fails: { FsError },
+)
+pub fn text_of(path: Str) -> Str {
+    let found = try fs.read_text(path)? // expect-error: E0405
+    return found.unwrap()
+}

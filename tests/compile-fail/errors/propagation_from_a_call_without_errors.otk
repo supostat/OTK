@@ -1,0 +1,7 @@
+fn double(size: i64) -> i64 {
+    return size * 2
+}
+
+pub fn twice(size: i64) -> i64 {
+    return double(double(size)?) // expect-error: E0404
+}

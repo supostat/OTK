@@ -12,6 +12,7 @@ use crate::types::checked_pattern::CheckedPattern;
 use crate::types::checked_type_id::CheckedTypeId;
 use crate::types::expected::Expected;
 use crate::types::expression_check::{check_condition, check_expression, check_value};
+use crate::types::marked_type::type_named_by_arms;
 use crate::types::match_check::check_patterns_of_match;
 use crate::types::pattern_check::check_pattern;
 use crate::types::program_types::ProgramTypes;
@@ -109,7 +110,8 @@ pub fn type_of_match(
     let ExpressionKind::Match { subject, arms, .. } = &expression.kind else {
         return TypeArena::UNKNOWN;
     };
-    let subject = check_value(check, types, names, parsed, *subject);
+    let found = check_value(check, types, names, parsed, *subject);
+    let subject = type_named_by_arms(check, types, parsed, *subject, arms).unwrap_or(found);
     let mut patterns = Vec::new();
     for arm in arms {
         patterns.push(check_patterns(check, types, names, parsed, subject, arm));

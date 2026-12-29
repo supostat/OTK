@@ -1,0 +1,6 @@
+pub fn copy(size: i64) -> i64 {
+    return match try size { // expect-error: E0405
+        Ok(found) => found,
+        _ => 0,
+    }
+}

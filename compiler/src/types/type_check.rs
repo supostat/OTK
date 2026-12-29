@@ -2,6 +2,7 @@ use std::collections::BTreeSet;
 
 use crate::diagnostic::Diagnostic;
 use crate::diagnostic_code::DiagnosticCode;
+use crate::effects::body_facts::BodyFacts;
 use crate::fix::Fix;
 use crate::modules::module_id::ModuleId;
 use crate::names::declaration_id::DeclarationId;
@@ -19,7 +20,10 @@ pub struct TypeCheck {
     pub control_flow: ControlFlow,
     pub returned_type: CheckedTypeId,
     pub is_in_ensures: bool,
+    pub is_in_condition: bool,
+    pub is_under_a_misplaced_mark: bool,
     pub called_functions: BTreeSet<usize>,
+    pub facts: BodyFacts,
     pub errors: Vec<Diagnostic>,
 }
 
@@ -31,7 +35,10 @@ impl TypeCheck {
             control_flow: ControlFlow::with_loops(loops_with_break),
             returned_type: TypeArena::UNKNOWN,
             is_in_ensures: false,
+            is_in_condition: false,
+            is_under_a_misplaced_mark: false,
             called_functions: BTreeSet::new(),
+            facts: BodyFacts::default(),
             errors: Vec::new(),
         }
     }
