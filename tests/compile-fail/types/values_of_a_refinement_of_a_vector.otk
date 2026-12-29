@@ -1,0 +1,13 @@
+pub type Sizes = Vec<i64> where self.len() > 0 // expect-error: E0225
+
+pub const TITLE: Sizes = "text"
+
+pub const LETTER: Sizes = 'a'
+
+pub const SHARE: Sizes = 0.5
+
+pub const NUMBERS: Sizes = [1, 2]
+
+pub fn numbers_of(sizes: Sizes) -> Option<Vec<i64>> {
+    return Some(sizes)
+}

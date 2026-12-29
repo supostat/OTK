@@ -1,9 +1,10 @@
-mod random_sources;
+mod generated_programs;
 
 use std::collections::BTreeSet;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
+use generated_programs::{PROGRAMS, directory_of_programs, repository_root, run_script};
 use otk0::formatter::formatted_text;
 use otk0::lexer::lex;
 use otk0::parser::parse;
@@ -13,7 +14,6 @@ use otk0::syntax::declaration_kind::DeclarationKind;
 use otk0::syntax::expression_kind::ExpressionKind;
 use otk0::syntax::syntax_tree::SyntaxTree;
 use otk0::syntax_dump::syntax_dump;
-use random_sources::{PROGRAMS, directory_of_random_programs, repository_root, run_script};
 
 const MAXIMUM_WIDTH: usize = 100;
 const KINDS_OF_LISTS: [&str; 4] = [
@@ -22,6 +22,10 @@ const KINDS_OF_LISTS: [&str; 4] = [
     "struct literal fields",
     "vector elements",
 ];
+
+fn directory_of_random_programs(name: &str) -> PathBuf {
+    directory_of_programs("tests/random-programs.sh", name)
+}
 
 fn texts_in(directory: &Path, extension: &str) -> Vec<String> {
     let mut texts = Vec::new();

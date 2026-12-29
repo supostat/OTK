@@ -1,0 +1,7 @@
+pub fn size_of(numbers: Option<Map<f64, i64>>) -> bool { // expect-error: E0210
+    return numbers.is_some()
+}
+
+pub fn size_of_words(words: Option<Map<Str, i64>>) -> bool {
+    return size_of(words)
+}

@@ -41,6 +41,8 @@ pub fn settled_type(
                 )
             } else if fits(arena, found, expected) {
                 return known_type(found, expected);
+            } else if types.holds_invalid_type(found) || types.holds_invalid_type(expected) {
+                return TypeArena::UNKNOWN;
             } else {
                 mismatch_message(arena, names, found, expected)
             }

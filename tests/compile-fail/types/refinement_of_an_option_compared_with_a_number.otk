@@ -1,0 +1,1 @@
+pub type Known = Option<i64> where self >= 1 && self <= 50 // expect-error: E0225

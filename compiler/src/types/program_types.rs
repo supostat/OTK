@@ -3,6 +3,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::modules::module_graph::ModuleGraph;
 use crate::names::declaration_id::DeclarationId;
 use crate::names::program_names::ProgramNames;
+use crate::types::checked_type::CheckedType;
 use crate::types::checked_type_id::CheckedTypeId;
 use crate::types::constant_cycles::cycles_of_constants;
 use crate::types::declared_types::DeclaredTypes;
@@ -59,6 +60,22 @@ impl ProgramTypes {
 
     pub fn part_refused_as_key(&self, id: CheckedTypeId) -> Option<CheckedTypeId> {
         self.refusing_part(TypeQuestion::IsMapKey, id)
+    }
+
+    pub fn holds_invalid_type(&self, id: CheckedTypeId) -> bool {
+        let mut waiting = vec![id];
+        while let Some(id) = waiting.pop() {
+            let checked_type = self.declared.arena.checked_type(id);
+            let is_invalid = match checked_type {
+                CheckedType::Map { key, .. } => self.part_refused_as_key(key).is_some(),
+                _ => self.declared.without_refinement(id) == CheckedType::Unknown,
+            };
+            if is_invalid {
+                return true;
+            }
+            waiting.extend(checked_type.arguments());
+        }
+        false
     }
 
     fn refusing_part(&self, question: TypeQuestion, id: CheckedTypeId) -> Option<CheckedTypeId> {

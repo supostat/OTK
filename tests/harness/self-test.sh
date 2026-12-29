@@ -315,26 +315,54 @@ exit 2' \
 expect 'P4 the sources are unchanged by formatters that rewrite their input' \
     "$untouched_programs" "$(checksums "$programs")"
 
-random_programs=$work/random-programs
-mkdir -p "$random_programs/first" "$random_programs/again" "$random_programs/other-seed" \
-    "$random_programs/occupied"
-printf 'a file of the user\n' > "$random_programs/occupied/notes.txt"
+prepare_generator_directories() {
+    mkdir -p "$work/$1/first" "$work/$1/again" "$work/$1/other-seed" "$work/$1/occupied"
+    printf 'a file of the user\n' > "$work/$1/occupied/notes.txt"
+}
 
 generate() {
-    (cd "$random_programs" && sh "$harness/../random-programs.sh" "$@" 2>&1)
+    generator=$1
+    shift
+    (cd "$work/$generator" && sh "$harness/../$generator.sh" "$@" 2>&1)
 }
 
 expect_generator_error() {
-    output=$(generate "$3" "$4" "$5")
+    name=$1
+    expected_error=$2
+    shift 2
+    output=$(generate "$@")
     status=$?
-    expect "$1" "random-programs: $2
+    expect "$name" "$1: $expected_error
 exit 2" "$(printf '%s\n' "$output" | sed '/^usage:/,$d')
 exit $status"
 }
 
-generate first 3 7
-generate again 3 7
-generate other-seed 3 8
+expect_strict_arguments() {
+    untouched_directory=$(checksums "$work/$1/occupied")
+    expect_generator_error "$2 a missing directory is a usage error" \
+        'no such directory: absent' "$1" absent 3 7
+    expect_generator_error "$2 a directory with a file is a usage error" \
+        'the directory is not empty: occupied' "$1" occupied 3 7
+    expect "$2 a directory with a file stays unchanged" \
+        "$untouched_directory" "$(checksums "$work/$1/occupied")"
+
+    expect_generator_error "$3 a run without arguments is a usage error" \
+        'a directory, a number of files and a seed are required' "$1"
+    for number in 0 -1 1.5 seven 1000000000 ''; do
+        expect_generator_error "$3 '$number' files are a usage error" \
+            "the number of files is no whole number from 1 to 999999999: $number" \
+            "$1" absent "$number" 7
+        expect_generator_error "$3 the seed '$number' is a usage error" \
+            "the seed is no whole number from 1 to 999999999: $number" \
+            "$1" absent 3 "$number"
+    done
+}
+
+random_programs=$work/random-programs
+prepare_generator_directories random-programs
+generate random-programs first 3 7
+generate random-programs again 3 7
+generate random-programs other-seed 3 8
 
 expect 'G1 the same arguments give the same bytes' \
     "$(checksums "$random_programs/first")" "$(checksums "$random_programs/again")"
@@ -342,32 +370,49 @@ expect 'G2 another seed gives other bytes in every file' \
     '' "$({ checksums "$random_programs/first"; checksums "$random_programs/other-seed"; } | sort | uniq -d)"
 expect 'G3 the bytes do not depend on the awk of the machine' \
     '3775086235 19395' "$(cat "$random_programs"/first/*.otk | cksum)"
-
-untouched_directory=$(checksums "$random_programs/occupied")
-expect_generator_error 'G4 a missing directory is a usage error' \
-    'no such directory: absent' absent 3 7
-expect_generator_error 'G4 a directory with a file is a usage error' \
-    'the directory is not empty: occupied' occupied 3 7
-expect 'G4 a directory with a file stays unchanged' \
-    "$untouched_directory" "$(checksums "$random_programs/occupied")"
-
-output=$(generate)
-status=$?
-expect 'G5 a run without arguments is a usage error' \
-    'random-programs: a directory, a number of files and a seed are required
-exit 2' "$(printf '%s\n' "$output" | sed '/^usage:/,$d')
-exit $status"
-for number in 0 -1 1.5 seven 1000000000 ''; do
-    expect_generator_error "G5 '$number' files are a usage error" \
-        "the number of files is no whole number from 1 to 999999999: $number" absent "$number" 7
-    expect_generator_error "G5 the seed '$number' is a usage error" \
-        "the seed is no whole number from 1 to 999999999: $number" absent 3 "$number"
-done
-
+expect_strict_arguments random-programs G4 G5
 expect 'G6 exactly the asked number of programs is written' \
     'program_1.otk
 program_2.otk
 program_3.otk' "$(ls -A "$random_programs/first")"
+
+typed_programs=$work/typed-programs
+prepare_generator_directories typed-programs
+mkdir "$typed_programs/many"
+generate typed-programs first 3 7
+generate typed-programs again 3 7
+generate typed-programs other-seed 3 8
+generate typed-programs many 60 7
+
+list_changed_lines() {
+    for right_program in "$1"/right/*.otk; do
+        name=$(basename -- "$right_program")
+        sed 's|  *// expect-error: E[0-9][0-9][0-9][0-9]$||' "$1/wrong/$name" > "$work/unmarked.otk"
+        printf '%s: %s marker, %s\n' "$name" \
+            "$(grep -c '// expect-error: E[0-9][0-9][0-9][0-9]$' "$1/wrong/$name")" \
+            "$(diff "$right_program" "$work/unmarked.otk" | grep '^[0-9]' | tr '\n' ' ')"
+    done
+}
+
+expect 'T1 the same arguments give the same bytes' \
+    "$(checksums "$typed_programs/first")" "$(checksums "$typed_programs/again")"
+expect 'T2 another seed gives other bytes in every file' \
+    '' "$({ checksums "$typed_programs/first"; checksums "$typed_programs/other-seed"; } | sort | uniq -d)"
+expect 'T3 the bytes do not depend on the awk of the machine' \
+    '4025265112 32026' "$(cat "$typed_programs"/first/*/*.otk | cksum)"
+expect_strict_arguments typed-programs T4 T5
+expect 'T6 exactly the asked number of pairs is written' \
+    'right:
+program_1.otk
+program_2.otk
+program_3.otk
+
+wrong:
+program_1.otk
+program_2.otk
+program_3.otk' "$(cd "$typed_programs/first" && ls -A right wrong)"
+expect 'T7 a wrong program is its twin with one other line and one marker' \
+    '' "$(list_changed_lines "$typed_programs/many" | grep -v -x 'program_[0-9]*\.otk: 1 marker, [0-9]*[acd][0-9]* ')"
 
 print_specification() {
     printf '# A specification\n\n## Appendix A: examples/lexer.otk\n\nA lexer.\n\n```\n'

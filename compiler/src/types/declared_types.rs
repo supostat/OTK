@@ -19,6 +19,7 @@ use crate::types::field_type::FieldType;
 use crate::types::function_types::FunctionTypes;
 use crate::types::parameter_type::ParameterType;
 use crate::types::part_answers::PartAnswers;
+use crate::types::refinement_base::base_of_refinement;
 use crate::types::type_answer::TypeAnswer;
 use crate::types::type_arena::TypeArena;
 use crate::types::type_question::TypeQuestion;
@@ -165,12 +166,13 @@ impl DeclaredTypes {
         parsed: &ParsedSource,
         refinement: &Refinement,
     ) -> DeclarationTypes {
-        let base = type_of_reference(&mut self.arena, names, module, parsed, refinement.base);
-        if self.arena.checked_type(base).is_refinement_base() {
-            DeclarationTypes::Refinement(base)
-        } else {
-            DeclarationTypes::Refinement(TypeArena::UNKNOWN)
-        }
+        DeclarationTypes::Refinement(base_of_refinement(
+            &mut self.arena,
+            names,
+            module,
+            parsed,
+            refinement,
+        ))
     }
 
     fn types_of_function(

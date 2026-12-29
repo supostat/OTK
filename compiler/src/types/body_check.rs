@@ -21,6 +21,7 @@ use crate::types::expected::Expected;
 use crate::types::expression_check::{check_condition, check_expression};
 use crate::types::function_calls::FunctionCalls;
 use crate::types::program_types::ProgramTypes;
+use crate::types::refinement_base::base_of_refinement;
 use crate::types::type_arena::TypeArena;
 use crate::types::type_check::TypeCheck;
 use crate::types::type_references::type_of_reference;
@@ -92,7 +93,8 @@ fn check_predicate(
     parsed: &ParsedSource,
     refinement: &Refinement,
 ) {
-    let base = declared_type(check, types, names, parsed, refinement.base);
+    let arena = &mut types.declared.arena;
+    let base = base_of_refinement(arena, names, check.module, parsed, refinement);
     let first_local = check.locals.count();
     check.locals.declare("self", base);
     check_condition(check, types, names, parsed, refinement.predicate);

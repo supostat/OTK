@@ -1,0 +1,84 @@
+function forget_offers() {
+    offer_count = 0
+    split("", kinds_of_code)
+    split("", offers_of_kind)
+}
+
+function add_offer(kind, action, line,    code) {
+    code = substr(kind, 1, 5)
+    offer_count++
+    if (!(kind in offers_of_kind)) {
+        kinds_of_code[code] = kinds_of_code[code] "," kind
+    }
+    offers_of_kind[kind] = offers_of_kind[kind] " " offer_count
+    offered_action[offer_count] = action
+    offered_marked_line[offer_count] = line
+}
+
+function offer_change(kind, first, last, text) {
+    if (first < first_piece[line_count]) {
+        return
+    }
+    add_offer(kind, "change", line_count)
+    offered_first[offer_count] = first
+    offered_last[offer_count] = last
+    offered_text[offer_count] = text
+}
+
+function offer_change_on_line(kind, position, text, line) {
+    add_offer(kind, "change", line)
+    offered_first[offer_count] = position
+    offered_last[offer_count] = position
+    offered_text[offer_count] = text
+}
+
+function offer_added_line(kind, text) {
+    add_offer(kind, "add", "added")
+    offered_line[offer_count] = line_count
+    offered_text[offer_count] = margin() text
+}
+
+function offer_copied_line(kind) {
+    add_offer(kind, "add", "added")
+    offered_line[offer_count] = line_count
+    offered_text[offer_count] = text_of_line(line_count)
+}
+
+function offer_removed_line(kind, line, line_of_error) {
+    add_offer(kind, "remove", line_of_error)
+    offered_line[offer_count] = line
+}
+
+function prepare_codes() {
+    code_count = split("E0201 E0202 E0204 E0205 E0206 E0208 E0209 E0210 E0211 E0212 E0213 E0214 E0215 E0216 E0217 " \
+        "E0218 E0219 E0220 E0221 E0222 E0223 E0224 E0225 E0701 E0702 E0703 E0704 E0705 E0706", codes, " ")
+}
+
+function plant_error(    position, code, kinds, count, offer) {
+    position = program_number
+    do {
+        code = codes[1 + position % code_count]
+        position++
+    } while (!(code in kinds_of_code))
+    count = split(substr(kinds_of_code[code], 2), kinds, ",")
+    offer = pick_word(offers_of_kind[pick(kinds, count)])
+    marker = " // expect-error: " code
+    marked_line = offered_marked_line[offer]
+    removed_line = 0
+    line_before_added = -1
+    if (offered_action[offer] == "change") {
+        replace_pieces(offered_first[offer], offered_last[offer], offered_text[offer])
+    } else if (offered_action[offer] == "add") {
+        line_before_added = offered_line[offer]
+        added_text = offered_text[offer]
+    } else {
+        removed_line = offered_line[offer]
+    }
+}
+
+function replace_pieces(first, last, text,    position) {
+    piece[first] = text
+    for (position = first + 1; position <= last; position++) {
+        piece[position] = ""
+    }
+}
