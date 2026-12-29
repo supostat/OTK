@@ -34,10 +34,17 @@ fn diagnostic(message: &str, fix: Option<Fix>) -> Diagnostic {
 }
 
 fn semicolon_fix() -> Option<Fix> {
-    Some(Fix {
+    Some(Fix::Replace {
         line: 3,
         replace: String::from(";"),
         with: String::new(),
+    })
+}
+
+fn specification_fix() -> Option<Fix> {
+    Some(Fix::Insert {
+        line: 4,
+        insert: String::from("@spec(needs: { fs })"),
     })
 }
 
@@ -142,6 +149,15 @@ fn json_has_the_fields_of_the_specification_in_their_order() {
 }
 
 #[test]
+fn json_of_a_new_line_names_the_line_after_it() {
+    let json = diagnostic("no `fs`", specification_fix()).to_json();
+    assert!(
+        json.ends_with(r#","message":"no `fs`","fix":{"line":4,"insert":"@spec(needs: { fs })"}}"#),
+        "{json}"
+    );
+}
+
+#[test]
 fn json_without_a_fix_has_no_fix_field() {
     assert_eq!(
         diagnostic("unexpected `#`", None).to_json(),
@@ -177,5 +193,39 @@ fn text_form_shows_the_fix_on_its_own_line() {
             "src/main.otk:3:14: error[E0001] unexpected_character: unexpected `;`\n",
             "  fix: on line 3 replace `;` with ``"
         )
+    );
+}
+
+#[test]
+fn text_form_shows_a_new_line_with_the_line_after_it() {
+    assert_eq!(
+        diagnostic("no `fs`", specification_fix()).to_text(),
+        concat!(
+            "src/main.otk:3:14: error[E0001] unexpected_character: no `fs`\n",
+            "  fix: before line 4 insert `@spec(needs: { fs })`"
+        )
+    );
+}
+
+#[test]
+fn a_replacement_of_several_lines_stays_on_one_line_of_the_text_form() {
+    let fix = Fix::Replace {
+        line: 3,
+        replace: String::from("a, b"),
+        with: String::from("\n    a,\n    b,\n"),
+    };
+    let found = diagnostic("too long", Some(fix));
+    assert_eq!(
+        found.to_text(),
+        concat!(
+            "src/main.otk:3:14: error[E0001] unexpected_character: too long\n",
+            "  fix: on line 3 replace `a, b` with `\\n    a,\\n    b,\\n`"
+        )
+    );
+    assert!(
+        found
+            .to_json()
+            .ends_with(r#""fix":{"line":3,"replace":"a, b","with":"\n    a,\n    b,\n"}}"#),
+        "{found:?}"
     );
 }

@@ -2,7 +2,7 @@ use crate::built_in_type::BuiltInType;
 use crate::modules::standard_type::StandardType;
 use crate::names::declaration_id::DeclarationId;
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub enum TypeName {
     BuiltIn(BuiltInType),
     Standard(&'static StandardType),

@@ -36,7 +36,7 @@ pub fn check_declared_types(
         for reference in type_references_of(&declaration.kind) {
             check_type_reference(&mut check, types, names, parsed, reference);
         }
-        for name in error_names_of(&declaration.kind) {
+        for name in declaration.kind.error_names() {
             let type_name = names.type_at_path(module, parsed, &[*name]);
             check_argument_count(&mut check, parsed, &[*name], type_name, 0);
         }
@@ -92,17 +92,6 @@ fn type_references_of(declaration: &DeclarationKind) -> Vec<TypeId> {
         DeclarationKind::Test(_) => {}
     }
     references
-}
-
-fn error_names_of(declaration: &DeclarationKind) -> &[Span] {
-    match declaration {
-        DeclarationKind::Function(function) => function.error_names(),
-        DeclarationKind::Test(test) => match &test.specification {
-            Some(specification) => specification.error_names(),
-            None => &[],
-        },
-        _ => &[],
-    }
 }
 
 pub fn check_type_reference(

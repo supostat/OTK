@@ -7,9 +7,11 @@ use crate::effects::declaration_facts::DeclarationFacts;
 use crate::effects::declared_effects::DeclaredEffects;
 use crate::effects::effect::Effect;
 use crate::effects::recorded_call::RecordedCall;
+use crate::effects::set_fix::fix_of_set;
 use crate::effects::written_effect::WrittenEffect;
 use crate::names::program_names::ProgramNames;
 use crate::parsed_source::ParsedSource;
+use crate::syntax::specification_key::SpecificationKey;
 use crate::types::name_denotation::object_name;
 
 pub fn wrong_effects(
@@ -94,12 +96,16 @@ fn missing_effects(
     if !others.is_empty() {
         message = format!("{message}; `needs` also lacks {}", effect_list(others));
     }
-    Some(Diagnostic::at(
+    let mut diagnostic = Diagnostic::at(
         &parsed.source,
         DiagnosticCode::EffectNotDeclared,
         start_of_name(parsed, first.call),
         message,
-    ))
+    );
+    let needed = known.iter().map(|effect| effect.name()).collect();
+    let key = SpecificationKey::Needs;
+    diagnostic.fix = fix_of_set(parsed, declaration.position, key, needed);
+    Some(diagnostic)
 }
 
 fn start_of_name(parsed: &ParsedSource, call: &RecordedCall) -> usize {

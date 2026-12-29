@@ -1,11 +1,18 @@
+use crate::json_text::json_text;
 use crate::source_file::SourceFile;
 use crate::span::Span;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Fix {
-    pub line: usize,
-    pub replace: String,
-    pub with: String,
+pub enum Fix {
+    Insert {
+        line: usize,
+        insert: String,
+    },
+    Replace {
+        line: usize,
+        replace: String,
+        with: String,
+    },
 }
 
 impl Fix {
@@ -22,7 +29,7 @@ impl Fix {
         let start = source.line_before(corrected.start).len();
         let end = start + corrected.end - corrected.start;
         let widened = widened_to_single_occurrence(text, Span { start, end });
-        Some(Fix {
+        Some(Fix::Replace {
             line,
             replace: String::from(&text[widened.start..widened.end]),
             with: format!(
@@ -31,6 +38,43 @@ impl Fix {
                 &text[end..widened.end]
             ),
         })
+    }
+
+    pub fn line(&self) -> usize {
+        match self {
+            Fix::Insert { line, .. } | Fix::Replace { line, .. } => *line,
+        }
+    }
+
+    pub fn to_json(&self) -> String {
+        match self {
+            Fix::Insert { line, insert } => {
+                format!("{{\"line\":{line},\"insert\":{}}}", json_text(insert))
+            }
+            Fix::Replace {
+                line,
+                replace,
+                with,
+            } => format!(
+                "{{\"line\":{line},\"replace\":{},\"with\":{}}}",
+                json_text(replace),
+                json_text(with)
+            ),
+        }
+    }
+
+    pub fn to_text(&self) -> String {
+        match self {
+            Fix::Insert { line, insert } => format!("before line {line} insert `{insert}`"),
+            Fix::Replace {
+                line,
+                replace,
+                with,
+            } => {
+                let with = with.replace('\n', "\\n");
+                format!("on line {line} replace `{replace}` with `{with}`")
+            }
+        }
     }
 }
 

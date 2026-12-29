@@ -400,7 +400,7 @@ impl Lexer {
             .semicolons_of_line
             .get_or_insert_with(|| source.line_text(diagnostic.line).matches(';').count());
         if semicolons_of_line == 1 {
-            diagnostic.fix = Some(Fix {
+            diagnostic.fix = Some(Fix::Replace {
                 line: diagnostic.line,
                 replace: String::from(";"),
                 with: String::new(),

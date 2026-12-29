@@ -13,7 +13,7 @@ fn fix_in(text: &str, start: usize, end: usize) -> Option<Fix> {
 fn assert_fix(line: &str, start: usize, end: usize, replace: &str, with: &str) {
     let text = format!("{line}\n{line}\n");
     let second_line = line.len() + 1;
-    let expected = Fix {
+    let expected = Fix::Replace {
         line: 2,
         replace: String::from(replace),
         with: String::from(with),

@@ -46,4 +46,11 @@ impl DeclarationKind {
             None => &[],
         }
     }
+
+    pub fn error_names(&self) -> &[Span] {
+        match self.specification() {
+            Some(specification) => specification.error_names(),
+            None => &[],
+        }
+    }
 }

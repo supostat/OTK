@@ -319,7 +319,7 @@ fn a_compound_assignment_is_rewritten_as_a_plain_one() {
         let diagnostics = diagnostics_of(&text);
         assert_eq!(diagnostics.len(), 1, "{text}{diagnostics:?}");
         assert_eq!(diagnostics[0].code.code(), "E0112", "{text}");
-        let fix = Fix {
+        let fix = Fix::Replace {
             line: 2,
             replace: String::from(compound),
             with: String::from(plain),
@@ -381,7 +381,7 @@ fn a_compound_assignment_whose_text_stands_twice_on_its_line_is_replaced_with_it
         let text = body_with(statement);
         let mut expected = Vec::new();
         for (replace, with) in fixes {
-            expected.push(Some(Fix {
+            expected.push(Some(Fix::Replace {
                 line: 2,
                 replace: String::from(replace),
                 with: String::from(with),

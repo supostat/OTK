@@ -1,8 +1,10 @@
+mod applied_fixes;
 mod source_directory;
 
 use std::fs;
 use std::path::Path;
 
+use applied_fixes::with_fixes_applied;
 use otk0::diagnostic::Diagnostic;
 use otk0::fix::Fix;
 use otk0::modules::module_check::check_modules;
@@ -44,24 +46,11 @@ fn diagnostics_of(file: &Path) -> Vec<Diagnostic> {
 }
 
 fn fix(replace: &str, with: &str) -> Option<Fix> {
-    Some(Fix {
+    Some(Fix::Replace {
         line: DECLARATIONS.lines().count() + 2,
         replace: String::from(replace),
         with: String::from(with),
     })
-}
-
-fn applied(text: &str, fix: &Fix) -> String {
-    let mut lines = Vec::new();
-    for (index, line) in text.lines().enumerate() {
-        if index + 1 == fix.line {
-            assert_eq!(line.matches(&fix.replace).count(), 1, "{line}\n{fix:?}");
-            lines.push(line.replace(&fix.replace, &fix.with));
-        } else {
-            lines.push(String::from(line));
-        }
-    }
-    lines.join("\n") + "\n"
 }
 
 #[track_caller]
@@ -81,7 +70,7 @@ fn assert_repaired_by(name: &str, statement: &str, fixes: &[(&str, &str)]) {
     assert_eq!(found, expected, "{statement}");
     for remaining in (0..fixes.len()).rev() {
         let first = diagnostics_of(&file).remove(0);
-        text = applied(&text, &first.fix.expect("a fix"));
+        text = with_fixes_applied(&text, &[first.fix.expect("a fix")]);
         fs::write(&file, &text).expect("the file is writable");
         assert_eq!(diagnostics_of(&file).len(), remaining, "{text}");
     }

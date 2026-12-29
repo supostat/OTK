@@ -43,12 +43,7 @@ impl Diagnostic {
 
     pub fn to_json(&self) -> String {
         let fix = match &self.fix {
-            Some(fix) => format!(
-                ",\"fix\":{{\"line\":{},\"replace\":{},\"with\":{}}}",
-                fix.line,
-                json_text(&fix.replace),
-                json_text(&fix.with)
-            ),
+            Some(fix) => format!(",\"fix\":{}", fix.to_json()),
             None => String::new(),
         };
         format!(
@@ -65,10 +60,7 @@ impl Diagnostic {
 
     pub fn to_text(&self) -> String {
         let fix = match &self.fix {
-            Some(fix) => format!(
-                "\n  fix: on line {} replace `{}` with `{}`",
-                fix.line, fix.replace, fix.with
-            ),
+            Some(fix) => format!("\n  fix: {}", fix.to_text()),
             None => String::new(),
         };
         format!(

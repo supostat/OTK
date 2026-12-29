@@ -7,12 +7,18 @@ use crate::modules::unused_locals::UnusedLocals;
 pub struct ModuleReport {
     errors: Vec<Diagnostic>,
     declarations_with_errors: BTreeSet<usize>,
+    lines_with_fixes: BTreeSet<usize>,
     unused_locals: Vec<UnusedLocals>,
     unused_names_of_module: Vec<Diagnostic>,
 }
 
 impl ModuleReport {
     pub fn add_errors(&mut self, errors: Vec<Diagnostic>) {
+        for error in &errors {
+            if let Some(fix) = &error.fix {
+                self.lines_with_fixes.insert(fix.line());
+            }
+        }
         self.errors.extend(errors);
     }
 
@@ -20,7 +26,22 @@ impl ModuleReport {
         if !errors.is_empty() {
             self.declarations_with_errors.insert(declaration);
         }
-        self.errors.extend(errors);
+        self.add_errors(errors);
+    }
+
+    pub fn add_errors_with_one_fix_for_a_line(
+        &mut self,
+        declaration: usize,
+        mut errors: Vec<Diagnostic>,
+    ) {
+        for error in &mut errors {
+            if let Some(fix) = &error.fix
+                && !self.lines_with_fixes.insert(fix.line())
+            {
+                error.fix = None;
+            }
+        }
+        self.add_errors_in(declaration, errors);
     }
 
     pub fn add_unused_locals(&mut self, declaration: usize, diagnostics: Vec<Diagnostic>) {

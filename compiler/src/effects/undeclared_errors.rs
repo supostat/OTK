@@ -5,10 +5,14 @@ use crate::diagnostic_code::DiagnosticCode;
 use crate::effects::body_facts::BodyFacts;
 use crate::effects::callee_name::written_name;
 use crate::effects::declaration_facts::DeclarationFacts;
+use crate::effects::import_fix::fix_of_import;
+use crate::effects::plain_name::PlainName;
 use crate::effects::raised_error::RaisedError;
+use crate::effects::set_fix::fix_of_set;
 use crate::names::declaration_id::DeclarationId;
 use crate::names::program_names::ProgramNames;
 use crate::parsed_source::ParsedSource;
+use crate::syntax::specification_key::SpecificationKey;
 use crate::types::checked_type_id::CheckedTypeId;
 use crate::types::program_types::ProgramTypes;
 use crate::types::type_arena::TypeArena;
@@ -23,13 +27,7 @@ pub fn undeclared_errors(
     let mut found = errors_of_conditions(parsed, &declaration.body);
     match declaration.id {
         Some(function) => {
-            found.extend(missing_errors(
-                names,
-                types,
-                parsed,
-                function,
-                &declaration.body,
-            ));
+            found.extend(missing_errors(names, types, parsed, declaration, function));
         }
         None => found.extend(failures_of_a_test(parsed, &declaration.body)),
     }
@@ -83,8 +81,8 @@ fn missing_errors(
     names: &ProgramNames,
     types: &ProgramTypes,
     parsed: &ParsedSource,
+    declaration: &DeclarationFacts,
     function: DeclarationId,
-    body: &BodyFacts,
 ) -> Option<Diagnostic> {
     let declared = types.declared.errors_of(function);
     if declared.contains(&TypeArena::UNKNOWN) {
@@ -92,34 +90,78 @@ fn missing_errors(
     }
     let mut known: BTreeSet<CheckedTypeId> = declared.iter().copied().collect();
     let mut missing = Vec::new();
-    for raised in body.raised_errors() {
+    for raised in declaration.body.raised_errors() {
         if !types.holds_invalid_type(raised.error) && known.insert(raised.error) {
             missing.push(raised);
         }
     }
-    let first = missing.first()?;
+    let first = missing.first()?.offset;
     let known: Vec<CheckedTypeId> = known.into_iter().collect();
+    let message = message_about(names, types, parsed, function, &missing, &known);
+    let mut diagnostic = undeclared(parsed, first, message);
+    let plain_names: Option<Vec<PlainName>> = missing
+        .iter()
+        .map(|raised| PlainName::of(names, types, declaration.module, raised.error))
+        .collect();
+    if let Some(plain_names) = plain_names {
+        add_fix(&mut diagnostic, parsed, declaration.position, &plain_names);
+    }
+    Some(diagnostic)
+}
+
+fn message_about(
+    names: &ProgramNames,
+    types: &ProgramTypes,
+    parsed: &ParsedSource,
+    function: DeclarationId,
+    missing: &[RaisedError],
+    known: &[CheckedTypeId],
+) -> String {
     let text_of = |raised: &RaisedError| {
         let arena = &types.declared.arena;
-        format!("`{}`", type_text_among(arena, names, raised.error, &known))
+        format!("`{}`", type_text_among(arena, names, raised.error, known))
     };
     let function = &names.declared(function).name;
-    let error = text_of(first);
-    let way = match first.propagated_from {
+    let error = text_of(&missing[0]);
+    let way = match missing[0].propagated_from {
         Some(call) => {
             let callee = written_name(parsed, call.written_callee);
             format!("propagates {error} from `{callee}`")
         }
         None => format!("fails with {error}"),
     };
-    let mut message =
-        format!("`{function}` {way} but {error} is not listed in `fails` of its @spec");
+    let message = format!("`{function}` {way} but {error} is not listed in `fails` of its @spec");
     let mut others: Vec<String> = missing[1..].iter().map(text_of).collect();
-    if !others.is_empty() {
-        others.sort();
-        message = format!("{message}; `fails` also lacks {}", others.join(", "));
+    if others.is_empty() {
+        return message;
     }
-    Some(undeclared(parsed, first.offset, message))
+    others.sort();
+    format!("{message}; `fails` also lacks {}", others.join(", "))
+}
+
+fn add_fix(
+    diagnostic: &mut Diagnostic,
+    parsed: &ParsedSource,
+    declaration: usize,
+    missing: &[PlainName],
+) {
+    let missing_import = missing
+        .iter()
+        .find_map(|plain_name| plain_name.missing_import.as_deref());
+    if let Some(path) = missing_import {
+        let advice = format!("; first add `import {path}`");
+        diagnostic.message.push_str(&advice);
+        diagnostic.fix = fix_of_import(parsed, path);
+        return;
+    }
+    let mut errors = BTreeSet::new();
+    for name in parsed.tree.declarations[declaration].kind.error_names() {
+        errors.insert(parsed.source.text_of(*name));
+    }
+    for plain_name in missing {
+        errors.insert(&plain_name.name);
+    }
+    diagnostic.fix = fix_of_set(parsed, declaration, SpecificationKey::Fails, errors);
 }
 
 fn undeclared(parsed: &ParsedSource, offset: usize, message: String) -> Diagnostic {

@@ -424,6 +424,9 @@ fn a_function_that_lacks_several_errors_gives_one_diagnostic_at_the_first_place(
             "`total` propagates `FsError` from `size_in` ",
             "but `FsError` is not listed in `fails` of its @spec; ",
             "`fails` also lacks `SizeError`, `Str`, `TextError`\n",
+            "  fix: on line 25 replace `@spec(needs: { fs })` with ",
+            r"`@spec(\n    needs: { fs },\n    fails: { FsError, SizeError, Str, TextError },\n)`",
+            "\n",
             "main.otk:40:9: error[E0401] error_not_declared: ",
             "`sizes` fails with `Vec<i64>` ",
             "but `Vec<i64>` is not listed in `fails` of its @spec\n",
@@ -523,6 +526,7 @@ fn a_missing_error_does_not_wait_for_other_errors() {
             "main.otk:15:25: error[E0401] error_not_declared: ",
             "`total` propagates `SizeError` from `size_of` ",
             "but `SizeError` is not listed in `fails` of its @spec\n",
+            "  fix: before line 13 insert `@spec(fails: { SizeError })`\n",
             "main.otk:18:16: error[E0206] unknown_type: there is no type `SizeEror`\n",
             "main.otk:23:16: error[E0210] invalid_type_arguments: ",
             "`Vec<T>` takes 1 type argument, not 0\n",
@@ -682,6 +686,7 @@ fn an_unused_error_waits_until_the_called_functions_of_all_modules_are_right() {
             "shapes.otk:7:9: error[E0401] error_not_declared: ",
             "`broken` fails with `SizeError` ",
             "but `SizeError` is not listed in `fails` of its @spec\n",
+            "  fix: before line 5 insert `@spec(fails: { SizeError })`\n",
         ),
     );
 }

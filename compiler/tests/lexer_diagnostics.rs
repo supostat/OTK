@@ -173,7 +173,7 @@ fn semicolons_and_other_unexpected_characters_are_separate_runs() {
 
 #[test]
 fn the_only_semicolon_of_a_line_has_a_fix() {
-    let fix = Fix {
+    let fix = Fix::Replace {
         line: 2,
         replace: String::from(";"),
         with: String::new(),
@@ -191,7 +191,7 @@ fn the_semicolons_of_every_line_are_counted_separately() {
     let mut lines_with_fix = Vec::new();
     for diagnostic in diagnostics_of("a; b;\nc;\nd; e;\nf;\n") {
         if let Some(fix) = diagnostic.fix {
-            lines_with_fix.push(fix.line);
+            lines_with_fix.push(fix.line());
         }
     }
     assert_eq!(lines_with_fix, [2, 4]);

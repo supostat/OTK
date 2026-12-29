@@ -68,6 +68,7 @@ fn add_errors_in(
 ) {
     if let Ok(parsed) = &graph.module(declaration.module).parsed {
         let errors = errors_in(parsed);
-        reports[declaration.module.0].add_errors_in(declaration.position, errors);
+        let report = &mut reports[declaration.module.0];
+        report.add_errors_with_one_fix_for_a_line(declaration.position, errors);
     }
 }

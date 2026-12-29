@@ -38,6 +38,7 @@ fn a_function_that_lacks_several_effects_gives_one_diagnostic_at_the_first_place
             "main.otk:15:16: error[E0301] effect_not_declared: ",
             "`show` calls `io.print` but `io` is not listed in `needs` of its @spec; ",
             "`needs` also lacks `env`, `time`\n",
+            "  fix: on line 11 replace `{ fs }` with `{ env, fs, io, time }`\n",
         ),
     );
 }
@@ -58,6 +59,7 @@ fn a_call_that_needs_several_effects_gives_one_diagnostic() {
             "main.otk:14:5: error[E0301] effect_not_declared: ",
             "this test calls `show` but `env` is not listed in `needs` of its @spec; ",
             "`needs` also lacks `io`\n",
+            "  fix: on line 12 replace `{ fs }` with `{ env, fs, io }`\n",
         ),
     );
 }
@@ -75,6 +77,7 @@ fn a_function_is_compared_with_what_its_callee_declares() {
         concat!(
             "main.otk:12:8: error[E0301] effect_not_declared: ",
             "`third` calls `io.print` but `io` is not listed in `needs` of its @spec\n",
+            "  fix: before line 11 insert `@spec(needs: { io })`\n",
         ),
     );
 }
@@ -97,8 +100,10 @@ fn a_missing_effect_does_not_wait_for_other_errors() {
             "main.otk:4:21: error[E0209] type_mismatch: expected `Str`, found `i64`\n",
             "main.otk:5:15: error[E0301] effect_not_declared: ",
             "`first` calls `fs.exists` but `fs` is not listed in `needs` of its @spec\n",
+            "  fix: before line 3 insert `@spec(needs: { fs })`\n",
             "main.otk:9:15: error[E0301] effect_not_declared: ",
             "`second` calls `fs.read_text` but `fs` is not listed in `needs` of its @spec\n",
+            "  fix: before line 8 insert `@spec(needs: { fs })`\n",
             "main.otk:9:15: error[E0402] error_not_handled: ",
             "`fs.read_text` can fail with `FsError`: ",
             "pass the error on with `fs.read_text(...)?` ",
@@ -107,14 +112,17 @@ fn a_missing_effect_does_not_wait_for_other_errors() {
             "`try` applies only to a call, and `fs.exists(path) == true` is not one\n",
             "main.otk:13:19: error[E0301] effect_not_declared: ",
             "`third` calls `fs.exists` but `fs` is not listed in `needs` of its @spec\n",
+            "  fix: before line 12 insert `@spec(needs: { fs })`\n",
             "main.otk:18:5: error[E0706] unreachable_code: ",
             "this code is never reached: the statement before it never ends\n",
             "main.otk:18:15: error[E0301] effect_not_declared: ",
             "`fourth` calls `fs.exists` but `fs` is not listed in `needs` of its @spec\n",
+            "  fix: before line 16 insert `@spec(needs: { fs })`\n",
             "main.otk:22:15: error[E0216] wrong_argument_count: ",
             "`exists` takes 1 argument, not 2\n",
             "main.otk:22:15: error[E0301] effect_not_declared: ",
             "`fifth` calls `fs.exists` but `fs` is not listed in `needs` of its @spec\n",
+            "  fix: before line 21 insert `@spec(needs: { fs })`\n",
         ),
     );
 }
@@ -138,8 +146,10 @@ fn an_unknown_effect_may_be_the_missing_one() {
             "the effects are `env`, `fs`, `io`, `net`, `proc`, `rand`, `time`\n",
             "main.otk:11:12: error[E0301] effect_not_declared: ",
             "`second` calls `first` but `io` is not listed in `needs` of its @spec\n",
+            "  fix: on line 9 replace `{ fs }` with `{ fs, io }`\n",
             "main.otk:15:8: error[E0301] effect_not_declared: ",
             "`third` calls `io.print` but `io` is not listed in `needs` of its @spec\n",
+            "  fix: before line 14 insert `@spec(needs: { io })`\n",
         ),
     );
 }
@@ -296,6 +306,7 @@ fn an_unused_effect_waits_until_the_called_functions_of_all_modules_are_right() 
             "`third` never uses `fs`: remove it from `needs`\n",
             "shapes.otk:4:15: error[E0301] effect_not_declared: ",
             "`is_present` calls `fs.exists` but `fs` is not listed in `needs` of its @spec\n",
+            "  fix: before line 3 insert `@spec(needs: { fs })`\n",
             "unparsed.otk:1:14: error[E0101] unexpected_token: expected a parameter name, found `{`\n",
         ),
     );
