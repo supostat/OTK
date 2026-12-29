@@ -1,0 +1,8 @@
+pub struct Node {
+    parent: Id<Node>,
+    children: Vec<Node>,
+    all: Pool<Node>,
+    by_name: Map<Str, Node>,
+    first: Option<Vec<Node>>,
+    groups: Option<Map<Id<Node>, Node>>,
+}

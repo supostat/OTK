@@ -3,6 +3,7 @@ use std::collections::BTreeSet;
 use crate::diagnostic::Diagnostic;
 use crate::diagnostic_code::DiagnosticCode;
 use crate::modules::module_id::ModuleId;
+use crate::names::program_names::ProgramNames;
 use crate::source_file::SourceFile;
 use crate::syntax::statement_id::StatementId;
 use crate::types::checked_type_id::CheckedTypeId;
@@ -28,6 +29,16 @@ impl TypeCheck {
             is_in_ensures: false,
             errors: Vec::new(),
         }
+    }
+
+    pub fn declare_local(&mut self, names: &ProgramNames, name: &str, checked_type: CheckedTypeId) {
+        let has_the_name_of_a_module = names.module(self.module).module_import(name).is_some();
+        let local_type = if has_the_name_of_a_module {
+            TypeArena::UNKNOWN
+        } else {
+            checked_type
+        };
+        self.locals.declare(name, local_type);
     }
 
     pub fn report(

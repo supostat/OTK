@@ -67,7 +67,7 @@ fn check_statement(
         } => {
             check_iterated(check, names, parsed, iterated);
             let first_local = check.locals.count();
-            check.declare_local(&parsed.source, *name, LocalKind::LoopVariable);
+            check.declare_local(names, &parsed.source, *name, LocalKind::LoopVariable);
             check.enclosing_loops.push(id);
             check_block(check, names, parsed, body);
             check.enclosing_loops.pop();
@@ -89,7 +89,7 @@ fn check_variable(
         check_type(check, names, parsed, declared_type);
     }
     check_expression(check, names, parsed, variable.value);
-    check.declare_local(&parsed.source, variable.name, LocalKind::Variable);
+    check.declare_local(names, &parsed.source, variable.name, LocalKind::Variable);
 }
 
 fn check_iterated(

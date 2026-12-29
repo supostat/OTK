@@ -16,7 +16,7 @@ use crate::syntax::statement_id::StatementId;
 use crate::syntax::type_id::TypeId;
 use crate::types::block_check::check_block;
 use crate::types::checked_type_id::CheckedTypeId;
-use crate::types::constant_value::offset_of_forbidden_part;
+use crate::types::constant_value::constants_in_value;
 use crate::types::expected::Expected;
 use crate::types::expression_check::{check_condition, check_expression};
 use crate::types::program_types::ProgramTypes;
@@ -65,7 +65,7 @@ fn check_constant(
     parsed: &ParsedSource,
     constant: &Constant,
 ) {
-    if offset_of_forbidden_part(parsed, constant.value).is_some() {
+    if constants_in_value(names, check.module, parsed, constant.value).is_err() {
         return;
     }
     let declared = declared_type(check, types, names, parsed, constant.declared_type);
@@ -98,7 +98,7 @@ fn check_function(
     for parameter in &function.parameters {
         let parameter_type = declared_type(check, types, names, parsed, parameter.declared_type);
         let name = parsed.source.text_of(parameter.name);
-        check.locals.declare(name, parameter_type);
+        check.declare_local(names, name, parameter_type);
     }
     check.returned_type = match function.result {
         Some(result) => declared_type(check, types, names, parsed, result),

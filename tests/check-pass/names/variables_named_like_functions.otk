@@ -1,5 +1,3 @@
-import std.fs
-
 pub struct Token {
     text: Str,
 }
@@ -37,18 +35,6 @@ fn sum_of(total: Option<i64>, sizes: Vec<i64>) -> i64 {
 
 fn grow(result: i64, old: i64) -> i64 {
     return result + old
-}
-
-@spec(needs: { fs })
-pub fn count_of_files(paths: Vec<Str>) -> i64 {
-    var found = 0
-    for path in paths {
-        if fs.exists(path) {
-            found = found + 1
-        }
-    }
-    let fs = [found]
-    return fs.len() + fs[0]
 }
 
 pub fn use_everything(token: Token, sizes: Vec<i64>) -> i64 {

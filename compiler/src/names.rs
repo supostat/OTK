@@ -2,6 +2,7 @@ pub mod arm_names;
 pub mod block_names;
 pub mod built_in_name;
 pub mod control_flow;
+pub mod declaration_cycles;
 pub mod declaration_id;
 pub mod declaration_names;
 pub mod declared_kind;

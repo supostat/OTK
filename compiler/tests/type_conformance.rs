@@ -6,8 +6,9 @@ use conformance_suite::assert_suite_passes;
 use otk0_command::{assert_output, run_in};
 use source_directory::directory_with;
 
-const KEY_RULE: &str = "keys are integers, `Str`, and structs and enums built from them";
-const RECURSION_RULE: &str = "a recursive type goes through `Vec<T>` or `Id<T>`";
+const KEY_RULE: &str = "keys are integers, `bool`, `Str`, `Id<T>`, refinement types, and structs and enums built from them";
+const RECURSION_RULE: &str =
+    "a type holds itself only through `Id<T>`, `Vec<T>`, `Pool<T>` or the values of a `Map`";
 
 #[track_caller]
 fn assert_check_of(name: &str, files: &[(&str, &str)], expected: &str) {
@@ -184,16 +185,121 @@ fn a_constant_is_reported_at_its_first_forbidden_part() {
         "forbidden_parts_of_constants",
         concat!(
             "const WIDTH: i64 = 80\n\n",
-            "pub const AREA: i64 = -(2 * WIDTH) + WIDTH\n\n",
-            "pub const TITLE: Str = \"width ${WIDTH}\"\n",
+            "pub const AREA: i64 = -(2 * WIDTH) + width() + height()\n\n",
+            "pub const TITLE: Str = \"width ${WIDTH}\"\n\n",
+            "pub const SIZES: Vec<i64> = [1, -WIDTH, width(), height()]\n\n",
+            "fn width() -> i64 {\n    return WIDTH\n}\n\n",
+            "fn height() -> i64 {\n    return WIDTH\n}\n",
         ),
         concat!(
-            "main.otk:3:29: error[E0222] invalid_constant: ",
-            "the value of a constant is made of literals and operators only\n",
+            "main.otk:3:38: error[E0222] invalid_constant: ",
+            "the value of a constant is made of literals, other constants and operators only\n",
             "main.otk:5:33: error[E0222] invalid_constant: ",
-            "the value of a constant is made of literals and operators only\n",
+            "the value of a constant is made of literals, other constants and operators only\n",
+            "main.otk:7:41: error[E0222] invalid_constant: ",
+            "the value of a constant is made of literals, other constants and operators only\n",
         ),
     );
+}
+
+#[test]
+fn constants_in_a_cycle_are_reported_once_with_their_path() {
+    assert_check(
+        "constants_in_a_cycle",
+        concat!(
+            "pub const OWN: i64 = 1 + OWN\n\n",
+            "const START: i64 = WIDTH\n\n",
+            "const WIDTH: i64 = 2 * (START - HEIGHT)\n\n",
+            "const HEIGHT: i64 = WIDTH + OWN\n\n",
+            "pub fn total() -> i64 {\n    return START + HEIGHT\n}\n",
+        ),
+        concat!(
+            "main.otk:1:26: error[E0222] invalid_constant: ",
+            "the value of the constant `OWN` depends on itself\n",
+            "main.otk:3:20: error[E0222] invalid_constant: ",
+            "constants depend on each other: `START -> WIDTH -> START`\n",
+            "main.otk:5:33: error[E0222] invalid_constant: ",
+            "constants depend on each other: `WIDTH -> HEIGHT -> WIDTH`\n",
+        ),
+    );
+}
+
+#[test]
+fn a_cycle_of_constants_is_found_after_a_test() {
+    assert_check(
+        "constants_in_a_cycle_after_a_test",
+        concat!(
+            "test \"sum\" {\n    assert 1 + 1 == 2\n}\n\n",
+            "pub const FIRST: i64 = SECOND\n\n",
+            "const SECOND: i64 = FIRST\n",
+        ),
+        concat!(
+            "main.otk:5:24: error[E0222] invalid_constant: ",
+            "constants depend on each other: `FIRST -> SECOND -> FIRST`\n",
+        ),
+    );
+}
+
+#[test]
+fn constants_of_two_modules_in_a_cycle_are_an_error_beside_the_import_cycle() {
+    assert_check_of(
+        "constants_of_two_modules_in_a_cycle",
+        &[
+            (
+                "main.otk",
+                "import sizes\n\npub const WIDTH: i64 = 2 * sizes.HEIGHT\n",
+            ),
+            (
+                "sizes.otk",
+                "import main\n\npub const HEIGHT: i64 = main.WIDTH\n",
+            ),
+        ],
+        concat!(
+            "main.otk:1:8: error[E0203] import_cycle: modules import each other: `main -> sizes -> main`\n",
+            "main.otk:3:28: error[E0222] invalid_constant: ",
+            "constants depend on each other: `WIDTH -> HEIGHT -> WIDTH`\n",
+        ),
+    );
+}
+
+#[test]
+fn a_constant_from_a_wrong_name_is_no_second_error() {
+    assert_check_of(
+        "constants_from_wrong_names",
+        &[
+            (
+                "main.otk",
+                concat!(
+                    "import absent\nimport broken\n\n",
+                    "pub const FIRST: i64 = absent.WIDTH\n\n",
+                    "pub const SECOND: u8 = broken.WIDTH + 1\n\n",
+                    "pub const THIRD: i64 = TWICE\n\n",
+                    "const TWICE: i64 = THIRD\n\n",
+                    "const TWICE: Str = \"\"\n",
+                ),
+            ),
+            ("broken.otk", "pub const WIDTH i64 = 1\n"),
+        ],
+        concat!(
+            "broken.otk:1:17: error[E0101] unexpected_token: expected `:` and a type, found `i64`\n",
+            "main.otk:1:8: error[E0201] unknown_module: there is no module `absent`: no file `absent.otk`\n",
+            "main.otk:12:7: error[E0204] duplicate_name: `TWICE` is already declared as a constant on line 10\n",
+        ),
+    );
+}
+
+#[test]
+fn long_chains_of_constants_are_checked() {
+    let count = 20_000;
+    let mut text = String::from("pub const FIRST: i64 = PART_0\n");
+    for index in 0..count {
+        text.push_str(&format!(
+            "\nconst PART_{index}: i64 = PART_{} + 1\n",
+            index + 1
+        ));
+    }
+    text.push_str(&format!("\nconst PART_{count}: i64 = 0\n"));
+    assert_check("long_chain_of_constants", &text, "");
 }
 
 #[test]
@@ -363,30 +469,6 @@ fn a_line_that_starts_with_a_minus_does_not_continue_the_line_before_it() {
             "nobody takes this value: a line that starts with `-` does not continue the line before it; write the `-` at the end of that line\n",
             "main.otk:8:5: error[E0704] unused_value: ",
             "nobody takes this value: give it back with `return` or discard it with `let _ = ...`\n",
-        ),
-    );
-}
-
-#[test]
-fn a_variable_that_hides_an_import_is_named_beside_the_unknown_member() {
-    assert_check(
-        "members_of_a_variable_that_hides_an_import",
-        concat!(
-            "import std.fs\n",
-            "import std.fs.FsError\n",
-            "\n",
-            "@spec(needs: { fs }, fails: { FsError })\n",
-            "pub fn size_of(fs: Vec<Str>) -> i64 {\n",
-            "    let text = fs.read_text(fs[0])\n",
-            "    let count = fs.count\n",
-            "    return text.len() + count\n",
-            "}\n",
-        ),
-        concat!(
-            "main.otk:6:19: error[E0208] unknown_member: ",
-            "the type `Vec<Str>` has no method `read_text`; here `fs` is a variable, which hides the import `std.fs`\n",
-            "main.otk:7:20: error[E0208] unknown_member: ",
-            "the type `Vec<Str>` has no field `count`; here `fs` is a variable, which hides the import `std.fs`\n",
         ),
     );
 }

@@ -1,0 +1,3 @@
+pub const ANSWERS: Vec<bool> = [true, IS_FULL] // expect-error: E0222
+
+const IS_FULL: bool = ANSWERS == [true, true]

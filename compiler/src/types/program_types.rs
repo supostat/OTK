@@ -4,6 +4,7 @@ use crate::modules::module_graph::ModuleGraph;
 use crate::names::declaration_id::DeclarationId;
 use crate::names::program_names::ProgramNames;
 use crate::types::checked_type_id::CheckedTypeId;
+use crate::types::constant_cycles::cycles_of_constants;
 use crate::types::declared_types::DeclaredTypes;
 use crate::types::recursive_types::cycles_of_types;
 use crate::types::type_question::TypeQuestion;
@@ -17,19 +18,17 @@ pub struct ProgramTypes {
 
 impl ProgramTypes {
     pub fn of(graph: &ModuleGraph, names: &ProgramNames) -> ProgramTypes {
-        let mut declared = DeclaredTypes::of(graph, names);
-        let cycles = cycles_of_types(&declared);
+        let declared = DeclaredTypes::of(graph, names);
+        let mut cycles = cycles_of_types(&declared);
         let mut recursive = BTreeSet::new();
         for cycle in cycles.values() {
             recursive.extend(cycle);
         }
         let mut refusals = BTreeMap::new();
         for question in TypeQuestion::ABOUT_DECLARED_TYPES {
-            refusals.insert(
-                question,
-                refusing_parts(&mut declared, question, &recursive),
-            );
+            refusals.insert(question, refusing_parts(&declared, question, &recursive));
         }
+        cycles.extend(cycles_of_constants(graph, names));
         ProgramTypes {
             declared,
             cycles,

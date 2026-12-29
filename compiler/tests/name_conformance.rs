@@ -269,3 +269,52 @@ fn unreachable_code_is_reported_once_in_every_block() {
         &format!("main.otk:4:9: {message}main.otk:8:5: {message}"),
     );
 }
+
+#[test]
+fn a_local_with_the_name_of_a_module_is_reported_once_with_the_line_of_the_import() {
+    assert_check(
+        "locals_named_like_modules",
+        concat!(
+            "import std.env\nimport std.fs\nimport std.io\nimport std.time\n\n",
+            "pub enum Shape {\n    Circle(i64),\n    Square(i64),\n}\n\n",
+            "pub fn first(fs: Vec<Str>, shape: Shape) -> i64 {\n",
+            "    let text = fs.read_text(fs[0])\n",
+            "    let time = text + 1\n",
+            "    for env in 0..time {\n        debug(env.args() + time.now_ms())\n    }\n",
+            "    return match shape {\n",
+            "        Shape.Circle(io) | Shape.Square(io) => io + io.len(),\n",
+            "    }\n}\n",
+        ),
+        concat!(
+            "main.otk:11:14: error[E0702] shadowed_name: ",
+            "`fs` is already visible here: it is the module imported on line 2\n",
+            "main.otk:13:9: error[E0702] shadowed_name: ",
+            "`time` is already visible here: it is the module imported on line 4\n",
+            "main.otk:14:9: error[E0702] shadowed_name: ",
+            "`env` is already visible here: it is the module imported on line 1\n",
+            "main.otk:18:22: error[E0702] shadowed_name: ",
+            "`io` is already visible here: it is the module imported on line 3\n",
+        ),
+    );
+}
+
+#[test]
+fn every_local_with_the_name_of_a_module_is_reported_and_its_uses_are_not() {
+    assert_check(
+        "several_locals_named_like_one_module",
+        concat!(
+            "import std.fs\n\n",
+            "pub fn count(mut fs: i64) {\n",
+            "    fs = fs + 1\n",
+            "    var fs = 0\n",
+            "    fs = fs + 1\n",
+            "}\n",
+        ),
+        concat!(
+            "main.otk:3:18: error[E0702] shadowed_name: ",
+            "`fs` is already visible here: it is the module imported on line 1\n",
+            "main.otk:5:9: error[E0702] shadowed_name: ",
+            "`fs` is already visible here: it is the module imported on line 1\n",
+        ),
+    );
+}

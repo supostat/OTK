@@ -1,7 +1,7 @@
-import limits // expect-error: E0703
+import limits
 
 pub fn total(sizes: Vec<i64>) -> i64 {
-    var limits = 0
+    var limits = 0 // expect-error: E0702
     for size in sizes {
         limits = limits + size
     }

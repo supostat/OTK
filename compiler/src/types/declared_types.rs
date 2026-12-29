@@ -297,6 +297,7 @@ impl DeclaredTypes {
                 TypeAnswer::No => {
                     answers.refusing.get_or_insert(id);
                 }
+                TypeAnswer::AsItsKey => waiting.push(checked_type.arguments()[0]),
                 TypeAnswer::AsItsParts => {
                     if let CheckedType::Declared(declaration) = checked_type {
                         answers.declared.push(declaration);

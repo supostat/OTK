@@ -49,7 +49,6 @@ pub fn denotation_of(
         ExpressionKind::Member { object, name } => {
             let object_denotation = denotation_of_object(check, types, names, parsed, *object);
             let access = MemberAccess {
-                object_name: name_span(parsed, *object),
                 name: *name,
                 member_use,
             };

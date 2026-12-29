@@ -1,0 +1,10 @@
+import std.env
+
+@spec(needs: { env })
+pub fn total_of(sizes: Vec<i64>) -> i64 {
+    var total = env.args().len()
+    for env in sizes { // expect-error: E0702
+        total = total + env
+    }
+    return total
+}

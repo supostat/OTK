@@ -51,7 +51,7 @@ pub fn check_statement(
         } => {
             let item = type_of_iterated(check, types, names, parsed, *iterated);
             let first_local = check.locals.count();
-            check.locals.declare(parsed.source.text_of(*name), item);
+            check.declare_local(names, parsed.source.text_of(*name), item);
             check_block(check, types, names, parsed, body, Expected::Discarded);
             check.locals.close_from(first_local);
         }
@@ -81,7 +81,7 @@ fn check_variable(
         None => check_value(check, types, names, parsed, variable.value),
     };
     let name = parsed.source.text_of(variable.name);
-    check.locals.declare(name, variable_type);
+    check.declare_local(names, name, variable_type);
 }
 
 fn type_of_place(

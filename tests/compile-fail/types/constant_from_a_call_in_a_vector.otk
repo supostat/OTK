@@ -1,0 +1,7 @@
+const WIDTH: i64 = 80
+
+pub const WIDTHS: Vec<i64> = [WIDTH, limit()] // expect-error: E0222
+
+fn limit() -> i64 {
+    return WIDTH
+}

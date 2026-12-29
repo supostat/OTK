@@ -1,0 +1,26 @@
+pub type Port = u32 where self >= 1
+
+pub struct Node {
+    name: Str,
+}
+
+pub struct Address {
+    is_local: bool,
+    node: Id<Node>,
+    port: Port,
+}
+
+pub enum Place {
+    Known(Address),
+    Named(Str, bool),
+    Unknown,
+}
+
+pub struct Tables {
+    names: Map<Address, Str>,
+    sizes: Map<Place, Map<Port, i64>>,
+}
+
+pub fn name_at(tables: Tables, address: Address) -> bool {
+    return tables.names.has(address)
+}

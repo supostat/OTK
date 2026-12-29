@@ -1,0 +1,5 @@
+const WIDTH: i64 = 80
+
+pub fn half_of_the_width() -> i64 {
+    return WIDTH / 2
+}

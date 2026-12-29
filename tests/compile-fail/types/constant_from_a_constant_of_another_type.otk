@@ -1,0 +1,3 @@
+const WIDTH: i64 = 80
+
+pub const SMALL_WIDTH: u8 = WIDTH // expect-error: E0209

@@ -1,4 +1,4 @@
 pub fn no_answers() -> i64 {
-    let answers = Map<bool, Str>.new() // expect-error: E0210
+    let answers = Map<f64, Str>.new() // expect-error: E0210
     return answers.len()
 }

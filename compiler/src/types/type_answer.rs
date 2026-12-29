@@ -3,4 +3,5 @@ pub enum TypeAnswer {
     Yes,
     No,
     AsItsParts,
+    AsItsKey,
 }

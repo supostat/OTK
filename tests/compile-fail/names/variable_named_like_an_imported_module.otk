@@ -8,7 +8,7 @@ pub fn count_of_files(paths: Vec<Str>) -> i64 {
             found = found + 1
         }
     }
-    let fs = [found]
-    let text = fs.read_text("a.txt") // expect-error: E0208
-    return fs.len() + text.len()
+    let fs = [found] // expect-error: E0702
+    let text = fs.read_text("a.txt")
+    return fs.len() + fs[0] + text.len()
 }

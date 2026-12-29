@@ -10,13 +10,14 @@ use crate::names::program_names::ProgramNames;
 use crate::names::type_name::TypeName;
 use crate::parsed_source::ParsedSource;
 use crate::span::Span;
+use crate::syntax::constant::Constant;
 use crate::syntax::declaration_kind::DeclarationKind;
 use crate::syntax::function::Function;
 use crate::syntax::refinement::Refinement;
 use crate::syntax::type_id::TypeId;
 use crate::types::checked_type::CheckedType;
 use crate::types::checked_type_id::CheckedTypeId;
-use crate::types::constant_value::offset_of_forbidden_part;
+use crate::types::constant_value::constants_in_value;
 use crate::types::program_types::ProgramTypes;
 use crate::types::type_check::TypeCheck;
 use crate::types::type_references::type_of_reference;
@@ -39,12 +40,12 @@ pub fn check_declared_types(
             let type_name = names.type_at_path(module, parsed, &[*name]);
             check_argument_count(&mut check, parsed, &[*name], type_name, 0);
         }
+        let id = DeclarationId {
+            module,
+            index: next_named,
+        };
         match &declaration.kind {
             DeclarationKind::Structure(_) | DeclarationKind::Enumeration(_) => {
-                let id = DeclarationId {
-                    module,
-                    index: next_named,
-                };
                 check_recursion(&mut check, types, names, parsed, id, &declaration.kind);
             }
             DeclarationKind::Refinement(refinement) => {
@@ -54,17 +55,8 @@ pub fn check_declared_types(
                 check_place_of_method(&mut check, types, names, parsed, function);
             }
             DeclarationKind::Constant(constant) => {
-                if !report.has_errors_in(index)
-                    && let Some(offset) = offset_of_forbidden_part(parsed, constant.value)
-                {
-                    check.report(
-                        &parsed.source,
-                        DiagnosticCode::InvalidConstant,
-                        offset,
-                        String::from(
-                            "the value of a constant is made of literals and operators only",
-                        ),
-                    );
+                if !report.has_errors_in(index) {
+                    check_constant_value(&mut check, types, names, parsed, id, constant);
                 }
             }
             DeclarationKind::Test(_) => {}
@@ -203,7 +195,7 @@ fn forbidden_key_message(
         format!(", because it holds `{}`", type_text(arena, names, refused))
     };
     format!(
-        "`{key_text}` cannot be the key of a `Map`{reason}: keys are integers, `Str`, and structs and enums built from them"
+        "`{key_text}` cannot be the key of a `Map`{reason}: keys are integers, `bool`, `Str`, `Id<T>`, refinement types, and structs and enums built from them"
     )
 }
 
@@ -238,14 +230,70 @@ fn recursion_message(names: &ProgramNames, cycle: &[DeclarationId]) -> String {
     let problem = if cycle.len() == 1 {
         format!("the type `{first}` holds itself")
     } else {
-        let mut path = Vec::new();
-        for declaration in cycle {
-            path.push(names.declared(*declaration).name.as_str());
-        }
-        path.push(first);
-        format!("types hold each other: `{}`", path.join(" -> "))
+        format!("types hold each other: `{}`", path_of_cycle(names, cycle))
     };
-    format!("{problem}; a recursive type goes through `Vec<T>` or `Id<T>`")
+    format!(
+        "{problem}; a type holds itself only through `Id<T>`, `Vec<T>`, `Pool<T>` or the values of a `Map`"
+    )
+}
+
+fn path_of_cycle(names: &ProgramNames, cycle: &[DeclarationId]) -> String {
+    let mut path = Vec::new();
+    for declaration in cycle {
+        path.push(names.declared(*declaration).name.as_str());
+    }
+    path.push(&names.declared(cycle[0]).name);
+    path.join(" -> ")
+}
+
+fn check_constant_value(
+    check: &mut TypeCheck,
+    types: &ProgramTypes,
+    names: &ProgramNames,
+    parsed: &ParsedSource,
+    id: DeclarationId,
+    constant: &Constant,
+) {
+    let references = match constants_in_value(names, check.module, parsed, constant.value) {
+        Ok(references) => references,
+        Err(forbidden) => {
+            check.report(
+                &parsed.source,
+                DiagnosticCode::InvalidConstant,
+                forbidden.offset,
+                String::from(
+                    "the value of a constant is made of literals, other constants and operators only",
+                ),
+            );
+            return;
+        }
+    };
+    let Some(cycle) = types.cycle_from(id) else {
+        return;
+    };
+    let next = cycle[1 % cycle.len()];
+    for reference in references {
+        if reference.constant == next {
+            check.report(
+                &parsed.source,
+                DiagnosticCode::InvalidConstant,
+                reference.offset,
+                message_about_constants(names, cycle),
+            );
+            return;
+        }
+    }
+}
+
+fn message_about_constants(names: &ProgramNames, cycle: &[DeclarationId]) -> String {
+    if cycle.len() == 1 {
+        let name = &names.declared(cycle[0]).name;
+        return format!("the value of the constant `{name}` depends on itself");
+    }
+    format!(
+        "constants depend on each other: `{}`",
+        path_of_cycle(names, cycle)
+    )
 }
 
 fn check_refinement_base(

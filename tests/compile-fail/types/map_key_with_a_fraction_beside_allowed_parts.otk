@@ -1,0 +1,11 @@
+pub type Port = u32 where self >= 1
+
+pub struct Address {
+    is_local: bool,
+    port: Port,
+    share: f64,
+}
+
+pub struct Names {
+    all: Map<Address, Str>, // expect-error: E0210
+}

@@ -166,9 +166,19 @@ impl NameCheck {
         }
     }
 
-    pub fn declare_local(&mut self, source: &SourceFile, name: Span, kind: LocalKind) {
+    pub fn declare_local(
+        &mut self,
+        names: &ProgramNames,
+        source: &SourceFile,
+        name: Span,
+        kind: LocalKind,
+    ) {
         let text = source.text_of(name);
         if text == DISCARD {
+            return;
+        }
+        if let Some(import) = names.module(self.module).module_import(text) {
+            self.report_name_of_module(source, name, import.offset);
             return;
         }
         if let Some(earlier) = self.locals.index_of(text) {
@@ -177,6 +187,22 @@ impl NameCheck {
         }
         self.check_spelling(source, name, kind.name_kind());
         self.locals.declare(text, name.start, kind);
+    }
+
+    fn report_name_of_module(&mut self, source: &SourceFile, name: Span, import_offset: usize) {
+        let text = source.text_of(name);
+        let import_line = source.line_of(import_offset);
+        self.report(
+            source,
+            DiagnosticCode::ShadowedName,
+            name.start,
+            format!(
+                "`{text}` is already visible here: it is the module imported on line {import_line}"
+            ),
+        );
+        if self.locals.index_of(text).is_none() {
+            self.locals.declare(text, name.start, LocalKind::Implicit);
+        }
     }
 
     pub fn report_shadowing(&mut self, source: &SourceFile, name: Span, earlier: usize) {

@@ -1,3 +1,0 @@
-pub struct Answers {
-    names: Map<bool, Str>, // expect-error: E0210
-}

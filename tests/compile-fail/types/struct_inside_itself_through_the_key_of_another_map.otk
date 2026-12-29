@@ -1,0 +1,3 @@
+pub struct Folder {
+    sizes: Map<Str, Map<Folder, i64>>, // expect-error: E0210
+}

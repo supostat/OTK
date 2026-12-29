@@ -83,6 +83,15 @@ impl ModuleNames {
         }
     }
 
+    pub fn module_import(&self, name: &str) -> Option<&ImportBinding> {
+        let import = self.imports.get(name)?;
+        if import.is_of_type {
+            None
+        } else {
+            Some(import)
+        }
+    }
+
     pub fn has_function(&self, name: &str) -> bool {
         match self.declared_as(name) {
             Some(declared) => matches!(declared.kind, DeclaredKind::Function),

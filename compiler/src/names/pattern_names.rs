@@ -133,7 +133,7 @@ fn check_binding(
     }
     let is_new_in_alternative = arm_names.of_alternative.insert(String::from(name));
     match check.locals.index_of(name) {
-        None => check.declare_local(&parsed.source, binding.name, LocalKind::PatternName),
+        None => check.declare_local(names, &parsed.source, binding.name, LocalKind::PatternName),
         Some(earlier) => {
             let is_bound_by_earlier_alternative =
                 is_new_in_alternative && earlier >= arm_names.first_local;

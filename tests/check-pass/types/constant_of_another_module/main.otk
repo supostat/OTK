@@ -1,0 +1,3 @@
+import limits
+
+pub const LIMIT: i64 = 2 * limits.WIDTH

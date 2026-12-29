@@ -173,15 +173,12 @@ fn type_of_path(
         return value_of_denotation(check, parsed, denotation, last);
     }
     let mut denotation = denotation_of_first_name(check, types, names, parsed, segments[0]);
-    let mut object_name = Some(segments[0]);
     for name in &segments[1..] {
         let access = MemberAccess {
-            object_name,
             name: *name,
             member_use: MemberUse::Read,
         };
         denotation = denotation_of_member(check, types, names, parsed, denotation, access);
-        object_name = None;
     }
     value_of_denotation(check, parsed, denotation, last)
 }

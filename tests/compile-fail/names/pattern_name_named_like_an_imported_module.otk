@@ -1,0 +1,16 @@
+import std.fs
+
+pub enum Shape {
+    Circle(i64),
+    Square(i64),
+}
+
+@spec(needs: { fs })
+pub fn size_of(shape: Shape, path: Str) -> i64 {
+    if fs.exists(path) {
+        return 0
+    }
+    return match shape {
+        Shape.Circle(fs) | Shape.Square(fs) => fs * 2, // expect-error: E0702
+    }
+}

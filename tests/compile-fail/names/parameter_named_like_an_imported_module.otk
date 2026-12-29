@@ -1,0 +1,6 @@
+import std.time
+
+@spec(needs: { time })
+pub fn is_late(time: i64) -> bool { // expect-error: E0702
+    return time > time.now_ms()
+}

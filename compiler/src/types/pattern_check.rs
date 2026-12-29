@@ -65,7 +65,7 @@ pub fn check_pattern(
                 let bound = type_of_binding(check, types, names, parsed, subject, binding);
                 let bound = bound.unwrap_or(payload);
                 let bound_name = parsed.source.text_of(binding.name);
-                check.locals.declare(bound_name, bound);
+                check.declare_local(names, bound_name, bound);
             }
         }
     }

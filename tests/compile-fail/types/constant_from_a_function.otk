@@ -1,0 +1,5 @@
+pub const LIMIT: i64 = limit // expect-error: E0222
+
+pub fn limit() -> i64 {
+    return 80
+}

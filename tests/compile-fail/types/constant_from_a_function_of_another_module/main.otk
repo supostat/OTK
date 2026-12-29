@@ -1,0 +1,3 @@
+import limits
+
+pub const LIMIT: i64 = limits.width // expect-error: E0222

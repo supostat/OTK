@@ -63,16 +63,15 @@ fn has_equality(checked_type: CheckedType) -> TypeAnswer {
 
 fn is_map_key(checked_type: CheckedType) -> TypeAnswer {
     match checked_type {
-        CheckedType::Text => TypeAnswer::Yes,
+        CheckedType::Text | CheckedType::Boolean | CheckedType::Identifier(_) => TypeAnswer::Yes,
         _ => TypeAnswer::No,
     }
 }
 
 fn has_finite_size(checked_type: CheckedType) -> TypeAnswer {
     match checked_type {
-        CheckedType::Option(_) | CheckedType::Map { .. } | CheckedType::Pool(_) => {
-            TypeAnswer::AsItsParts
-        }
+        CheckedType::Option(_) => TypeAnswer::AsItsParts,
+        CheckedType::Map { .. } => TypeAnswer::AsItsKey,
         _ => TypeAnswer::Yes,
     }
 }

@@ -185,7 +185,7 @@ fn check_function(
             PassingMode::Mutable => LocalKind::MutableParameter,
             PassingMode::ReadOnly | PassingMode::Move => LocalKind::Parameter,
         };
-        check.declare_local(&parsed.source, parameter.name, kind);
+        check.declare_local(names, &parsed.source, parameter.name, kind);
     }
     if let Some(result) = function.result {
         check_type(check, names, parsed, result);

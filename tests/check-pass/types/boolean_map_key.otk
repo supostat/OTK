@@ -1,0 +1,3 @@
+pub struct Answers {
+    names: Map<bool, Str>,
+}

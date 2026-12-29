@@ -1,3 +1,0 @@
-pub struct Folder {
-    folders: Map<Str, Folder>, // expect-error: E0211
-}

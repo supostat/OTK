@@ -1,0 +1,17 @@
+pub enum Json {
+    Null,
+    Bool(bool),
+    Number(f64),
+    Text(Str),
+    Array(Vec<Json>),
+    Object(Map<Str, Json>),
+}
+
+pub fn size_of(json: Json) -> i64 {
+    return match json {
+        Json.Null | Json.Bool(_) | Json.Number(_) => 1,
+        Json.Text(text) => text.len(),
+        Json.Array(items) => items.len(),
+        Json.Object(members) => members.len(),
+    }
+}

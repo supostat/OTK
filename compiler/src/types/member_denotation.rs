@@ -1,6 +1,5 @@
 use crate::diagnostic_code::DiagnosticCode;
 use crate::names::declaration_id::DeclarationId;
-use crate::names::meaning::Meaning;
 use crate::names::program_names::ProgramNames;
 use crate::parsed_source::ParsedSource;
 use crate::span::Span;
@@ -165,44 +164,18 @@ fn denotation_of_member_of_value(
     if let Some(field_type) = field {
         return Denotation::Value(field_type);
     }
-    let message = unknown_member_message(check, types, names, parsed, object_type, access);
-    check.report(
-        &parsed.source,
-        DiagnosticCode::UnknownMember,
-        access.name.start,
-        message,
-    );
-    Denotation::Unknown
-}
-
-fn unknown_member_message(
-    check: &TypeCheck,
-    types: &ProgramTypes,
-    names: &ProgramNames,
-    parsed: &ParsedSource,
-    object_type: CheckedTypeId,
-    access: MemberAccess,
-) -> String {
     let owner = type_text(&types.declared.arena, names, object_type);
     let member = match access.member_use {
         MemberUse::Called => "method",
         MemberUse::Read => "field",
     };
-    let name = parsed.source.text_of(access.name);
-    let mut message = format!("the type `{owner}` has no {member} `{name}`");
-    if let Some(object) = access.object_name {
-        let object = parsed.source.text_of(object);
-        if let Some(import) = names.module(check.module).imports.get(object) {
-            let imported = match import.meaning {
-                Meaning::Module(module) => names.name_of_module(module),
-                _ => String::from(object),
-            };
-            message.push_str(&format!(
-                "; here `{object}` is a variable, which hides the import `{imported}`"
-            ));
-        }
-    }
-    message
+    check.report(
+        &parsed.source,
+        DiagnosticCode::UnknownMember,
+        access.name.start,
+        format!("the type `{owner}` has no {member} `{name}`"),
+    );
+    Denotation::Unknown
 }
 
 fn method_of_value(

@@ -3,5 +3,5 @@ pub struct Node {
 }
 
 pub struct Names {
-    all: Map<Id<Node>, Str>, // expect-error: E0210
+    all: Map<Id<Node>, Str>,
 }

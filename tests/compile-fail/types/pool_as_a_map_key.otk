@@ -1,0 +1,7 @@
+pub struct Node {
+    name: Str,
+}
+
+pub struct Names {
+    all: Map<Pool<Node>, Str>, // expect-error: E0210
+}
