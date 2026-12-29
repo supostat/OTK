@@ -141,7 +141,8 @@ read_diagnostic() {
 }
 
 run_check_pass_case() {
-    if find "$1" -type f -name '*.otk' -exec cat {} + | grep -q -F -e '// expect-'; then
+    marked=$(find "$1" -type f -name '*.otk' -exec grep -l -F -e '// expect-' {} +)
+    if [ -n "$marked" ]; then
         reason='holds a // expect- marker'
         return 1
     fi
