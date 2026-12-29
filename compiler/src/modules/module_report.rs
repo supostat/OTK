@@ -34,13 +34,17 @@ impl ModuleReport {
         self.unused_names_of_module.extend(diagnostics);
     }
 
+    pub fn has_errors(&self) -> bool {
+        !self.errors.is_empty()
+    }
+
     pub fn has_errors_in(&self, declaration: usize) -> bool {
         self.declarations_with_errors.contains(&declaration)
     }
 
     pub fn into_diagnostics(self) -> Vec<Diagnostic> {
         let mut diagnostics = Vec::new();
-        if self.errors.is_empty() {
+        if !self.has_errors() {
             diagnostics.extend(self.unused_names_of_module);
         }
         for unused in self.unused_locals {

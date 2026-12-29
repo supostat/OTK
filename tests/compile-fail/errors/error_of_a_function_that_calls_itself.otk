@@ -1,0 +1,11 @@
+pub enum SizeError {
+    Negative,
+}
+
+@spec(fails: { SizeError }) // expect-error: E0403
+pub fn count_down(size: i64) -> i64 {
+    if size <= 0 {
+        return 0
+    }
+    return count_down(size - 1)?
+}

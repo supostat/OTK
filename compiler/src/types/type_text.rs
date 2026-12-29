@@ -26,6 +26,24 @@ pub fn type_text_with_modules(
     text_with_names(arena, names, id, TypeNameForm::WithModule)
 }
 
+pub fn type_text_among(
+    arena: &TypeArena,
+    names: &ProgramNames,
+    id: CheckedTypeId,
+    others: &[CheckedTypeId],
+) -> String {
+    let text = type_text(arena, names, id);
+    let has_the_text = |other: &CheckedTypeId| type_text(arena, names, *other) == text;
+    if others
+        .iter()
+        .any(|other| *other != id && has_the_text(other))
+    {
+        type_text_with_modules(arena, names, id)
+    } else {
+        text
+    }
+}
+
 fn text_with_names(
     arena: &TypeArena,
     names: &ProgramNames,

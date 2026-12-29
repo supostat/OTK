@@ -2,12 +2,11 @@ use crate::diagnostic::Diagnostic;
 use crate::diagnostic_code::DiagnosticCode;
 use crate::effects::body_facts::BodyFacts;
 use crate::effects::call_mark::CallMark;
+use crate::effects::callee_name::written_name;
 use crate::effects::misplaced_mark::MisplacedMark;
 use crate::effects::recorded_call::RecordedCall;
 use crate::names::program_names::ProgramNames;
 use crate::parsed_source::ParsedSource;
-use crate::syntax::expression_id::ExpressionId;
-use crate::syntax::expression_kind::ExpressionKind;
 use crate::types::checked_type::CheckedType;
 use crate::types::name_denotation::object_name;
 use crate::types::program_types::ProgramTypes;
@@ -111,18 +110,4 @@ fn needless_message(
         }
         _ => removal,
     }
-}
-
-fn written_name(parsed: &ParsedSource, callee: ExpressionId) -> String {
-    let mut names = vec![parsed.source.text_of(object_name(parsed, callee))];
-    let mut link = callee;
-    while let ExpressionKind::Member { object, .. } = parsed.tree.expression(link).kind {
-        names.push(parsed.source.text_of(object_name(parsed, object)));
-        link = object;
-    }
-    if !matches!(parsed.tree.expression(link).kind, ExpressionKind::Name) {
-        names.truncate(1);
-    }
-    names.reverse();
-    names.join(".")
 }

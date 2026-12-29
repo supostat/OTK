@@ -241,6 +241,13 @@ impl DeclaredTypes {
         None
     }
 
+    pub fn errors_of(&self, function: DeclarationId) -> &[CheckedTypeId] {
+        match self.declaration(function) {
+            DeclarationTypes::Function(function) => &function.fails,
+            _ => &[],
+        }
+    }
+
     pub fn fields_of(&self, owner: CheckedType) -> &[FieldType] {
         if let CheckedType::Declared(id) = owner
             && let DeclarationTypes::Structure(fields) = self.declaration(id)

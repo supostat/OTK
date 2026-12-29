@@ -1,0 +1,18 @@
+pub enum SizeError {
+    Empty,
+}
+
+pub enum TextError {
+    TooLong(i64),
+}
+
+@spec(fails: { SizeError })
+pub fn size_of(text: Str) -> i64 {
+    if text.len() == 0 {
+        fail SizeError.Empty
+    }
+    if text.len() > 100 {
+        fail TextError.TooLong(text.len()) // expect-error: E0401
+    }
+    return text.len()
+}

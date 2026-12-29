@@ -1,0 +1,10 @@
+pub enum SizeError {
+    Empty,
+}
+
+pub fn size_of(text: Str) -> i64 {
+    if text.len() == 0 {
+        fail SizeError.Empty // expect-error: E0401
+    }
+    return text.len()
+}

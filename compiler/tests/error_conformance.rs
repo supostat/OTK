@@ -27,6 +27,19 @@ fn assert_check(name: &str, text: &str, expected: &str) {
     assert_check_of(name, &[("main.otk", text)], expected);
 }
 
+#[track_caller]
+fn assert_single_error(name: &str, case: &str, text: &str, expected: &str) {
+    let directory = directory_with(name, &[("main.otk", text)]);
+    let output = run_in(&directory, &["check", "main.otk"]);
+    let diagnostics = String::from_utf8_lossy(&output.stderr);
+    let lines: Vec<&str> = diagnostics.lines().collect();
+    assert_eq!(lines.len(), 1, "{case}: {diagnostics}");
+    assert!(
+        lines[0].starts_with(&format!("main.otk:{expected}")),
+        "{case}: {diagnostics}"
+    );
+}
+
 #[test]
 fn every_wrong_use_of_an_error_gives_its_one_diagnostic() {
     assert_suite_passes(&["tests/compile-fail/errors"]);
@@ -204,15 +217,7 @@ fn a_missing_or_needless_mark_is_the_only_error_of_its_place() {
     ];
     for (value, expected) in cases {
         let text = format!("{SIZE_OF}pub fn total(text: Str) -> i64 {{\n    return {value}\n}}\n");
-        let directory = directory_with("one_error_of_a_mark", &[("main.otk", &text)]);
-        let output = run_in(&directory, &["check", "main.otk"]);
-        let diagnostics = String::from_utf8_lossy(&output.stderr);
-        let lines: Vec<&str> = diagnostics.lines().collect();
-        assert_eq!(lines.len(), 1, "{value}: {diagnostics}");
-        assert!(
-            lines[0].starts_with(&format!("main.otk:{expected}")),
-            "{value}: {diagnostics}"
-        );
+        assert_single_error("one_error_of_a_mark", value, &text, expected);
     }
 }
 
@@ -397,4 +402,359 @@ fn a_call_into_a_module_that_is_checked_later_is_checked_like_any_other() {
             "shapes.otk:18:12: error[E0209] type_mismatch: expected `i64`, found `Str`\n",
         ),
     );
+}
+
+#[test]
+fn a_function_that_lacks_several_errors_gives_one_diagnostic_at_the_first_place() {
+    let text = format!(
+        concat!(
+            "import std.fs\nimport std.fs.FsError\n\n{}",
+            "pub enum TextError {{\n    TooLong(i64),\n}}\n\n",
+            "@spec(needs: {{ fs }}, fails: {{ FsError, SizeError }})\n",
+            "pub fn size_in(path: Str) -> i64 {{\n    return size_of(fs.read_text(path)?)?\n}}\n\n",
+            "@spec(needs: {{ fs }})\n",
+            "pub fn total(path: Str) -> i64 {{\n",
+            "    let size = size_in(path)? + size_of(path)?\n",
+            "    if size > 10 {{\n        fail TextError.TooLong(size)\n    }}\n",
+            "    if size > 5 {{\n        fail \"five\"\n    }}\n",
+            "    return size\n}}\n\n",
+            "@spec(fails: {{ SizeError }})\n",
+            "pub fn sizes(text: Str) -> i64 {{\n",
+            "    if text.len() > 9 {{\n        fail [text.len()]\n    }}\n",
+            "    return size_of(text)?\n}}\n",
+        ),
+        SIZE_OF
+    );
+    assert_check(
+        "several_missing_errors",
+        &text,
+        concat!(
+            "main.otk:27:29: error[E0401] error_not_declared: ",
+            "`total` propagates `FsError` from `size_in` ",
+            "but `FsError` is not listed in `fails` of its @spec; ",
+            "`fails` also lacks `SizeError`, `Str`, `TextError`\n",
+            "main.otk:40:9: error[E0401] error_not_declared: ",
+            "`sizes` fails with `Vec<i64>` ",
+            "but `Vec<i64>` is not listed in `fails` of its @spec\n",
+        ),
+    );
+}
+
+#[test]
+fn a_missing_error_is_told_from_a_listed_one_of_the_same_name() {
+    let text = format!(
+        concat!(
+            "import shapes\n\n{}",
+            "@spec(fails: {{ SizeError }})\n",
+            "pub fn total(text: Str) -> i64 {{\n",
+            "    return size_of(text)? + shapes.size_of(text)?\n}}\n",
+        ),
+        SIZE_OF
+    );
+    assert_check_of(
+        "missing_error_with_the_name_of_another",
+        &[("main.otk", &text), ("shapes.otk", SIZE_OF.trim_end())],
+        concat!(
+            "main.otk:17:49: error[E0401] error_not_declared: ",
+            "`total` propagates `shapes.SizeError` from `shapes.size_of` ",
+            "but `shapes.SizeError` is not listed in `fails` of its @spec\n",
+        ),
+    );
+}
+
+#[test]
+fn a_condition_and_a_test_cannot_fail() {
+    let text = format!(
+        concat!(
+            "{}",
+            "type Long = i64 where if self > 0 {{ size_of(\"a\")? > 0 }} else {{ fail 1 }}\n\n",
+            "@spec(\n",
+            "    requires: {{ size_of(text)? > 0 }},\n",
+            "    ensures: {{ if result > 0 {{ true }} else {{ fail SizeError.Empty }} }},\n",
+            ")\n",
+            "pub fn long(text: Str) -> i64 {{\n    return Long.check(text.len()).unwrap().raw()\n}}\n\n",
+            "test \"a size\" {{\n",
+            "    if size_of(\"a\")? > 1 {{\n        fail SizeError.Empty\n    }}\n",
+            "    fail 1\n}}\n",
+        ),
+        SIZE_OF
+    );
+    let propagation = concat!(
+        "error[E0401] error_not_declared: a condition cannot fail: ",
+        "look at the error of `size_of` with `match try size_of(...)`\n",
+    );
+    let failure = concat!(
+        "error[E0401] error_not_declared: a condition cannot fail: ",
+        "give `false` in place of the `fail`\n",
+    );
+    let in_a_test = concat!(
+        "error[E0401] error_not_declared: a test has no `fails`: ",
+        "end it with `assert` or `panic` in place of the `fail`\n",
+    );
+    assert_check(
+        "errors_of_conditions_and_tests",
+        &text,
+        &format!(
+            concat!(
+                "main.otk:13:49: {0}",
+                "main.otk:13:64: {1}",
+                "main.otk:16:30: {0}",
+                "main.otk:17:46: {1}",
+                "main.otk:25:9: {2}",
+                "main.otk:27:5: {2}",
+            ),
+            propagation, failure, in_a_test
+        ),
+    );
+}
+
+#[test]
+fn a_missing_error_does_not_wait_for_other_errors() {
+    let text = format!(
+        concat!(
+            "{}",
+            "pub fn total(text: Str) -> i64 {{\n",
+            "    let size: Str = 1\n",
+            "    return size_of(size)?\n}}\n\n",
+            "@spec(fails: {{ SizeEror }})\n",
+            "pub fn half(text: Str) -> i64 {{\n    return size_of(text)? / 2\n}}\n\n",
+            "@spec(fails: {{ Vec }})\n",
+            "pub fn double(text: Str) -> i64 {{\n    return size_of(text)? * 2\n}}\n\n",
+            "pub fn refuse() {{\n    fail SizeError.Empt\n}}\n",
+        ),
+        SIZE_OF
+    );
+    assert_check(
+        "missing_errors_beside_other_errors",
+        &text,
+        concat!(
+            "main.otk:14:21: error[E0209] type_mismatch: expected `Str`, found `i64`\n",
+            "main.otk:15:25: error[E0401] error_not_declared: ",
+            "`total` propagates `SizeError` from `size_of` ",
+            "but `SizeError` is not listed in `fails` of its @spec\n",
+            "main.otk:18:16: error[E0206] unknown_type: there is no type `SizeEror`\n",
+            "main.otk:23:16: error[E0210] invalid_type_arguments: ",
+            "`Vec<T>` takes 1 type argument, not 0\n",
+            "main.otk:29:20: error[E0208] unknown_member: ",
+            "the type `SizeError` has no variant `Empt`\n",
+        ),
+    );
+}
+
+#[test]
+fn a_wrong_mark_says_nothing_about_the_way_of_the_errors() {
+    let cases = [
+        ("let size = try size_of(text)?", "14:16: error[E0405]"),
+        ("let size = size_of(text)??", "14:30: error[E0405]"),
+        ("let size = size_of(text)", "14:16: error[E0402]"),
+    ];
+    for (statement, expected) in cases {
+        let text = format!(
+            "{SIZE_OF}pub fn total(text: Str) -> bool {{\n    {statement}\n    return size == size\n}}\n"
+        );
+        assert_single_error("errors_behind_a_wrong_mark", statement, &text, expected);
+    }
+}
+
+#[test]
+fn the_message_about_an_unused_error_says_who_passes_it_on() {
+    let text = format!(
+        concat!(
+            "{}",
+            "@spec(fails: {{ SizeError, Str }})\n",
+            "pub fn alone(text: Str) -> i64 {{\n",
+            "    let outcome = try size_of(text)\n",
+            "    if outcome.is_err() {{\n        fail \"empty\"\n    }}\n",
+            "    return outcome.unwrap()\n}}\n\n",
+            "@spec(fails: {{ SizeError }})\n",
+            "pub fn repeated(size: i64) -> i64 {{\n    return repeated(size - 1)?\n}}\n\n",
+            "@spec(fails: {{ SizeError, Str }})\n",
+            "pub fn first(size: i64) -> i64 {{\n    return second(size)?\n}}\n\n",
+            "@spec(fails: {{ SizeError, Str }})\n",
+            "pub fn second(size: i64) -> i64 {{\n",
+            "    if size == 0 {{\n        fail \"none\"\n    }}\n",
+            "    return third(size)?\n}}\n\n",
+            "@spec(fails: {{ SizeError, Str }})\n",
+            "pub fn third(size: i64) -> i64 {{\n    return first(size - 1)?\n}}\n",
+        ),
+        SIZE_OF
+    );
+    assert_check(
+        "unused_errors",
+        &text,
+        concat!(
+            "main.otk:13:16: error[E0403] unused_error: ",
+            "`alone` never fails with `SizeError`: remove it from `fails`\n",
+            "main.otk:22:16: error[E0403] unused_error: ",
+            "`repeated` only passes `SizeError` to itself, and nothing raises it: ",
+            "remove it from `fails`\n",
+            "main.otk:27:16: error[E0403] unused_error: ",
+            "`first`, `second`, `third` only pass `SizeError` to each other, ",
+            "and nothing raises it: remove it from `fails` of each\n",
+        ),
+    );
+}
+
+#[test]
+fn functions_that_call_each_other_without_propagation_are_judged_one_by_one() {
+    assert_check(
+        "groups_of_propagation",
+        concat!(
+            "@spec(fails: { Str })\n",
+            "pub fn first(size: i64) -> i64 {\n",
+            "    if size == 0 {\n        fail \"none\"\n    }\n",
+            "    return second(size - 1)?\n}\n\n",
+            "@spec(fails: { Str })\n",
+            "pub fn second(size: i64) -> i64 {\n",
+            "    return match try first(size) {\n",
+            "        Ok(found) => found,\n",
+            "        Err(_: Str) => 0,\n",
+            "    }\n}\n",
+        ),
+        concat!(
+            "main.otk:9:16: error[E0403] unused_error: ",
+            "`second` never fails with `Str`: remove it from `fails`\n",
+        ),
+    );
+}
+
+#[test]
+fn an_error_written_twice_is_reported_at_each_further_place_that_is_needed() {
+    let text = format!(
+        concat!(
+            "{}",
+            "@spec(fails: {{ SizeError, SizeError, Str, Str, SizeError }})\n",
+            "pub fn total(text: Str) -> i64 {{\n    return size_of(text)?\n}}\n\n",
+            "@spec(fails: {{ SizeError, SizeError }})\n",
+            "test \"a size\" {{\n    assert size_of(\"a\")? == 1\n}}\n",
+        ),
+        SIZE_OF
+    );
+    assert_check(
+        "errors_written_twice",
+        &text,
+        concat!(
+            "main.otk:13:27: error[E0403] unused_error: ",
+            "`SizeError` is written twice in `fails`: remove this one\n",
+            "main.otk:13:38: error[E0403] unused_error: ",
+            "`total` never fails with `Str`: remove it from `fails`\n",
+            "main.otk:13:48: error[E0403] unused_error: ",
+            "`SizeError` is written twice in `fails`: remove this one\n",
+            "main.otk:18:16: error[E0403] unused_error: ",
+            "a test has no `fails`: an error that `?` propagates fails it\n",
+        ),
+    );
+}
+
+#[test]
+fn an_unused_error_waits_until_the_called_functions_of_all_modules_are_right() {
+    let main = concat!(
+        "import middle\nimport shapes\nimport shapes.SizeError\n\n",
+        "@spec(fails: { SizeError })\n",
+        "pub fn first() -> i64 {\n    return shapes.broken(1)\n}\n\n",
+        "@spec(fails: { SizeError, Str })\n",
+        "pub fn second() -> i64 {\n    return middle.half(1)?\n}\n\n",
+        "@spec(fails: { SizeError })\n",
+        "pub fn third() -> i64 {\n    return shapes.double(1)\n}\n",
+    );
+    let middle = concat!(
+        "import shapes\nimport shapes.SizeError\n\n",
+        "@spec(fails: { SizeError })\n",
+        "pub fn half(size: i64) -> i64 {\n",
+        "    if size == 0 {\n        fail SizeError.Empty\n    }\n",
+        "    return shapes.broken(size) / 2\n}\n\n",
+        "@spec(fails: { SizeError })\n",
+        "pub fn unused(size: i64) -> i64 {\n    return shapes.broken(size)\n}\n",
+    );
+    let shapes = |specification: &str| {
+        format!(
+            concat!(
+                "pub enum SizeError {{\n    Empty,\n}}\n\n",
+                "{}pub fn broken(size: i64) -> i64 {{\n",
+                "    if size == 0 {{\n        fail SizeError.Empty\n    }}\n",
+                "    return size\n}}\n\n",
+                "pub fn double(size: i64) -> i64 {{\n    return size * 2\n}}\n",
+            ),
+            specification
+        )
+    };
+    assert_check_of(
+        "unused_errors_above_a_missing_one",
+        &[
+            ("main.otk", main),
+            ("middle.otk", middle),
+            ("shapes.otk", &shapes("")),
+        ],
+        concat!(
+            "main.otk:15:16: error[E0403] unused_error: ",
+            "`third` never fails with `SizeError`: remove it from `fails`\n",
+            "shapes.otk:7:9: error[E0401] error_not_declared: ",
+            "`broken` fails with `SizeError` ",
+            "but `SizeError` is not listed in `fails` of its @spec\n",
+        ),
+    );
+}
+
+#[test]
+fn unused_errors_do_not_wait_for_each_other_and_wait_for_needless_marks() {
+    let text = format!(
+        concat!(
+            "{}",
+            "@spec(fails: {{ SizeError }})\n",
+            "pub fn first(size: i64) -> i64 {{\n    return size\n}}\n\n",
+            "@spec(fails: {{ SizeError, Str }})\n",
+            "pub fn second(size: i64) -> i64 {{\n    return first(size)?\n}}\n\n",
+            "@spec(fails: {{ SizeError }})\n",
+            "pub fn third(text: Str) -> i64 {{\n    return text.len()?\n}}\n",
+        ),
+        SIZE_OF
+    );
+    assert_check(
+        "unused_errors_beside_others",
+        &text,
+        concat!(
+            "main.otk:13:16: error[E0403] unused_error: ",
+            "`first` never fails with `SizeError`: remove it from `fails`\n",
+            "main.otk:18:27: error[E0403] unused_error: ",
+            "`second` never fails with `Str`: remove it from `fails`\n",
+            "main.otk:25:22: error[E0404] call_cannot_fail: ",
+            "`text.len` cannot fail: remove the `?`\n",
+        ),
+    );
+}
+
+#[test]
+fn an_error_of_an_unknown_type_may_be_any_of_the_listed_ones() {
+    let text = format!(
+        concat!(
+            "{}",
+            "pub struct Holder {{\n    cause: SizeEror,\n}}\n\n",
+            "@spec(fails: {{ SizeError }})\n",
+            "pub fn refuse(holder: Holder) {{\n    fail holder.cause\n}}\n\n",
+            "pub fn refuse_again(holder: Holder) {{\n    fail holder.cause\n}}\n\n",
+            "pub fn total(holder: Holder) {{\n    refuse_again(holder)?\n}}\n",
+        ),
+        SIZE_OF
+    );
+    assert_check(
+        "errors_of_unknown_types",
+        &text,
+        "main.otk:14:12: error[E0206] unknown_type: there is no type `SizeEror`\n",
+    );
+}
+
+#[test]
+fn an_expression_that_never_gives_a_value_hides_no_error() {
+    let cases = [
+        ("return panic(\"a\").size()", "13:16: error[E0403]"),
+        ("fail panic(\"a\").size()", "13:16: error[E0403]"),
+        ("fail panic(\"a\")", "13:16: error[E0403]"),
+        ("return panic(\"a\").size()?", "15:29: error[E0404]"),
+    ];
+    for (statement, expected) in cases {
+        let text = format!(
+            "{SIZE_OF}@spec(fails: {{ SizeError }})\npub fn total() -> i64 {{\n    {statement}\n}}\n"
+        );
+        assert_single_error("values_that_never_exist", statement, &text, expected);
+    }
 }

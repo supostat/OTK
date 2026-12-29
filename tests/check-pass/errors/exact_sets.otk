@@ -1,0 +1,99 @@
+import std.fs
+import std.fs.FsError
+
+pub enum SizeError {
+    Negative,
+    TooLarge(i64),
+}
+
+pub struct Place {
+    line: i64,
+}
+
+pub type Percent = i64 where self >= 0 && self <= 100
+
+@spec(
+    needs: { fs },
+    fails: { FsError, SizeError },
+)
+pub fn size_of(path: Str) -> i64 {
+    let size = fs.read_text(path)?.len()
+    if size > 1000 {
+        fail SizeError.TooLarge(size)
+    }
+    return size
+}
+
+@spec(
+    needs: { fs },
+    fails: { SizeError },
+)
+pub fn size_or_zero(path: Str) -> i64 {
+    return match try size_of(path) {
+        Ok(size) => size,
+        Err(_: FsError) => 0,
+        Err(cause: SizeError) => fail cause,
+    }
+}
+
+@spec(fails: { Percent, Place, Str, i64 })
+pub fn refuse(share: Percent, line: i64) -> bool {
+    if share.raw() > 50 {
+        fail share
+    }
+    if line > 100 {
+        fail Place { line: line }
+    }
+    if line > 10 {
+        fail "the line ${line} is too long"
+    }
+    if line > 1 {
+        fail line
+    }
+    return true
+}
+
+@spec(fails: { SizeError })
+pub fn is_even(size: i64) -> bool {
+    if size < 0 {
+        fail SizeError.Negative
+    }
+    if size == 0 {
+        return true
+    }
+    return is_odd(size - 1)?
+}
+
+@spec(fails: { SizeError })
+pub fn is_odd(size: i64) -> bool {
+    if size == 0 {
+        return false
+    }
+    return is_even(size - 1)?
+}
+
+@spec(fails: { SizeError })
+pub fn sum_to(size: i64) -> i64 {
+    if size > 1000 {
+        fail SizeError.TooLarge(size)
+    }
+    return if size <= 0 { 0 } else { size + sum_to(size - 1)? }
+}
+
+@spec(
+    needs: { fs },
+    fails: { SizeError },
+)
+fn main() -> i64 {
+    let size = size_or_zero("exact_sets.otk")?
+    if !is_even(size)? {
+        fail SizeError.TooLarge(size)
+    }
+    return sum_to(size)?
+}
+
+test "an error of a call fails the test" {
+    assert is_even(4)?
+    assert !is_odd(4)?
+    assert sum_to(3)? == 6
+}

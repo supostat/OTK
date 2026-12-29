@@ -1,0 +1,9 @@
+pub enum SizeError {
+    Empty,
+}
+
+@spec(fails: { SizeError })
+pub fn size_of(text: Str) -> i64 {
+    return text.len()
+    fail SizeError.Empty // expect-error: E0706
+}

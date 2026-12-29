@@ -1,11 +1,16 @@
 pub mod body_facts;
 pub mod call_graph;
 pub mod call_mark;
+pub mod callee_name;
 pub mod declaration_facts;
 pub mod doubtful_declarations;
 pub mod fact_check;
 pub mod mark_check;
 pub mod mark_kind;
 pub mod misplaced_mark;
+pub mod propagation_group;
+pub mod raised_error;
 pub mod recorded_call;
 pub mod recorded_failure;
+pub mod undeclared_errors;
+pub mod unused_errors;

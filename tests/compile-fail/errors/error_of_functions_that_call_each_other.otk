@@ -1,0 +1,19 @@
+pub enum SizeError {
+    Negative,
+}
+
+@spec(fails: { SizeError }) // expect-error: E0403
+pub fn is_even(size: i64) -> bool {
+    if size == 0 {
+        return true
+    }
+    return is_odd(size - 1)?
+}
+
+@spec(fails: { SizeError })
+pub fn is_odd(size: i64) -> bool {
+    if size == 0 {
+        return false
+    }
+    return is_even(size - 1)?
+}
