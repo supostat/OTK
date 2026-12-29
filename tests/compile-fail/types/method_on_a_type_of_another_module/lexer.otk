@@ -1,0 +1,4 @@
+pub struct Token {
+    start: i64,
+    end: i64,
+}

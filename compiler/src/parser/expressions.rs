@@ -1,5 +1,5 @@
 use super::{Parser, check_level, starts_with_uppercase};
-use crate::built_in_generic_type::is_built_in_generic_type;
+use crate::built_in_type::is_built_in_generic_type;
 use crate::diagnostic_code::DiagnosticCode;
 use crate::source_file::SourceFile;
 use crate::syntax::argument::Argument;

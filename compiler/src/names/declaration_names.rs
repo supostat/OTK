@@ -204,10 +204,8 @@ fn check_specification(
     let Some(specification) = specification else {
         return;
     };
-    if let Some(errors) = &specification.fails {
-        for error in &errors.names {
-            check_type_path(check, names, parsed, &[*error]);
-        }
+    for error in specification.error_names() {
+        check_type_path(check, names, parsed, &[*error]);
     }
     check_conditions(check, names, parsed, specification.requires.as_ref());
     check.is_in_ensures = true;

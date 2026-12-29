@@ -1,0 +1,3 @@
+pub struct Answers {
+    names: Map<Option<i64>, Str>, // expect-error: E0210
+}

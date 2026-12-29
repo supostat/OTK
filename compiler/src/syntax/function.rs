@@ -13,3 +13,12 @@ pub struct Function {
     pub result: Option<TypeId>,
     pub body: Block,
 }
+
+impl Function {
+    pub fn error_names(&self) -> &[Span] {
+        match &self.specification {
+            Some(specification) => specification.error_names(),
+            None => &[],
+        }
+    }
+}

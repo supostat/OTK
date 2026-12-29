@@ -98,7 +98,7 @@ fn a_type_import_closes_a_cycle() {
             ),
             (
                 "b.otk",
-                "import a.Left\n\npub enum Right {\n    Of(Left),\n}\n",
+                "import a.Left\n\npub enum Right {\n    Of(Vec<Left>),\n}\n",
             ),
         ],
     );

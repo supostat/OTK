@@ -1,0 +1,4 @@
+pub struct Node {
+    value: i64,
+    next: Node, // expect-error: E0211
+}

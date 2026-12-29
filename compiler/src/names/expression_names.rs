@@ -311,9 +311,9 @@ fn check_member_of_type(
 ) {
     let name = parsed.source.text_of(span);
     let message = match type_name {
-        TypeName::BuiltIn | TypeName::Unknown => return,
+        TypeName::BuiltIn(_) | TypeName::Unknown => return,
         TypeName::Standard(standard) => {
-            if standard.variants.contains(&name) {
+            if standard.has_variant(name) {
                 return;
             }
             no_variant_message(standard.name, name)

@@ -1,0 +1,5 @@
+import lexer.Token
+
+pub fn width(self: Token) -> i64 { // expect-error: E0221
+    return self.end - self.start
+}

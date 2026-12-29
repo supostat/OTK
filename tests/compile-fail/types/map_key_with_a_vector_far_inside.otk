@@ -1,0 +1,17 @@
+struct Word {
+    letters: Vec<u8>,
+}
+
+enum Name {
+    Short(Str),
+    Long(Word),
+}
+
+struct Place {
+    line: i64,
+    name: Name,
+}
+
+pub fn count_of(places: Map<Place, i64>) -> i64 { // expect-error: E0210
+    return places.len()
+}

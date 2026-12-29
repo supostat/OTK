@@ -1,0 +1,8 @@
+import std.fs.FsError
+
+pub fn is_known(self: FsError) -> bool { // expect-error: E0221
+    return match self {
+        FsError.NotFound(_) | FsError.Denied(_) => true,
+        FsError.Other(_) => false,
+    }
+}

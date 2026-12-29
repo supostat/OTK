@@ -1,0 +1,1 @@
+pub type Yes = bool where self // expect-error: E0225

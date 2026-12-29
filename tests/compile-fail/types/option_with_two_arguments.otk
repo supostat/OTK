@@ -1,0 +1,3 @@
+pub struct Setting {
+    value: Option<Str, i64>, // expect-error: E0210
+}

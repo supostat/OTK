@@ -1,0 +1,1 @@
+pub const LIMIT: Option<i64> = None // expect-error: E0222

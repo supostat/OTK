@@ -1,0 +1,4 @@
+pub enum Expr {
+    Int(i64),
+    Call(Str, Vec), // expect-error: E0210
+}

@@ -1,0 +1,9 @@
+pub enum Expr {
+    Int(i64),
+    Call(Call), // expect-error: E0211
+}
+
+pub struct Call {
+    name: Str,
+    argument: Option<Expr>,
+}

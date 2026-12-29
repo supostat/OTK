@@ -11,3 +11,12 @@ pub struct Specification {
     pub body: Span,
     pub span: Span,
 }
+
+impl Specification {
+    pub fn error_names(&self) -> &[Span] {
+        match &self.fails {
+            Some(errors) => &errors.names,
+            None => &[],
+        }
+    }
+}

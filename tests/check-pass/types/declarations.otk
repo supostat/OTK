@@ -1,0 +1,125 @@
+import std.fs.FsError
+import std.proc
+
+const ANSWER: i64 = 6 * (8 - 1)
+
+const DEFAULT_PORT: u32 = 0x1F90
+
+const IS_STRICT: bool = !false && 1 < 2
+
+const LARGE: u64 = 18446744073709551615
+
+const LETTERS: Vec<u8> = ['a', 'b' + 1]
+
+const LOWEST: i64 = -9223372036854775808
+
+const NAMES: Vec<Str> = ["price: \${price}", ""]
+
+const NOTHING: Vec<Vec<i64>> = [[], [-1]]
+
+const SHARE: f64 = 0.5
+
+pub type Digit = u8 where self >= '0' && self <= '9'
+
+type Name = Str where self.len() > 0
+
+pub type Percent = i64 where self >= 0 && self <= 100
+
+type Port = u32 where self >= 1
+
+type Total = u64 where self > 0
+
+struct Empty {}
+
+pub enum Expr {
+    Int(i64),
+    Name(Str),
+    Add(Id<Expr>, Id<Expr>),
+    Call(Str, Vec<Expr>),
+}
+
+pub struct Folder {
+    name: Str,
+    folders: Vec<Folder>,
+    parent: Option<Id<Folder>>,
+    by_name: Map<Str, Vec<Folder>>,
+}
+
+struct Block {
+    statements: Vec<Statement>,
+}
+
+enum Statement {
+    Nested(Block),
+    Return(Option<Expr>),
+}
+
+pub struct Parser {
+    exprs: Pool<Expr>,
+    folders: Pool<Folder>,
+}
+
+pub enum Kind {
+    Word,
+    Space,
+}
+
+struct Place {
+    kind: Kind,
+    line: i64,
+    file: Str,
+}
+
+enum Key {
+    Whole(Place),
+    Part(Place, u8, u32, u64),
+    Nothing(Empty),
+}
+
+struct Tables {
+    bytes: Map<u8, bool>,
+    ports: Map<u32, Port>,
+    totals: Map<u64, Total>,
+    lines: Map<i64, Map<Str, f64>>,
+    places: Map<Place, Vec<Place>>,
+    keys: Map<Key, Key>,
+}
+
+fn is_word(self: Kind) -> bool {
+    return self == Kind.Word
+}
+
+fn half(self: Percent) -> i64 {
+    return self.raw() / 2
+}
+
+pub fn clear(mut self: Parser) {
+    self.exprs = Pool<Expr>.new()
+}
+
+@spec(fails: { FsError, Kind, Percent, Str, i64 })
+pub fn end_with(kind: Kind, share: Percent, error: Option<FsError>) -> Digit {
+    match error {
+        Some(cause) => fail cause,
+        None => {},
+    }
+    if kind.is_word() {
+        fail kind
+    }
+    if share.half() > 10 {
+        fail share
+    }
+    if IS_STRICT {
+        fail "strict"
+    }
+    if DEFAULT_PORT > 0 {
+        fail ANSWER
+    }
+    return '1'
+}
+
+pub fn text_of(error: proc.ProcError) -> Str {
+    return match error {
+        proc.ProcError.NotFound(name) | proc.ProcError.Other(name) => name.clone(),
+    }
+}

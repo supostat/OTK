@@ -1,9 +1,14 @@
+use crate::integer_type::IntegerType;
 use crate::modules::standard_type::StandardType;
+use crate::modules::standard_variant::StandardVariant;
+use crate::types::built_in_function::BuiltInFunction;
+use crate::types::built_in_parameter::BuiltInParameter;
+use crate::types::type_form::TypeForm;
 
 pub struct StandardModule {
     pub name: &'static str,
     pub types: &'static [StandardType],
-    pub functions: &'static [&'static str],
+    pub functions: &'static [BuiltInFunction],
 }
 
 impl StandardModule {
@@ -16,58 +21,215 @@ impl StandardModule {
         }
         found
     }
+
+    pub fn function_named(&self, name: &str) -> Option<&'static BuiltInFunction> {
+        let mut found = None;
+        for function in self.functions {
+            if function.name == name {
+                found = Some(function);
+            }
+        }
+        found
+    }
 }
+
+const FILE_ERROR: StandardType = StandardType {
+    name: "FsError",
+    variants: &[
+        StandardVariant {
+            name: "NotFound",
+            payload: &[TypeForm::Text],
+        },
+        StandardVariant {
+            name: "Denied",
+            payload: &[TypeForm::Text],
+        },
+        StandardVariant {
+            name: "Other",
+            payload: &[TypeForm::Text],
+        },
+    ],
+};
+
+const PROCESS_ERROR: StandardType = StandardType {
+    name: "ProcError",
+    variants: &[
+        StandardVariant {
+            name: "NotFound",
+            payload: &[TypeForm::Text],
+        },
+        StandardVariant {
+            name: "Other",
+            payload: &[TypeForm::Text],
+        },
+    ],
+};
 
 pub const STANDARD_MODULES: [StandardModule; 7] = [
     StandardModule {
         name: "std.env",
         types: &[],
-        functions: &["args", "get"],
+        functions: &[
+            BuiltInFunction {
+                name: "args",
+                parameters: &[],
+                result: Some(TypeForm::Vector(&TypeForm::Text)),
+                fails: &[],
+            },
+            BuiltInFunction {
+                name: "get",
+                parameters: &[BuiltInParameter::read_only("name", TypeForm::Text)],
+                result: Some(TypeForm::Option(&TypeForm::Text)),
+                fails: &[],
+            },
+        ],
     },
     StandardModule {
         name: "std.fs",
-        types: &[StandardType {
-            name: "FsError",
-            variants: &["NotFound", "Denied", "Other"],
-        }],
+        types: &[FILE_ERROR],
         functions: &[
-            "read_text",
-            "read_bytes",
-            "write_text",
-            "append_text",
-            "remove",
-            "exists",
-            "is_dir",
-            "list_dir",
+            BuiltInFunction {
+                name: "read_text",
+                parameters: &[BuiltInParameter::read_only("path", TypeForm::Text)],
+                result: Some(TypeForm::Text),
+                fails: &[TypeForm::Standard(&FILE_ERROR)],
+            },
+            BuiltInFunction {
+                name: "read_bytes",
+                parameters: &[BuiltInParameter::read_only("path", TypeForm::Text)],
+                result: Some(TypeForm::Vector(&TypeForm::Integer(IntegerType::U8))),
+                fails: &[TypeForm::Standard(&FILE_ERROR)],
+            },
+            BuiltInFunction {
+                name: "write_text",
+                parameters: &[
+                    BuiltInParameter::read_only("path", TypeForm::Text),
+                    BuiltInParameter::read_only("text", TypeForm::Text),
+                ],
+                result: None,
+                fails: &[TypeForm::Standard(&FILE_ERROR)],
+            },
+            BuiltInFunction {
+                name: "append_text",
+                parameters: &[
+                    BuiltInParameter::read_only("path", TypeForm::Text),
+                    BuiltInParameter::read_only("text", TypeForm::Text),
+                ],
+                result: None,
+                fails: &[TypeForm::Standard(&FILE_ERROR)],
+            },
+            BuiltInFunction {
+                name: "remove",
+                parameters: &[BuiltInParameter::read_only("path", TypeForm::Text)],
+                result: None,
+                fails: &[TypeForm::Standard(&FILE_ERROR)],
+            },
+            BuiltInFunction {
+                name: "exists",
+                parameters: &[BuiltInParameter::read_only("path", TypeForm::Text)],
+                result: Some(TypeForm::Boolean),
+                fails: &[],
+            },
+            BuiltInFunction {
+                name: "is_dir",
+                parameters: &[BuiltInParameter::read_only("path", TypeForm::Text)],
+                result: Some(TypeForm::Boolean),
+                fails: &[],
+            },
+            BuiltInFunction {
+                name: "list_dir",
+                parameters: &[BuiltInParameter::read_only("path", TypeForm::Text)],
+                result: Some(TypeForm::Vector(&TypeForm::Text)),
+                fails: &[TypeForm::Standard(&FILE_ERROR)],
+            },
         ],
     },
     StandardModule {
         name: "std.io",
         types: &[],
-        functions: &["print", "println", "eprintln", "read_all"],
+        functions: &[
+            BuiltInFunction {
+                name: "print",
+                parameters: &[BuiltInParameter::read_only("text", TypeForm::Text)],
+                result: None,
+                fails: &[],
+            },
+            BuiltInFunction {
+                name: "println",
+                parameters: &[BuiltInParameter::read_only("text", TypeForm::Text)],
+                result: None,
+                fails: &[],
+            },
+            BuiltInFunction {
+                name: "eprintln",
+                parameters: &[BuiltInParameter::read_only("text", TypeForm::Text)],
+                result: None,
+                fails: &[],
+            },
+            BuiltInFunction {
+                name: "read_all",
+                parameters: &[],
+                result: Some(TypeForm::Text),
+                fails: &[],
+            },
+        ],
     },
     StandardModule {
         name: "std.mem",
         types: &[],
-        functions: &["replace"],
+        functions: &[BuiltInFunction {
+            name: "replace",
+            parameters: &[
+                BuiltInParameter::mutable("slot", TypeForm::Argument(0)),
+                BuiltInParameter::moved("value", TypeForm::Argument(0)),
+            ],
+            result: Some(TypeForm::Argument(0)),
+            fails: &[],
+        }],
     },
     StandardModule {
         name: "std.proc",
-        types: &[StandardType {
-            name: "ProcError",
-            variants: &["NotFound", "Other"],
-        }],
-        functions: &["run", "exit"],
+        types: &[PROCESS_ERROR],
+        functions: &[
+            BuiltInFunction {
+                name: "run",
+                parameters: &[
+                    BuiltInParameter::read_only("program", TypeForm::Text),
+                    BuiltInParameter::read_only("args", TypeForm::Vector(&TypeForm::Text)),
+                ],
+                result: Some(TypeForm::Integer(IntegerType::I64)),
+                fails: &[TypeForm::Standard(&PROCESS_ERROR)],
+            },
+            BuiltInFunction {
+                name: "exit",
+                parameters: &[BuiltInParameter::read_only(
+                    "code",
+                    TypeForm::Integer(IntegerType::I64),
+                )],
+                result: None,
+                fails: &[],
+            },
+        ],
     },
     StandardModule {
         name: "std.rand",
         types: &[],
-        functions: &["next_u64"],
+        functions: &[BuiltInFunction {
+            name: "next_u64",
+            parameters: &[],
+            result: Some(TypeForm::Integer(IntegerType::U64)),
+            fails: &[],
+        }],
     },
     StandardModule {
         name: "std.time",
         types: &[],
-        functions: &["now_ms"],
+        functions: &[BuiltInFunction {
+            name: "now_ms",
+            parameters: &[],
+            result: Some(TypeForm::Integer(IntegerType::I64)),
+            fails: &[],
+        }],
     },
 ];
 

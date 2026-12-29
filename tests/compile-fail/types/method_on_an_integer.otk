@@ -1,0 +1,3 @@
+pub fn doubled(self: i64) -> i64 { // expect-error: E0221
+    return self * 2
+}

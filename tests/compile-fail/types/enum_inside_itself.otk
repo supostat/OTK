@@ -1,0 +1,4 @@
+pub enum Expr {
+    Int(i64),
+    Add(Expr, Expr), // expect-error: E0211
+}

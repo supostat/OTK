@@ -1,0 +1,3 @@
+pub struct Index {
+    places: Map<Str>, // expect-error: E0210
+}

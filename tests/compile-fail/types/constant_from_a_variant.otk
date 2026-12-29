@@ -1,0 +1,6 @@
+pub enum Color {
+    Red,
+    Green,
+}
+
+pub const FIRST: Color = Color.Red // expect-error: E0222

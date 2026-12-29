@@ -1,0 +1,3 @@
+const WIDTH: i64 = 80
+
+pub const TITLE: Str = "width ${WIDTH}" // expect-error: E0222

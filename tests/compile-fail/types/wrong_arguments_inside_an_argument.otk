@@ -1,0 +1,3 @@
+pub struct Lines {
+    all: Vec<Option<Vec>>, // expect-error: E0210
+}

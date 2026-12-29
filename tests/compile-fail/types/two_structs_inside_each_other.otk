@@ -1,0 +1,8 @@
+pub struct Block {
+    first: Statement, // expect-error: E0211
+}
+
+pub struct Statement {
+    line: i64,
+    body: Option<Block>,
+}

@@ -1,0 +1,55 @@
+use std::collections::BTreeSet;
+
+use crate::diagnostic::Diagnostic;
+use crate::modules::unused_locals::UnusedLocals;
+
+#[derive(Default)]
+pub struct ModuleReport {
+    errors: Vec<Diagnostic>,
+    declarations_with_errors: BTreeSet<usize>,
+    unused_locals: Vec<UnusedLocals>,
+    unused_imports: Vec<Diagnostic>,
+}
+
+impl ModuleReport {
+    pub fn add_errors(&mut self, errors: Vec<Diagnostic>) {
+        self.errors.extend(errors);
+    }
+
+    pub fn add_errors_in(&mut self, declaration: usize, errors: Vec<Diagnostic>) {
+        if !errors.is_empty() {
+            self.declarations_with_errors.insert(declaration);
+        }
+        self.errors.extend(errors);
+    }
+
+    pub fn add_unused_locals(&mut self, declaration: usize, diagnostics: Vec<Diagnostic>) {
+        self.unused_locals.push(UnusedLocals {
+            declaration,
+            diagnostics,
+        });
+    }
+
+    pub fn add_unused_imports(&mut self, diagnostics: Vec<Diagnostic>) {
+        self.unused_imports.extend(diagnostics);
+    }
+
+    pub fn has_errors_in(&self, declaration: usize) -> bool {
+        self.declarations_with_errors.contains(&declaration)
+    }
+
+    pub fn into_diagnostics(self) -> Vec<Diagnostic> {
+        let mut diagnostics = Vec::new();
+        if self.errors.is_empty() {
+            diagnostics.extend(self.unused_imports);
+        }
+        for unused in self.unused_locals {
+            if !self.declarations_with_errors.contains(&unused.declaration) {
+                diagnostics.extend(unused.diagnostics);
+            }
+        }
+        diagnostics.extend(self.errors);
+        diagnostics.sort_by_key(Diagnostic::position);
+        diagnostics
+    }
+}

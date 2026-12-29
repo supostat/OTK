@@ -1,9 +1,9 @@
+use crate::built_in_type::BuiltInType;
 use crate::modules::import_path::ImportPath;
 use crate::modules::import_target::ImportTarget;
 use crate::modules::module_graph::ModuleGraph;
 use crate::modules::module_id::ModuleId;
 use crate::modules::standard_module::standard_module;
-use crate::names::built_in_name::is_built_in_type;
 use crate::names::declaration_id::DeclarationId;
 use crate::names::declared_name::DeclaredName;
 use crate::names::import_binding::ImportBinding;
@@ -12,6 +12,8 @@ use crate::names::meaning::Meaning;
 use crate::names::module_member::ModuleMember;
 use crate::names::module_names::ModuleNames;
 use crate::names::type_name::TypeName;
+use crate::parsed_source::ParsedSource;
+use crate::span::Span;
 
 pub struct ProgramNames {
     modules: Vec<ModuleNames>,
@@ -91,6 +93,23 @@ impl ProgramNames {
         found
     }
 
+    pub fn type_at_path(&self, module: ModuleId, parsed: &ParsedSource, path: &[Span]) -> TypeName {
+        let name = parsed.source.text_of(path[0]);
+        if path.len() == 1 {
+            return self.type_named(module, name).unwrap_or(TypeName::Unknown);
+        }
+        let Some(import) = self.module(module).imports.get(name) else {
+            return TypeName::Unknown;
+        };
+        let Meaning::Module(imported) = import.meaning else {
+            return TypeName::Unknown;
+        };
+        match self.member_of(imported, parsed.source.text_of(path[1])) {
+            ModuleMember::Public(Meaning::Type(type_name)) if path.len() == 2 => type_name,
+            _ => TypeName::Unknown,
+        }
+    }
+
     fn declared_type(&self, module: ModuleId, name: &str) -> Option<TypeName> {
         let names = self.module(module);
         let declaration = names.declarations.get(name)?;
@@ -127,7 +146,7 @@ impl ProgramNames {
             ImportedModule::Standard(standard) => {
                 if let Some(standard_type) = standard.type_named(name) {
                     ModuleMember::Public(Meaning::Type(TypeName::Standard(standard_type)))
-                } else if standard.functions.contains(&name) {
+                } else if standard.function_named(name).is_some() {
                     ModuleMember::Public(Meaning::Value)
                 } else {
                     ModuleMember::Missing
@@ -158,11 +177,8 @@ impl ProgramNames {
 }
 
 fn built_in_type(name: &str) -> Option<TypeName> {
-    if is_built_in_type(name) {
-        Some(TypeName::BuiltIn)
-    } else {
-        None
-    }
+    let built_in_type = BuiltInType::of_name(name)?;
+    Some(TypeName::BuiltIn(built_in_type))
 }
 
 fn meaning_in_standard_library(path: &ImportPath) -> Meaning {

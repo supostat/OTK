@@ -1,0 +1,3 @@
+pub struct Nodes {
+    all: Pool, // expect-error: E0210
+}

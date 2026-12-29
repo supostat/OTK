@@ -1,0 +1,14 @@
+pub struct Module {
+    names: Vec<Module>,
+    body: Block, // expect-error: E0211
+}
+
+pub enum Statement {
+    Empty,
+    Nested(Module),
+}
+
+pub struct Block {
+    line: i64,
+    last: Statement,
+}

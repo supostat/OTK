@@ -1,0 +1,7 @@
+import lexer
+import lexer.Token
+
+pub struct Line {
+    first: lexer.Token,
+    second: Token<i64>, // expect-error: E0210
+}

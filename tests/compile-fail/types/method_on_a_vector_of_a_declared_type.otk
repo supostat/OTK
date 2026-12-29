@@ -1,0 +1,7 @@
+pub struct Token {
+    start: i64,
+}
+
+pub fn count(self: Vec<Token>) -> i64 { // expect-error: E0221
+    return self.len()
+}

@@ -1,4 +1,4 @@
-use crate::built_in_generic_type::is_built_in_generic_type;
+use crate::built_in_type::is_built_in_generic_type;
 use crate::diagnostic::Diagnostic;
 use crate::diagnostic_code::DiagnosticCode;
 use crate::fix::Fix;

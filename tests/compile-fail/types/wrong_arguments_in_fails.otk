@@ -1,0 +1,7 @@
+@spec(fails: { Vec }) // expect-error: E0210
+pub fn size_of(size: i64) -> i64 {
+    if size < 0 {
+        fail [size]
+    }
+    return size
+}

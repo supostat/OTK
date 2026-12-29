@@ -1,0 +1,3 @@
+pub struct Tree {
+    children: Pool<Tree>, // expect-error: E0211
+}

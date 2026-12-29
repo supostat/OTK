@@ -1,10 +1,12 @@
 use std::collections::BTreeSet;
+use std::mem;
 
 use crate::diagnostic::Diagnostic;
 use crate::diagnostic_code::DiagnosticCode;
 use crate::modules::import_path::ImportPath;
 use crate::modules::module_id::ModuleId;
 use crate::modules::module_name::ModuleName;
+use crate::modules::module_report::ModuleReport;
 use crate::names::declaration_names::check_declaration;
 use crate::names::local::Local;
 use crate::names::local_kind::LocalKind;
@@ -33,7 +35,7 @@ pub fn check_names(
     names: &ProgramNames,
     module: ModuleId,
     parsed: &ParsedSource,
-    diagnostics: &mut Vec<Diagnostic>,
+    report: &mut ModuleReport,
 ) {
     let mut check = NameCheck {
         module,
@@ -47,20 +49,13 @@ pub fn check_names(
     };
     check.check_module_name(&parsed.source, &names.module(module).module_name);
     check.check_names_of_imports(names, parsed);
-    let mut unused = Vec::new();
-    for declaration in &parsed.tree.declarations {
-        let errors_before = check.errors.len();
+    report.add_errors(mem::take(&mut check.errors));
+    for (index, declaration) in parsed.tree.declarations.iter().enumerate() {
         check_declaration(&mut check, names, parsed, declaration);
-        if check.errors.len() == errors_before {
-            unused.append(&mut check.unused_locals);
-        }
-        check.unused_locals.clear();
+        report.add_errors_in(index, mem::take(&mut check.errors));
+        report.add_unused_locals(index, mem::take(&mut check.unused_locals));
     }
-    if diagnostics.is_empty() && check.errors.is_empty() {
-        check.report_unused_imports(names, parsed, &mut unused);
-    }
-    diagnostics.append(&mut check.errors);
-    diagnostics.append(&mut unused);
+    report.add_unused_imports(check.unused_imports(names, parsed));
 }
 
 impl NameCheck {
@@ -102,12 +97,8 @@ impl NameCheck {
         }
     }
 
-    fn report_unused_imports(
-        &self,
-        names: &ProgramNames,
-        parsed: &ParsedSource,
-        unused: &mut Vec<Diagnostic>,
-    ) {
+    fn unused_imports(&self, names: &ProgramNames, parsed: &ParsedSource) -> Vec<Diagnostic> {
+        let mut unused = Vec::new();
         for (name, import) in &names.module(self.module).imports {
             if !import.is_unknown() && !self.used_imports.contains(name) {
                 unused.push(Diagnostic::at(
@@ -118,6 +109,7 @@ impl NameCheck {
                 ));
             }
         }
+        unused
     }
 
     pub fn use_import(&mut self, name: &str) {

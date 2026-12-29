@@ -1,0 +1,3 @@
+pub fn size_of(sizes: Vec) -> i64 { // expect-error: E0210
+    return sizes.len()
+}

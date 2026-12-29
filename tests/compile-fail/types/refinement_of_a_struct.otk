@@ -1,0 +1,6 @@
+pub struct Range {
+    from: i64,
+    to: i64,
+}
+
+pub type FullRange = Range where self.from < self.to // expect-error: E0225

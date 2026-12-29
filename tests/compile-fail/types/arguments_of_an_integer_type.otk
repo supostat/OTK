@@ -1,0 +1,3 @@
+pub struct Line {
+    start: i64<u8>, // expect-error: E0210
+}

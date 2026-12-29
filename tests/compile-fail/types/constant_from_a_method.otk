@@ -1,0 +1,1 @@
+pub const LIMIT: i64 = "limit".len() // expect-error: E0222

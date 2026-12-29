@@ -1,0 +1,5 @@
+import std.fs
+
+pub struct Failure {
+    cause: fs.FsError<Str>, // expect-error: E0210
+}

@@ -8,25 +8,29 @@ use crate::modules::import_target::ImportTarget;
 use crate::modules::module_graph::ModuleGraph;
 use crate::modules::module_id::ModuleId;
 use crate::modules::module_name::ModuleName;
+use crate::modules::module_report::ModuleReport;
 use crate::modules::standard_module::{STANDARD_MODULES, standard_module};
 use crate::names::name_check::check_names;
 use crate::names::program_names::ProgramNames;
 use crate::parsed_source::ParsedSource;
 use crate::syntax::declaration_kind::DeclarationKind;
+use crate::types::declaration_check::check_declared_types;
+use crate::types::program_types::ProgramTypes;
 
 pub fn check_modules(graph: &ModuleGraph) -> Vec<Diagnostic> {
     let cycles = import_cycles(graph);
     let names = ProgramNames::of(graph);
+    let mut types = ProgramTypes::of(graph, &names);
     let mut diagnostics = Vec::new();
     for (index, module) in graph.modules.iter().enumerate() {
         match &module.parsed {
             Ok(parsed) => {
                 let id = ModuleId(index);
-                let mut found = Vec::new();
-                check_imports(graph, parsed, cycles.get(&id), &mut found);
-                check_names(&names, id, parsed, &mut found);
-                found.sort_by_key(Diagnostic::position);
-                diagnostics.append(&mut found);
+                let mut report = ModuleReport::default();
+                report.add_errors(import_errors(graph, parsed, cycles.get(&id)));
+                check_names(&names, id, parsed, &mut report);
+                check_declared_types(&mut types, &names, id, parsed, &mut report);
+                diagnostics.extend(report.into_diagnostics());
             }
             Err(found) => diagnostics.extend_from_slice(found),
         }
@@ -34,12 +38,12 @@ pub fn check_modules(graph: &ModuleGraph) -> Vec<Diagnostic> {
     diagnostics
 }
 
-fn check_imports(
+fn import_errors(
     graph: &ModuleGraph,
     parsed: &ParsedSource,
     cycle: Option<&Vec<ModuleId>>,
-    diagnostics: &mut Vec<Diagnostic>,
-) {
+) -> Vec<Diagnostic> {
+    let mut diagnostics = Vec::new();
     let mut unreported_cycle = cycle;
     let mut messages_about_modules = BTreeSet::new();
     for import in &parsed.tree.imports {
@@ -63,6 +67,7 @@ fn check_imports(
             diagnostics.push(problem);
         }
     }
+    diagnostics
 }
 
 fn cycle_message(graph: &ModuleGraph, cycle: &[ModuleId]) -> String {
@@ -199,7 +204,7 @@ fn standard_library_problem(parsed: &ParsedSource, path: &ImportPath) -> Option<
         if module.type_named(name).is_some() {
             return None;
         }
-        if module.functions.contains(&name) {
+        if module.function_named(name).is_some() {
             let message = function_message(&module_name, name);
             return Some(unknown_type(parsed, path, message));
         }

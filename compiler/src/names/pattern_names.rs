@@ -61,9 +61,9 @@ fn check_variant_path(
     let type_name = check_type_path(check, names, parsed, &path[..path.len() - 1]);
     let variant = parsed.source.text_of(last);
     let message = match type_name {
-        TypeName::BuiltIn | TypeName::Unknown => return,
+        TypeName::BuiltIn(_) | TypeName::Unknown => return,
         TypeName::Standard(standard) => {
-            if standard.variants.contains(&variant) {
+            if standard.has_variant(variant) {
                 return;
             }
             no_variant_message(standard.name, variant)

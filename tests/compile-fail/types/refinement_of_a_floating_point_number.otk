@@ -1,0 +1,1 @@
+pub type Share = f64 where self >= 0.0 // expect-error: E0225

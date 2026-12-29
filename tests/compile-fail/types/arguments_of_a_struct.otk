@@ -1,0 +1,7 @@
+struct Token {
+    start: i64,
+}
+
+pub struct Line {
+    first: Token<i64>, // expect-error: E0210
+}

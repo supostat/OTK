@@ -1,0 +1,3 @@
+pub fn first() -> Option { // expect-error: E0210
+    return None
+}

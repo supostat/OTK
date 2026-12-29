@@ -1,0 +1,7 @@
+struct Word {
+    letters: Vec<u8>,
+}
+
+pub struct Index {
+    places: Map<Word, i64>, // expect-error: E0210
+}

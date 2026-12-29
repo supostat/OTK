@@ -1,0 +1,21 @@
+pub struct Folder {
+    name: Str,
+    folders: Vec<Folder>,
+    place: Place,
+}
+
+pub enum Kind {
+    Source,
+    Test,
+}
+
+pub struct Place {
+    kind: Kind,
+    path: Str,
+}
+
+pub type Size = i64 where self >= 0
+
+pub fn is_test(self: Place) -> bool {
+    return self.kind == Kind.Test
+}

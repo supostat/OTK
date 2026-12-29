@@ -1,0 +1,14 @@
+import tree
+import tree.Folder
+import tree.Kind
+
+pub struct Project {
+    root: Folder,
+    all: Pool<tree.Folder>,
+    counts: Map<Kind, Map<tree.Place, i64>>,
+    size: tree.Size,
+}
+
+pub fn kind_of(place: tree.Place) -> Kind {
+    return place.kind
+}

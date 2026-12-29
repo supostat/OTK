@@ -1,0 +1,1 @@
+pub type Percent = i64<u8> where self >= 0 // expect-error: E0210

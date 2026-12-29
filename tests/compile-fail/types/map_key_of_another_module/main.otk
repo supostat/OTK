@@ -1,0 +1,5 @@
+import words.Word
+
+pub struct Index {
+    places: Map<Word, i64>, // expect-error: E0210
+}

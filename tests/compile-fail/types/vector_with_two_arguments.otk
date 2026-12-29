@@ -1,0 +1,3 @@
+pub struct Line {
+    tokens: Vec<i64, Str>, // expect-error: E0210
+}

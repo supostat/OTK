@@ -1,0 +1,5 @@
+pub type Port = u32 where self >= 1
+
+pub struct Services {
+    names: Map<Port, Str>, // expect-error: E0210
+}
