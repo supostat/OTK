@@ -1,6 +1,6 @@
 function declare_functions(    position) {
     function_count = 4 + random(3)
-    split("", function_is_called)
+    split("", is_called_by)
     split("", parameter_mode)
     for (position = 1; position <= function_count; position++) {
         declare_function(position)
@@ -259,15 +259,80 @@ function put_test() {
 }
 
 function settle_visibility(    position) {
+    split("", is_reached)
+    is_reached[0] = 1
     for (position = 1; position <= function_count; position++) {
-        if ((position, "by others") in function_is_called) {
-            piece[visibility_piece[position]] = chance(50) ? "pub " : ""
+        if (!has_other_callers(position) || chance(50)) {
+            is_reached[position] = 1
+            piece[visibility_piece[position]] = "pub "
+        }
+    }
+    reach_called_functions()
+    for (position = 1; position <= function_count; position++) {
+        if (!(position in is_reached)) {
+            is_reached[position] = 1
+            piece[visibility_piece[position]] = "pub "
+            reach_called_functions()
+        }
+        if (has_other_callers(position)) {
             continue
         }
-        piece[visibility_piece[position]] = "pub "
         offer_change_on_line("E0703 function", visibility_piece[position], "", visibility_line[position])
-        if (!((position, "by itself") in function_is_called)) {
+        if (!((position, position) in is_called_by)) {
             offer_change_on_line("E0701 function", visibility_piece[position] + 2, "camelCase", visibility_line[position])
         }
     }
+}
+
+function has_other_callers(called,    caller) {
+    for (caller = 0; caller <= function_count; caller++) {
+        if (caller != called && (called, caller) in is_called_by) {
+            return 1
+        }
+    }
+    return 0
+}
+
+function reach_called_functions(    called, caller, is_changed) {
+    do {
+        is_changed = 0
+        for (called = 1; called <= function_count; called++) {
+            for (caller = 0; caller <= function_count; caller++) {
+                if (!(called in is_reached) && caller in is_reached && (called, caller) in is_called_by) {
+                    is_reached[called] = 1
+                    is_changed = 1
+                }
+            }
+        }
+    } while (is_changed)
+}
+
+function declare_pair() {
+    pair_position = 1 + random(function_count)
+    first_of_pair = take_name(function_words, "module")
+    second_of_pair = take_name(function_words, "module")
+}
+
+function put_pair(    first_piece_of_pair, first_line, is_first_public) {
+    is_first_public = chance(50)
+    start_line()
+    first_line = line_count
+    put(is_first_public ? "pub " : "")
+    first_piece_of_pair = piece_count
+    put_half_of_pair(first_of_pair, second_of_pair, "== 0 ||")
+    start_line()
+    put(is_first_public ? "" : "pub ")
+    offer_change_on_line("E0703 pair of functions", is_first_public ? first_piece_of_pair : piece_count, "", first_line)
+    put_half_of_pair(second_of_pair, first_of_pair, "!= 0 &&")
+}
+
+function put_half_of_pair(name, called, comparison) {
+    put("fn " name "(number: i64) -> bool {")
+    nesting++
+    start_line()
+    put("return number " comparison " " called "(number - 1)")
+    nesting--
+    start_line()
+    put("}")
+    put_empty_line()
 }

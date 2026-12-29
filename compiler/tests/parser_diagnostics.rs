@@ -340,7 +340,6 @@ fn a_compound_assignment_that_cannot_be_rewritten_has_no_fix() {
         ("x +=", 7),
         ("x += f(,)", 7),
         ("x += 1 y", 7),
-        ("x += 1 // x += 10", 7),
         ("match a { 1 => x += 1, }", 22),
         ("while x += 1 {}", 13),
         ("let x += 1", 11),
@@ -363,22 +362,37 @@ fn the_code_around_a_compound_assignment_does_not_hide_its_fix() {
 }
 
 #[test]
-fn a_compound_assignment_whose_text_stands_twice_on_its_line_has_no_fix() {
+fn a_compound_assignment_whose_text_stands_twice_on_its_line_is_replaced_with_its_neighbours() {
     let cases = [
-        ("if a { x += 1 } else { x += 1 }", 30, None),
-        ("if a { x += 1 } else { xx += 1 }", 31, Some("xx = xx + 1")),
+        (
+            "if a { x += 1 } else { x += 1 }",
+            vec![
+                ("{ x += 1 } ", "{ x = x + 1 } "),
+                ("e { x += 1 }", "e { x = x + 1 }"),
+            ],
+        ),
+        (
+            "if a { x += 1 } else { xx += 1 }",
+            vec![(" x += 1 ", " x = x + 1 "), ("xx += 1", "xx = xx + 1")],
+        ),
+        ("x += 1 // x += 10", vec![("x += 1 ", "x = x + 1 ")]),
     ];
-    for (statement, second_column, second_fix) in cases {
+    for (statement, fixes) in cases {
         let text = body_with(statement);
-        assert_eq!(
-            places_of(&text),
-            [("E0112", 2, 14), ("E0112", 2, second_column)]
-        );
-        let diagnostics = diagnostics_of(&text);
-        for (diagnostic, plain) in diagnostics.iter().zip([None, second_fix]) {
-            let with = diagnostic.fix.as_ref().map(|fix| fix.with.as_str());
-            assert_eq!(with, plain, "{text}");
+        let mut expected = Vec::new();
+        for (replace, with) in fixes {
+            expected.push(Some(Fix {
+                line: 2,
+                replace: String::from(replace),
+                with: String::from(with),
+            }));
         }
+        let mut found = Vec::new();
+        for diagnostic in diagnostics_of(&text) {
+            assert_eq!(diagnostic.code.code(), "E0112", "{text}");
+            found.push(diagnostic.fix);
+        }
+        assert_eq!(found, expected, "{text}");
     }
 }
 
@@ -530,6 +544,17 @@ fn an_interpolation_in_the_name_of_a_test_does_not_end_the_declaration() {
         message_of("test \"${b}\" {}\n"),
         "the name of a test is fixed text: it holds no interpolation `${...}`"
     );
+}
+
+#[test]
+fn an_enum_without_variants_is_reported_at_its_name() {
+    let text = "pub enum Empty {\n    // Full,\n}\n\nfn f() {\n    x += 1\n}\n";
+    assert_eq!(places_of(text), [("E0115", 1, 10), ("E0112", 6, 7)]);
+    assert_eq!(
+        message_of("enum Empty {}\n"),
+        "the enum `Empty` has no variants: an enum has at least one"
+    );
+    assert_eq!(places_of("enum Full { Only }\n\nstruct Empty {}\n"), []);
 }
 
 #[test]

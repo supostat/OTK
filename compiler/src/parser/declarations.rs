@@ -152,6 +152,9 @@ impl Parser {
             variants.push(self.parse_variant(source)?);
             self.separate(source, TokenKind::RBrace, "`,` or `}`")?;
         }
+        if variants.is_empty() {
+            self.errors.push(empty_enum(source, name));
+        }
         Ok(DeclarationKind::Enumeration(Enumeration {
             name,
             variants,
@@ -281,6 +284,18 @@ impl Parser {
             specification,
             body,
         }))
+    }
+}
+
+fn empty_enum(source: &SourceFile, name: Span) -> SyntaxError {
+    SyntaxError {
+        code: DiagnosticCode::EmptyEnum,
+        offset: name.start,
+        message: format!(
+            "the enum `{}` has no variants: an enum has at least one",
+            source.text_of(name)
+        ),
+        fix: None,
     }
 }
 

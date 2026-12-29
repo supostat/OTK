@@ -1,0 +1,18 @@
+pub fn double(size: i64) -> i64 {
+    return size * 2
+}
+
+fn first(size: i64) -> i64 { // expect-error: E0703
+    return second(size - 1)
+}
+
+fn second(size: i64) -> i64 {
+    return third(size - 1)
+}
+
+fn third(size: i64) -> i64 {
+    if size < 0 {
+        return 0
+    }
+    return first(size - 1)
+}

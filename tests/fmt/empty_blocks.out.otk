@@ -1,7 +1,5 @@
 struct Nothing {}
 
-enum Never {}
-
 fn f() {}
 
 test "nothing" {}

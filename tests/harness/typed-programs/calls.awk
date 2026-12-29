@@ -56,7 +56,7 @@ function put_call(called, depth, is_tried,    position, place, text, type, local
             local = place_local[place]
         }
     }
-    function_is_called[called, called == current_function ? "by itself" : "by others"] = 1
+    is_called_by[called, current_function] = 1
     if (first_parameter[called] == 0) {
         if (local > 0) {
             put_known_place(text, type, local)

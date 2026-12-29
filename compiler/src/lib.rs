@@ -2,6 +2,7 @@ pub mod built_in_type;
 pub mod command;
 pub mod command_arguments;
 pub mod command_line;
+pub mod connected_groups;
 pub mod diagnostic;
 pub mod diagnostic_code;
 pub mod directory_listing;

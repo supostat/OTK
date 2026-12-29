@@ -1,5 +1,4 @@
 use crate::diagnostic_code::DiagnosticCode;
-use crate::names::control_flow::block_never_ends;
 use crate::names::program_names::ProgramNames;
 use crate::parsed_source::ParsedSource;
 use crate::syntax::block::Block;
@@ -7,6 +6,7 @@ use crate::syntax::expression_id::ExpressionId;
 use crate::syntax::expression_kind::ExpressionKind;
 use crate::syntax::statement_kind::StatementKind;
 use crate::types::checked_type_id::CheckedTypeId;
+use crate::types::code_end::CodeEnd;
 use crate::types::expected::Expected;
 use crate::types::expression_check::check_expression;
 use crate::types::program_types::ProgramTypes;
@@ -26,7 +26,18 @@ pub fn check_block(
     let first_local = check.locals.count();
     let mut left = TypeArena::NOTHING;
     let mut ends_with_an_expression = false;
+    let mut end = CodeEnd::Reached;
+    let mut is_end_reported = false;
     for (index, id) in block.statements.iter().enumerate() {
+        if end == CodeEnd::NeverReached && !is_end_reported {
+            check.report(
+                &parsed.source,
+                DiagnosticCode::UnreachableCode,
+                parsed.tree.statement(*id).span.start,
+                String::from("this code is never reached: the statement before it never ends"),
+            );
+            is_end_reported = true;
+        }
         let is_last = index + 1 == block.statements.len();
         left = TypeArena::NOTHING;
         ends_with_an_expression = false;
@@ -42,9 +53,10 @@ pub fn check_block(
             }
             _ => check_statement(check, types, names, parsed, *id),
         }
+        end = end.max(check.control_flow.end_of_statement(parsed, *id));
     }
     check.locals.close_from(first_local);
-    if block_never_ends(parsed, &check.loops_with_break, block) {
+    if end == CodeEnd::NeverReached || end == CodeEnd::Undecided && left == TypeArena::NOTHING {
         return TypeArena::NEVER;
     }
     if expected != Expected::Discarded && !ends_with_an_expression {

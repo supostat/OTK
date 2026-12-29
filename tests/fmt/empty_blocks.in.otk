@@ -1,8 +1,6 @@
 struct Nothing {
 }
 
-enum Never { }
-
 fn f() {
 }
 

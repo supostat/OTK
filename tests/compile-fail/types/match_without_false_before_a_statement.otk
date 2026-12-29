@@ -1,0 +1,6 @@
+pub fn first(done: bool, size: i64) -> i64 {
+    match done { // expect-error: E0218
+        true => return 1,
+    }
+    return size
+}

@@ -66,6 +66,10 @@ impl Parser {
 }
 
 pub(super) fn misplaced_documentation(source: &SourceFile, start: usize) -> SyntaxError {
+    let slashes = Span {
+        start,
+        end: start + DOCUMENTATION_START.len(),
+    };
     SyntaxError {
         code: DiagnosticCode::MisplacedDocumentation,
         offset: start,
@@ -73,11 +77,6 @@ pub(super) fn misplaced_documentation(source: &SourceFile, start: usize) -> Synt
             "misplaced documentation comment: it stands on its own line before a declaration, \
              a struct field or an enum variant",
         ),
-        fix: Fix::of_single_occurrence(
-            source,
-            source.line_of(start),
-            DOCUMENTATION_START,
-            COMMENT_START,
-        ),
+        fix: Fix::of_single_occurrence(source, slashes, COMMENT_START),
     }
 }

@@ -1,0 +1,8 @@
+fn is_small(size: i64) -> bool {
+    return size < 10
+}
+
+@spec(requires: { is_small(size) })
+pub fn double(size: i64) -> i64 {
+    return size * 2
+}

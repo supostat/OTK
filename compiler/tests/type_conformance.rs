@@ -990,6 +990,7 @@ fn the_message_shows_the_name_an_argument_needs() {
         concat!(
             "main.otk:13:31: error[E0705] wrong_argument_name: this argument takes no name, found `value`: ",
             "names are written from the second argument on, for functions with three or more parameters\n",
+            "  fix: on line 13 replace `value: shape.size` with `shape.size`\n",
             "main.otk:15:27: error[E0705] wrong_argument_name: this argument needs its name, `height: ...`, ",
             "because `volume` has 3 parameters\n",
             "  fix: on line 15 replace `2` with `height: 2`\n",
@@ -1005,8 +1006,10 @@ fn the_message_shows_the_name_an_argument_needs() {
             "arguments stand in the order of the parameters\n",
             "main.otk:18:31: error[E0705] wrong_argument_name: this argument takes no name, found `by`: ",
             "names are written from the second argument on, for functions with three or more parameters\n",
+            "  fix: on line 18 replace `by: 10` with `10`\n",
             "main.otk:18:39: error[E0705] wrong_argument_name: this argument takes no name, found `times`: ",
             "names are written from the second argument on, for functions with three or more parameters\n",
+            "  fix: on line 18 replace `times: 11` with `11`\n",
             "main.otk:19:17: error[E0216] wrong_argument_count: `volume` takes 3 arguments, not 2\n",
         ),
     );
@@ -1320,4 +1323,164 @@ fn an_arm_whose_alternatives_bind_different_names_is_reported_once() {
             "and `Value.Pair` does: the alternatives of an arm bind the same names\n",
         ),
     );
+}
+
+fn sizes_with(arm: &str) -> String {
+    let before = concat!(
+        "import std.fs\nimport std.fs.FsError\n\n",
+        "pub enum SizeError {\n    Empty,\n}\n\n",
+        "@spec(needs: { fs }, fails: { FsError, SizeError })\n",
+        "fn size_of(path: Str) -> i64 {\n",
+        "    let text = fs.read_text(path)?\n",
+        "    if text.len() == 0 {\n        fail SizeError.Empty\n    }\n",
+        "    return text.len()\n}\n\n",
+        "@spec(needs: { fs })\n",
+        "pub fn show(path: Str) {\n",
+        "    match try size_of(path) {\n",
+        "        Ok(size) => debug(size),\n",
+        "        Err(_: FsError) | Err(_: SizeError) => debug(1),\n",
+        "    }\n",
+        "    match try size_of(path) {\n",
+        "        Ok(size) => debug(size),\n",
+    );
+    format!("{before}        {arm}\n    }}\n}}\n")
+}
+
+#[test]
+fn a_message_shows_the_pattern_of_an_error_with_its_name_and_its_type() {
+    let cases = [
+        (
+            "Err(_: FsError) | Err(_:  FsError) | Err(_: SizeError) => debug(2),",
+            concat!(
+                "main.otk:25:27: error[E0706] unreachable_code: ",
+                "the pattern `Err(_: FsError)` is never reached: ",
+                "a pattern on line 25 matches the same values\n",
+            ),
+        ),
+        (
+            "Err(cause: fs.FsError) => debug(cause),\n        Err(cause: fs.FsError) => debug(cause),\n        Err(_: SizeError) => {},",
+            concat!(
+                "main.otk:26:9: error[E0706] unreachable_code: ",
+                "the pattern `Err(cause: fs.FsError)` is never reached: ",
+                "a pattern on line 25 matches the same values\n",
+            ),
+        ),
+        (
+            "Err(cause: FsError) | Err(cause: SizeError) => debug(cause),",
+            concat!(
+                "main.otk:25:35: error[E0219] invalid_pattern: ",
+                "`cause` is `FsError` in `Err(cause: FsError)` ",
+                "and `SizeError` in `Err(cause: SizeError)`: ",
+                "the alternatives of an arm bind a name with one type\n",
+            ),
+        ),
+        (
+            "Err(_: FsError) | Err(cause: SizeError) => debug(cause),",
+            concat!(
+                "main.otk:25:9: error[E0219] invalid_pattern: ",
+                "`Err(_: FsError)` does not bind `cause`, and `Err(cause: SizeError)` does: ",
+                "the alternatives of an arm bind the same names\n",
+            ),
+        ),
+    ];
+    for (arm, message) in cases {
+        assert_check("patterns_of_errors", &sizes_with(arm), message);
+    }
+}
+
+#[test]
+fn a_match_with_its_own_diagnostic_does_not_end_the_code() {
+    let after_a_match = |arms: &str| {
+        format!(
+            concat!(
+                "pub enum Shape {{\n    Circle(i64),\n    Dot,\n}}\n\n",
+                "pub fn size_of(shape: Shape, is_known: bool) -> i64 {{\n",
+                "    if is_known {{\n        match shape {{\n{}        }}\n    }} else {{\n        return 1\n    }}\n",
+                "    return 2\n}}\n",
+            ),
+            arms
+        )
+    };
+    let cases = [
+        (
+            "Shape.Circle(size) => return size,",
+            "main.otk:8:9: error[E0218] non_exhaustive_match: this `match` has no arm for `Shape.Dot`\n",
+        ),
+        (
+            "Shape.Circle(_) => return 3,\n            Shape.Line => return 4,",
+            "main.otk:10:19: error[E0208] unknown_member: the type `Shape` has no variant `Line`\n",
+        ),
+        (
+            "Shape.Circle => return 3,\n            Shape.Dot => return 4,",
+            "main.otk:9:19: error[E0216] wrong_argument_count: the variant `Shape.Circle` carries 1 value, not 0\n",
+        ),
+        (
+            "_ => return 3,\n            Shape.Line => return 4,",
+            "main.otk:10:19: error[E0208] unknown_member: the type `Shape` has no variant `Line`\n",
+        ),
+        (
+            "_ => return 3,",
+            "main.otk:14:5: error[E0706] unreachable_code: this code is never reached: the statement before it never ends\n",
+        ),
+    ];
+    for (arms, message) in cases {
+        let text = after_a_match(&format!("            {arms}\n"));
+        assert_check("code_after_a_match", &text, message);
+    }
+}
+
+#[test]
+fn a_match_on_an_unknown_value_does_not_end_the_code() {
+    assert_check(
+        "code_after_a_match_on_an_unknown_value",
+        concat!(
+            "pub fn first() -> i64 {\n",
+            "    match missing {\n        0 => return 1,\n    }\n",
+            "    return 2\n}\n\n",
+            "pub fn second() -> i64 {\n",
+            "    match missing {\n        0 => return 1,\n        _ => return 2,\n    }\n",
+            "    return 3\n}\n",
+        ),
+        concat!(
+            "main.otk:2:11: error[E0205] unknown_name: there is no name `missing` here\n",
+            "main.otk:9:11: error[E0205] unknown_name: there is no name `missing` here\n",
+            "main.otk:13:5: error[E0706] unreachable_code: ",
+            "this code is never reached: the statement before it never ends\n",
+        ),
+    );
+}
+
+#[test]
+fn an_incomplete_match_in_a_branch_does_not_change_the_type_of_the_value() {
+    let text = concat!(
+        "pub fn first(done: bool, count: Option<i64>, size: u64) -> u64 {\n",
+        "    let small = match count {\n",
+        "        Some(_) => {\n",
+        "            match done {\n                true => return size,\n            }\n",
+        "            size\n        },\n",
+        "        None => 42,\n    }\n",
+        "    let large = if done {\n",
+        "        match done {\n            false => return size,\n        }\n",
+        "        let _ = size\n    } else {\n        size\n    }\n",
+        "    return small + large\n}\n",
+    );
+    let message = "error[E0218] non_exhaustive_match: this `match` has no arm for";
+    assert_check(
+        "incomplete_match_in_a_branch",
+        text,
+        &format!("main.otk:4:13: {message} `false`\nmain.otk:12:9: {message} `true`\n"),
+    );
+}
+
+#[test]
+fn an_incomplete_match_does_not_ask_for_a_return_after_it() {
+    for after_the_match in ["", "    debug(done)\n", "    let _ = done\n"] {
+        assert_check(
+            "incomplete_match_without_a_return_after_it",
+            &format!(
+                "pub fn first(done: bool) -> i64 {{\n    match done {{\n        true => return 1,\n    }}\n{after_the_match}}}\n"
+            ),
+            "main.otk:2:5: error[E0218] non_exhaustive_match: this `match` has no arm for `false`\n",
+        );
+    }
 }

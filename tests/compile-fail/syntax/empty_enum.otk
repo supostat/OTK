@@ -1,0 +1,1 @@
+pub enum Empty {} // expect-error: E0115

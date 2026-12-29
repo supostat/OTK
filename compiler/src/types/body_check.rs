@@ -36,7 +36,7 @@ pub fn check_bodies(
     report: &mut ModuleReport,
 ) {
     let mut check = TypeCheck::of_module(module, loops_with_break);
-    let mut calls = FunctionCalls::default();
+    let mut calls = FunctionCalls::between(names.module(module).declared.len());
     let mut next_named = 0;
     for (index, declaration) in parsed.tree.declarations.iter().enumerate() {
         match &declaration.kind {
@@ -60,11 +60,13 @@ pub fn check_bodies(
         }
         report.add_errors_in(index, mem::take(&mut check.errors));
         let called = mem::take(&mut check.called_functions);
-        if declaration.kind.name().is_some() {
-            calls.add(Some(next_named), called);
-            next_named += 1;
+        if matches!(declaration.kind, DeclarationKind::Function(_)) {
+            calls.add_calls_of_function(next_named, called);
         } else {
-            calls.add(None, called);
+            calls.add_calls_from_outside(called);
+        }
+        if declaration.kind.name().is_some() {
+            next_named += 1;
         }
     }
     let unused = calls.unused_functions(names.module(module), &parsed.source);

@@ -1,4 +1,4 @@
-function put_match(type, is_known, purpose,    is_anchored, subject, arms, count, position, first_line, arm_line, is_needed, frozen, moment) {
+function put_match(type, is_known, purpose,    is_anchored, subject, arms, count, position, first_line, arm_line, is_needed, frozen, moment, continuing) {
     first_line = line_count
     moment = use_count
     put("match ")
@@ -6,17 +6,18 @@ function put_match(type, is_known, purpose,    is_anchored, subject, arms, count
     frozen = freeze_locals_used_after(moment)
     put(" {")
     count = plan_arms(subject, arms)
+    continuing = purpose == "guard" ? 1 + random(count) : 0
     nesting++
     for (position = 1; position <= count; position++) {
         start_line()
         arm_line = line_count
-        put_arm(subject, arms[position], type, position == 1, purpose, is_known || is_anchored)
+        put_arm(subject, arms[position], type, position == 1, position == continuing ? "nothing" : purpose, is_known || is_anchored)
         if (position == 1) {
             is_anchored = first_arm_is_anchored
         }
         is_needed = arms[count] != "_" || position == count
         if (is_needed && line_count == arm_line && (position > 1 || purpose != "value")) {
-            offer_removed_line("E0218 arm", arm_line, first_line)
+            offer_removed_line(position == continuing ? "E0218 only arm that continues" : "E0218 arm", arm_line, first_line)
         }
     }
     offer_added_line("E0706 arm", "_ => panic(\"never\"),")
@@ -160,6 +161,11 @@ function put_arm(subject, words, type, is_first, purpose, is_anchored,    altern
         put(",")
     } else if (purpose == "statement") {
         put_statement_arm()
+    } else if (purpose == "guard") {
+        put_jump()
+        put(",")
+    } else if (purpose == "nothing") {
+        put("{},")
     } else {
         put_value_arm(type, is_first, is_anchored)
     }

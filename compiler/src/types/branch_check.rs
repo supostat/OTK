@@ -57,8 +57,8 @@ pub fn type_of_if(
         }
         return TypeArena::UNKNOWN;
     };
-    let then_strength = strength_of_block(parsed, &check.loops_with_break, then_block);
-    let else_strength = strength_of_else(parsed, &check.loops_with_break, else_branch);
+    let then_strength = strength_of_block(parsed, &check.control_flow, then_block);
+    let else_strength = strength_of_else(parsed, &check.control_flow, else_branch);
     if else_strength > then_strength {
         let mut found = check_else(check, types, names, parsed, else_branch, expected);
         if expected == Expected::Value && then_strength == TypeStrength::Number {
@@ -114,11 +114,10 @@ pub fn type_of_match(
     for arm in arms {
         patterns.push(check_patterns(check, types, names, parsed, subject, arm));
     }
-    let start = expression.span.start;
-    check_patterns_of_match(check, types, names, parsed, start, subject, &patterns);
+    check_patterns_of_match(check, types, names, parsed, id, subject, &patterns);
     let mut strengths = Vec::new();
     for arm in arms {
-        strengths.push(strength_of_arm(parsed, &check.loops_with_break, arm));
+        strengths.push(strength_of_arm(parsed, &check.control_flow, arm));
     }
     let Some(strongest) = strongest_of(&strengths) else {
         return TypeArena::UNKNOWN;

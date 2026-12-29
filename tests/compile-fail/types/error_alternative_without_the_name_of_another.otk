@@ -1,0 +1,23 @@
+import std.fs
+import std.fs.FsError
+
+pub enum SizeError {
+    Empty,
+}
+
+@spec(needs: { fs }, fails: { FsError, SizeError })
+fn size_of(path: Str) -> i64 {
+    let text = fs.read_text(path)?
+    if text.len() == 0 {
+        fail SizeError.Empty
+    }
+    return text.len()
+}
+
+@spec(needs: { fs })
+pub fn show(path: Str) {
+    match try size_of(path) {
+        Ok(size) => debug(size),
+        Err(_: FsError) | Err(cause: SizeError) => debug(cause), // expect-error: E0219
+    }
+}

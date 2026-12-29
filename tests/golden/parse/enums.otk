@@ -1,4 +1,4 @@
-enum Empty {}
+enum Single { Only }
 
 pub enum Expr {
     Name(Str),

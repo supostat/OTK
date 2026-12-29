@@ -1,0 +1,17 @@
+fn is_even(size: i64) -> bool {
+    if size == 0 {
+        return true
+    }
+    return is_odd(size - 1)
+}
+
+fn is_odd(size: i64) -> bool {
+    if size == 0 {
+        return false
+    }
+    return is_even(size - 1)
+}
+
+fn main() {
+    debug(is_even(4))
+}

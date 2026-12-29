@@ -1,9 +1,9 @@
-use crate::span::Span;
 use crate::types::bound_name::BoundName;
 use crate::types::matched_values::MatchedValues;
 
 pub struct CheckedPattern {
-    pub without_bindings: Span,
+    pub offset: usize,
+    pub text: String,
     pub matched: MatchedValues,
     pub bound_names: Vec<BoundName>,
 }

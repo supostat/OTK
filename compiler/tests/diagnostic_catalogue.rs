@@ -72,6 +72,7 @@ fn codes_and_kinds_are_permanent() {
             ("E0112", "compound_assignment"),
             ("E0113", "invalid_pattern_literal"),
             ("E0114", "interpolated_test_name"),
+            ("E0115", "empty_enum"),
             ("E0201", "unknown_module"),
             ("E0202", "unknown_imported_type"),
             ("E0203", "import_cycle"),

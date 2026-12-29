@@ -358,6 +358,84 @@ fn the_message_says_whether_a_function_is_called_only_by_itself() {
 }
 
 #[test]
+fn functions_that_only_call_each_other_are_reported_once_at_the_first_of_them() {
+    let one_that_calls = |name: &str, called: &str| {
+        format!("fn {name}(size: i64) -> i64 {{\n    return {called}(size)\n}}\n\n")
+    };
+    let method = concat!(
+        "pub struct Counter {\n    count: i64,\n}\n\n",
+        "fn next(self: Counter) -> i64 {\n    return raised(self)\n}\n\n",
+        "fn raised(counter: Counter) -> i64 {\n    return counter.next()\n}\n",
+    );
+    let cases = [
+        (
+            [
+                one_that_calls("ping", "pong"),
+                one_that_calls("pong", "ping"),
+            ]
+            .concat(),
+            "main.otk:1:4: error[E0703] unused_name: the function `ping` is called only by `pong`",
+        ),
+        (
+            [
+                one_that_calls("last", "first"),
+                one_that_calls("first", "middle"),
+                one_that_calls("unused", "last"),
+                one_that_calls("middle", "last"),
+            ]
+            .concat(),
+            "main.otk:9:4: error[E0703] unused_name: the function `unused` is never called",
+        ),
+        (
+            [
+                one_that_calls("called", "called"),
+                one_that_calls("last", "first"),
+                one_that_calls("first", "middle"),
+                one_that_calls("middle", "last(size) + called"),
+            ]
+            .concat(),
+            "main.otk:5:4: error[E0703] unused_name: the function `last` is called only by `first`, `middle`",
+        ),
+        (
+            String::from(method),
+            "main.otk:5:4: error[E0703] unused_name: the method `next` is called only by `raised`",
+        ),
+    ];
+    for (text, problem) in cases {
+        let callers = if problem.contains(" by ") {
+            ", which nothing else calls"
+        } else {
+            ""
+        };
+        assert_check(
+            "functions_that_only_call_each_other",
+            &text,
+            &format!("{problem}{callers}; one that other modules call is declared with `pub`\n"),
+        );
+    }
+}
+
+#[test]
+fn two_groups_of_unused_functions_are_two_diagnostics() {
+    let text = concat!(
+        "fn first() {\n    second()\n}\n\nfn third() {\n    fourth()\n}\n\n",
+        "fn second() {\n    first()\n}\n\nfn fourth() {\n    third()\n}\n",
+    );
+    let advice = ", which nothing else calls; one that other modules call is declared with `pub`\n";
+    assert_check(
+        "two_groups_of_unused_functions",
+        text,
+        &format!(
+            concat!(
+                "main.otk:1:4: error[E0703] unused_name: the function `first` is called only by `second`{0}",
+                "main.otk:5:4: error[E0703] unused_name: the function `third` is called only by `fourth`{0}",
+            ),
+            advice
+        ),
+    );
+}
+
+#[test]
 fn an_error_anywhere_in_a_file_hides_its_unused_functions() {
     assert_check(
         "unused_function_beside_an_error",

@@ -43,7 +43,8 @@ pub fn check_pattern(
     let span = pattern.span;
     let error_count = check.errors.len();
     let mut checked = CheckedPattern {
-        without_bindings: span,
+        offset: span.start,
+        text: String::from(source.text_of(span)),
         matched: MatchedValues::Everything,
         bound_names: Vec::new(),
     };
@@ -93,7 +94,7 @@ fn check_variant(
     check_count(check, parsed, variant.as_ref(), last, bindings);
     let is_fitting = variant.is_some() && check.errors.len() == error_count;
     let name = parsed.source.text_of(last);
-    let is_error = path.len() == 1 && name == VARIANT_WITH_AN_ERROR;
+    let is_error = is_pattern_of_an_error(parsed, path);
     let mut matched = MatchedValues::Unknown;
     if is_fitting && !is_error {
         matched = MatchedValues::Variant(String::from(name));
@@ -126,13 +127,32 @@ fn check_variant(
         }
     }
     CheckedPattern {
-        without_bindings: Span {
-            start: path[0].start,
-            end: last.end,
-        },
+        offset: path[0].start,
+        text: text_of_variant(parsed, path, bindings),
         matched,
         bound_names,
     }
+}
+
+fn is_pattern_of_an_error(parsed: &ParsedSource, path: &[Span]) -> bool {
+    path.len() == 1 && parsed.source.text_of(path[0]) == VARIANT_WITH_AN_ERROR
+}
+
+fn text_of_variant(parsed: &ParsedSource, path: &[Span], bindings: &[Binding]) -> String {
+    let source = &parsed.source;
+    if is_pattern_of_an_error(parsed, path)
+        && let [binding] = bindings
+        && let Some(reference) = binding.declared_type
+    {
+        let name = source.text_of(binding.name);
+        let declared_type = source.text_of(parsed.tree.type_reference(reference).span);
+        return format!("{VARIANT_WITH_AN_ERROR}({name}: {declared_type})");
+    }
+    let without_bindings = Span {
+        start: path[0].start,
+        end: path[path.len() - 1].end,
+    };
+    String::from(source.text_of(without_bindings))
 }
 
 fn built_in_variant(

@@ -369,7 +369,7 @@ expect 'G1 the same arguments give the same bytes' \
 expect 'G2 another seed gives other bytes in every file' \
     '' "$({ checksums "$random_programs/first"; checksums "$random_programs/other-seed"; } | sort | uniq -d)"
 expect 'G3 the bytes do not depend on the awk of the machine' \
-    '3775086235 19395' "$(cat "$random_programs"/first/*.otk | cksum)"
+    '2232094007 23625' "$(cat "$random_programs"/first/*.otk | cksum)"
 expect_strict_arguments random-programs G4 G5
 expect 'G6 exactly the asked number of programs is written' \
     'program_1.otk
@@ -399,7 +399,7 @@ expect 'T1 the same arguments give the same bytes' \
 expect 'T2 another seed gives other bytes in every file' \
     '' "$({ checksums "$typed_programs/first"; checksums "$typed_programs/other-seed"; } | sort | uniq -d)"
 expect 'T3 the bytes do not depend on the awk of the machine' \
-    '4025265112 32026' "$(cat "$typed_programs"/first/*/*.otk | cksum)"
+    '1556892153 31226' "$(cat "$typed_programs"/first/*/*.otk | cksum)"
 expect_strict_arguments typed-programs T4 T5
 expect 'T6 exactly the asked number of pairs is written' \
     'right:

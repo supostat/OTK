@@ -3,6 +3,8 @@ use crate::diagnostic_code::DiagnosticCode;
 use crate::position::Position;
 use crate::span::Span;
 
+pub const BLANKS: [char; 3] = [' ', '\t', '\r'];
+
 pub struct SourceFile {
     pub path: String,
     pub text: String,
@@ -54,7 +56,7 @@ impl SourceFile {
     }
 
     pub fn text_without_trailing_blanks(&self, span: Span) -> &str {
-        self.text_of(span).trim_end_matches([' ', '\t', '\r'])
+        self.text_of(span).trim_end_matches(BLANKS)
     }
 
     pub fn dotted_text(&self, path: &[Span]) -> String {

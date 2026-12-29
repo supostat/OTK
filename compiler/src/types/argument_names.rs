@@ -1,6 +1,7 @@
 use crate::diagnostic_code::DiagnosticCode;
 use crate::fix::Fix;
 use crate::parsed_source::ParsedSource;
+use crate::source_file::{BLANKS, SourceFile};
 use crate::span::Span;
 use crate::syntax::argument::Argument;
 use crate::types::signature::Signature;
@@ -49,18 +50,43 @@ pub fn check_argument_without_a_name(
     parsed: &ParsedSource,
     argument: &Argument,
 ) {
+    let source = &parsed.source;
     let Some(label) = argument.label else {
         return;
     };
-    check.report(
-        &parsed.source,
+    check.report_with_fix(
+        source,
         DiagnosticCode::WrongArgumentName,
         label.start,
         format!(
             "this argument takes no name, found `{}`: names are written from the second argument on, for functions with three or more parameters",
-            parsed.source.text_of(label)
+            source.text_of(label)
         ),
+        fix_without_the_name(source, argument, label),
     );
+}
+
+fn fix_without_the_name(source: &SourceFile, argument: &Argument, label: Span) -> Option<Fix> {
+    let written = first_line_of(source, argument.span);
+    let after_the_name = Span {
+        start: label.end,
+        end: written.end,
+    };
+    let after_the_name = source.text_of(after_the_name).trim_start_matches(BLANKS);
+    let value = after_the_name.strip_prefix(':')?;
+    Fix::of_single_occurrence(source, written, value.trim_start_matches(BLANKS))
+}
+
+fn first_line_of(source: &SourceFile, span: Span) -> Span {
+    let first_line = Span {
+        start: span.start,
+        end: span.end.min(source.line_end(span.start)),
+    };
+    let text = source.text_without_trailing_blanks(first_line);
+    Span {
+        start: span.start,
+        end: span.start + text.len(),
+    }
 }
 
 fn report_missing_name(
@@ -72,13 +98,8 @@ fn report_missing_name(
 ) {
     let source = &parsed.source;
     let start = argument.span.start;
-    let written = source.text_of(argument.span);
-    let fix = Fix::of_single_occurrence(
-        source,
-        source.line_of(start),
-        written,
-        &format!("{name}: {written}"),
-    );
+    let written = first_line_of(source, argument.span);
+    let named = format!("{name}: {}", source.text_of(written));
     check.report_with_fix(
         source,
         DiagnosticCode::WrongArgumentName,
@@ -88,7 +109,7 @@ fn report_missing_name(
             signature.name,
             signature.parameters.len()
         ),
-        fix,
+        Fix::of_single_occurrence(source, written, &named),
     );
 }
 

@@ -23,7 +23,7 @@ function statement_forms(    forms) {
         forms = forms " outcome"
     }
     if (nesting < 4) {
-        forms = forms " branch branch loop loop match exit"
+        forms = forms " branch branch loop loop match exit guard"
     }
     return forms
 }
@@ -47,6 +47,10 @@ function put_statement(form) {
         put_match("", 1, "statement")
     } else if (form == "exit") {
         put_exit()
+    } else if (form == "guard") {
+        start_line()
+        put_match("", 1, "guard")
+        put_statement("debug")
     } else if (form == "debug") {
         start_line()
         put("debug(")

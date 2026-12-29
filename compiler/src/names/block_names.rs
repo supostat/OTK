@@ -1,5 +1,3 @@
-use crate::diagnostic_code::DiagnosticCode;
-use crate::names::control_flow::statement_never_ends;
 use crate::names::expression_names::check_expression;
 use crate::names::local_kind::LocalKind;
 use crate::names::name_check::NameCheck;
@@ -21,21 +19,8 @@ pub fn check_block(
     block: &Block,
 ) {
     let first_local = check.locals.count();
-    let mut is_after_the_end = false;
-    let mut is_reported = false;
     for id in &block.statements {
-        if is_after_the_end && !is_reported {
-            check.report(
-                &parsed.source,
-                DiagnosticCode::UnreachableCode,
-                parsed.tree.statement(*id).span.start,
-                String::from("this code is never reached: the statement before it never ends"),
-            );
-            is_reported = true;
-        }
         check_statement(check, names, parsed, *id);
-        is_after_the_end =
-            is_after_the_end || statement_never_ends(parsed, &check.loops_with_break, *id);
     }
     check.close_scope(&parsed.source, first_local);
 }

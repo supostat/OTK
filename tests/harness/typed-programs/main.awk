@@ -2,7 +2,7 @@ BEGIN {
     random_state = seed
     prepare_words()
     prepare_standard_functions()
-    prepare_codes()
+    prepare_groups()
     for (program_number = 1; program_number <= files; program_number++) {
         build_program()
         write_right_program("right/program_" program_number ".otk")
@@ -19,9 +19,13 @@ function build_program(    position) {
     declare_types()
     declare_constants()
     declare_functions()
+    declare_pair()
     put_constants()
     put_declared_types()
     for (position = 1; position <= function_count; position++) {
+        if (position == pair_position) {
+            put_pair()
+        }
         put_function(position)
     }
     put_test()

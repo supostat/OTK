@@ -1,0 +1,14 @@
+pub struct Counter {
+    count: i64,
+}
+
+fn grown(self: Counter, limit: i64) -> i64 { // expect-error: E0703
+    if self.count > limit {
+        return self.count
+    }
+    return self.shrunk(limit - 1)
+}
+
+fn shrunk(self: Counter, limit: i64) -> i64 {
+    return self.grown(limit - 1)
+}

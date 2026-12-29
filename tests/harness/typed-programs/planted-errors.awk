@@ -1,6 +1,6 @@
 function forget_offers() {
     offer_count = 0
-    split("", kinds_of_code)
+    split("", kinds_of_group)
     split("", offers_of_kind)
 }
 
@@ -8,7 +8,8 @@ function add_offer(kind, action, line,    code) {
     code = substr(kind, 1, 5)
     offer_count++
     if (!(kind in offers_of_kind)) {
-        kinds_of_code[code] = kinds_of_code[code] "," kind
+        kinds_of_group[code] = kinds_of_group[code] "," kind
+        kinds_of_group[kind] = "," kind
     }
     offers_of_kind[kind] = offers_of_kind[kind] " " offer_count
     offered_action[offer_count] = action
@@ -49,20 +50,21 @@ function offer_removed_line(kind, line, line_of_error) {
     offered_line[offer_count] = line
 }
 
-function prepare_codes() {
-    code_count = split("E0201 E0202 E0204 E0205 E0206 E0208 E0209 E0210 E0211 E0212 E0213 E0214 E0215 E0216 E0217 " \
-        "E0218 E0219 E0220 E0221 E0222 E0223 E0224 E0225 E0701 E0702 E0703 E0704 E0705 E0706", codes, " ")
+function prepare_groups() {
+    group_count = split("E0201,E0202,E0204,E0205,E0206,E0208,E0209,E0210,E0211,E0212,E0213,E0214,E0215,E0216,E0217," \
+        "E0218,E0218 only arm that continues,E0219,E0220,E0221,E0222,E0223,E0224,E0225,E0701,E0702,E0703," \
+        "E0703 pair of functions,E0704,E0705,E0706", groups, ",")
 }
 
-function plant_error(    position, code, kinds, count, offer) {
+function plant_error(    position, group, kinds, count, offer) {
     position = program_number
     do {
-        code = codes[1 + position % code_count]
+        group = groups[1 + position % group_count]
         position++
-    } while (!(code in kinds_of_code))
-    count = split(substr(kinds_of_code[code], 2), kinds, ",")
+    } while (!(group in kinds_of_group))
+    count = split(substr(kinds_of_group[group], 2), kinds, ",")
     offer = pick_word(offers_of_kind[pick(kinds, count)])
-    marker = " // expect-error: " code
+    marker = " // expect-error: " substr(group, 1, 5)
     marked_line = offered_marked_line[offer]
     removed_line = 0
     line_before_added = -1

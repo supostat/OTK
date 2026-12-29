@@ -1,7 +1,4 @@
-use std::collections::BTreeSet;
-
 use crate::names::built_in_name::is_option_variant;
-use crate::names::control_flow::{block_never_ends, never_returns};
 use crate::parsed_source::ParsedSource;
 use crate::syntax::argument::Argument;
 use crate::syntax::arm_body::ArmBody;
@@ -11,9 +8,10 @@ use crate::syntax::expression_id::ExpressionId;
 use crate::syntax::expression_kind::ExpressionKind;
 use crate::syntax::literal::Literal;
 use crate::syntax::match_arm::MatchArm;
-use crate::syntax::statement_id::StatementId;
 use crate::syntax::statement_kind::StatementKind;
 use crate::syntax::unary_operator::UnaryOperator;
+use crate::types::code_end::CodeEnd;
+use crate::types::control_flow::{ControlFlow, never_returns};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum TypeStrength {
@@ -26,7 +24,7 @@ pub enum TypeStrength {
 
 pub fn strength_of_expression(
     parsed: &ParsedSource,
-    loops_with_break: &BTreeSet<StatementId>,
+    control_flow: &ControlFlow,
     id: ExpressionId,
 ) -> TypeStrength {
     let expression = parsed.tree.expression(id);
@@ -39,37 +37,35 @@ pub fn strength_of_expression(
         ExpressionKind::Name if is_option_variant(parsed.source.text_of(expression.span)) => {
             TypeStrength::NeedsContext
         }
-        ExpressionKind::Vector(elements) => {
-            strength_of_container(parsed, loops_with_break, elements)
-        }
+        ExpressionKind::Vector(elements) => strength_of_container(parsed, control_flow, elements),
         ExpressionKind::Parenthesized(inner)
         | ExpressionKind::Unary {
             operator: UnaryOperator::Negate,
             operand: inner,
-        } => strength_of_expression(parsed, loops_with_break, *inner),
+        } => strength_of_expression(parsed, control_flow, *inner),
         ExpressionKind::Binary {
             operator,
             left,
             right,
         } if operator.is_arithmetic() => {
-            let left_strength = strength_of_expression(parsed, loops_with_break, *left);
-            left_strength.max(strength_of_expression(parsed, loops_with_break, *right))
+            let left_strength = strength_of_expression(parsed, control_flow, *left);
+            left_strength.max(strength_of_expression(parsed, control_flow, *right))
         }
         ExpressionKind::Call {
             callee, arguments, ..
-        } => strength_of_call(parsed, loops_with_break, *callee, arguments),
+        } => strength_of_call(parsed, control_flow, *callee, arguments),
         ExpressionKind::If {
             then_block,
             else_branch: Some(else_branch),
             ..
         } => {
-            let then_strength = strength_of_block(parsed, loops_with_break, then_block);
-            then_strength.max(strength_of_else(parsed, loops_with_break, else_branch))
+            let then_strength = strength_of_block(parsed, control_flow, then_block);
+            then_strength.max(strength_of_else(parsed, control_flow, else_branch))
         }
         ExpressionKind::Match { arms, .. } => {
             let mut strongest = TypeStrength::NeverEnds;
             for arm in arms {
-                strongest = strongest.max(strength_of_arm(parsed, loops_with_break, arm));
+                strongest = strongest.max(strength_of_arm(parsed, control_flow, arm));
             }
             strongest
         }
@@ -95,12 +91,12 @@ pub fn follows_a_number(strengths: &[TypeStrength], index: usize) -> bool {
 
 fn strength_of_container(
     parsed: &ParsedSource,
-    loops_with_break: &BTreeSet<StatementId>,
+    control_flow: &ControlFlow,
     elements: &[ExpressionId],
 ) -> TypeStrength {
     let mut strongest = TypeStrength::NeedsContext;
     for element in elements {
-        strongest = strongest.max(strength_of_expression(parsed, loops_with_break, *element));
+        strongest = strongest.max(strength_of_expression(parsed, control_flow, *element));
     }
     if strongest == TypeStrength::Number {
         TypeStrength::HoldsNumbers
@@ -111,7 +107,7 @@ fn strength_of_container(
 
 fn strength_of_call(
     parsed: &ParsedSource,
-    loops_with_break: &BTreeSet<StatementId>,
+    control_flow: &ControlFlow,
     callee: ExpressionId,
     arguments: &[Argument],
 ) -> TypeStrength {
@@ -123,47 +119,50 @@ fn strength_of_call(
         && is_option_variant(parsed.source.text_of(callee.span))
         && arguments.len() == 1
     {
-        return strength_of_container(parsed, loops_with_break, &[arguments[0].value]);
+        return strength_of_container(parsed, control_flow, &[arguments[0].value]);
     }
     TypeStrength::Known
 }
 
 pub fn strength_of_else(
     parsed: &ParsedSource,
-    loops_with_break: &BTreeSet<StatementId>,
+    control_flow: &ControlFlow,
     else_branch: &ElseBranch,
 ) -> TypeStrength {
     match else_branch {
-        ElseBranch::Block(block) => strength_of_block(parsed, loops_with_break, block),
-        ElseBranch::If(expression) => strength_of_expression(parsed, loops_with_break, *expression),
+        ElseBranch::Block(block) => strength_of_block(parsed, control_flow, block),
+        ElseBranch::If(expression) => strength_of_expression(parsed, control_flow, *expression),
     }
 }
 
 pub fn strength_of_arm(
     parsed: &ParsedSource,
-    loops_with_break: &BTreeSet<StatementId>,
+    control_flow: &ControlFlow,
     arm: &MatchArm,
 ) -> TypeStrength {
     match &arm.body {
         ArmBody::Expression(expression) => {
-            strength_of_expression(parsed, loops_with_break, *expression)
+            strength_of_expression(parsed, control_flow, *expression)
         }
-        ArmBody::Block(block) => strength_of_block(parsed, loops_with_break, block),
+        ArmBody::Block(block) => strength_of_block(parsed, control_flow, block),
     }
 }
 
 pub fn strength_of_block(
     parsed: &ParsedSource,
-    loops_with_break: &BTreeSet<StatementId>,
+    control_flow: &ControlFlow,
     block: &Block,
 ) -> TypeStrength {
-    if block_never_ends(parsed, loops_with_break, block) {
-        return TypeStrength::NeverEnds;
-    }
-    if let Some(last) = block.statements.last()
+    let end = control_flow.end_of_block(parsed, block);
+    if end != CodeEnd::NeverReached
+        && let Some(last) = block.statements.last()
         && let StatementKind::Expression(expression) = parsed.tree.statement(*last).kind
     {
-        return strength_of_expression(parsed, loops_with_break, expression);
+        return strength_of_expression(parsed, control_flow, expression);
     }
-    TypeStrength::Known
+    if end == CodeEnd::Reached {
+        TypeStrength::Known
+    } else {
+        TypeStrength::NeverEnds
+    }
 }

@@ -166,7 +166,7 @@ fn type_of_vector(
     for element in elements {
         strengths.push(strength_of_expression(
             parsed,
-            &check.loops_with_break,
+            &check.control_flow,
             *element,
         ));
     }

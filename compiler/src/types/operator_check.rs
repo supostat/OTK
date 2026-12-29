@@ -58,8 +58,8 @@ pub fn type_of_operands(
     pair: OperandPair,
     expected: Expected,
 ) -> CheckedTypeId {
-    let left_strength = strength_of_expression(parsed, &check.loops_with_break, pair.left);
-    let right_strength = strength_of_expression(parsed, &check.loops_with_break, pair.right);
+    let left_strength = strength_of_expression(parsed, &check.control_flow, pair.left);
+    let right_strength = strength_of_expression(parsed, &check.control_flow, pair.right);
     let mut first = pair.left;
     let mut second = pair.right;
     if right_strength > left_strength {
@@ -164,7 +164,7 @@ pub fn type_of_unary_operator(
         };
         return type_of_integer(check, types, &parsed.source, literal, expected);
     }
-    let strength = strength_of_expression(parsed, &check.loops_with_break, operand);
+    let strength = strength_of_expression(parsed, &check.control_flow, operand);
     let context = operand_context(types, expected, strength);
     let found = check_expression(check, types, names, parsed, operand, context);
     let operand_type = value_type(found);

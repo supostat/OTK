@@ -329,7 +329,7 @@ pub fn skip_two(source: Str) -> i64 {
 }
 
 #[test]
-fn an_argument_without_its_name_has_no_fix_when_its_line_holds_the_text_twice() {
+fn the_fix_of_an_argument_whose_text_stands_twice_on_its_line_holds_what_follows_it() {
     let text = "\
 pub fn volume(width: i64, height: i64, depth: i64) -> i64 {
     return width * height * depth
@@ -343,7 +343,8 @@ pub fn volume_of_a_cube(size: i64) -> i64 {
     let line = concat!(
         r#"{"code":"E0705","kind":"wrong_argument_name","severity":"error","file":"a.otk","#,
         r#""line":6,"col":25,"message":"this argument needs its name, `height: ...`, "#,
-        r#"because `volume` has 3 parameters"}"#,
+        r#"because `volume` has 3 parameters","#,
+        r#""fix":{"line":6,"replace":" size,","with":" height: size,"}}"#,
         "\n",
     );
     assert_output(
@@ -377,14 +378,20 @@ fn a_file_whose_errors_are_all_recoverable_has_no_tree_and_is_not_formatted() {
 }
 
 #[test]
-fn misplaced_documentation_has_no_fix_when_its_line_holds_three_slashes_twice() {
-    for comment in ["/// Text. ///", "/// See //// above."] {
+fn the_fix_of_misplaced_documentation_replaces_only_its_own_slashes() {
+    let cases = [
+        ("/// Text. ///", "/// ", "// "),
+        ("/// See //// above.", " /// ", " // "),
+    ];
+    for (comment, replace, with) in cases {
         let text = format!("fn f() {{\n    {comment}\n}}\n");
-        let directory = directory_with("documentation_without_fix", &[("a.otk", &text)]);
+        let directory = directory_with("documentation_with_slashes", &[("a.otk", &text)]);
         let output = run_in(&directory, &["check", "a.otk", "--json"]);
         let lines = String::from_utf8_lossy(&output.stdout);
+        let fix = format!(r#""fix":{{"line":2,"replace":"{replace}","with":"{with}"}}}}"#);
+        assert_eq!(lines.lines().count(), 1, "{lines}");
         assert!(lines.starts_with(r#"{"code":"E0110","#), "{lines}");
-        assert!(!lines.contains("fix"), "{lines}");
+        assert!(lines.trim_end().ends_with(&fix), "{lines}");
     }
 }
 

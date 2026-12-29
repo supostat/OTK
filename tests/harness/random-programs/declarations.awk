@@ -62,11 +62,7 @@ function put_enumeration(    count, position) {
     put_visibility()
     put("enum")
     put(pick(types, type_count))
-    count = random(5)
-    if (count == 0) {
-        put_empty_body()
-        return
-    }
+    count = 1 + random(4)
     open_lines()
     for (position = 1; position <= count; position++) {
         put_documentation(20)

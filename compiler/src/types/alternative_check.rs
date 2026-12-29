@@ -32,11 +32,10 @@ fn report_missing_name(
             check.report(
                 &parsed.source,
                 DiagnosticCode::InvalidPattern,
-                lacking.without_bindings.start,
+                lacking.offset,
                 format!(
                     "`{}` does not bind `{name}`, and `{}` does: the alternatives of an arm bind the same names",
-                    parsed.source.text_of(lacking.without_bindings),
-                    parsed.source.text_of(binding.without_bindings)
+                    lacking.text, binding.text
                 ),
             );
             return true;
@@ -79,9 +78,9 @@ fn report_different_types(
                         "`{}` is `{}` in `{}` and `{}` in `{}`: the alternatives of an arm bind a name with one type",
                         bound.name,
                         type_text(arena, names, first.bound_type),
-                        parsed.source.text_of(earlier.without_bindings),
+                        earlier.text,
                         type_text(arena, names, bound.bound_type),
-                        parsed.source.text_of(pattern.without_bindings)
+                        pattern.text
                     ),
                 );
                 return;

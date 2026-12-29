@@ -46,6 +46,7 @@ catalogue_of_codes! {
     CompoundAssignment = "E0112" "compound_assignment",
     InvalidPatternLiteral = "E0113" "invalid_pattern_literal",
     InterpolatedTestName = "E0114" "interpolated_test_name",
+    EmptyEnum = "E0115" "empty_enum",
     UnknownModule = "E0201" "unknown_module",
     UnknownImportedType = "E0202" "unknown_imported_type",
     ImportCycle = "E0203" "import_cycle",

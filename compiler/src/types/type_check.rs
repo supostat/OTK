@@ -9,13 +9,14 @@ use crate::names::program_names::ProgramNames;
 use crate::source_file::SourceFile;
 use crate::syntax::statement_id::StatementId;
 use crate::types::checked_type_id::CheckedTypeId;
+use crate::types::control_flow::ControlFlow;
 use crate::types::local_types::LocalTypes;
 use crate::types::type_arena::TypeArena;
 
 pub struct TypeCheck {
     pub module: ModuleId,
     pub locals: LocalTypes,
-    pub loops_with_break: BTreeSet<StatementId>,
+    pub control_flow: ControlFlow,
     pub returned_type: CheckedTypeId,
     pub is_in_ensures: bool,
     pub called_functions: BTreeSet<usize>,
@@ -27,7 +28,7 @@ impl TypeCheck {
         TypeCheck {
             module,
             locals: LocalTypes::default(),
-            loops_with_break,
+            control_flow: ControlFlow::with_loops(loops_with_break),
             returned_type: TypeArena::UNKNOWN,
             is_in_ensures: false,
             called_functions: BTreeSet::new(),

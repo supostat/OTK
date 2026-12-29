@@ -1,5 +1,4 @@
 use crate::diagnostic_code::DiagnosticCode;
-use crate::names::control_flow::never_returns;
 use crate::names::program_names::ProgramNames;
 use crate::parsed_source::ParsedSource;
 use crate::span::Span;
@@ -11,6 +10,7 @@ use crate::types::argument_names::{
 };
 use crate::types::call_types::CallTypes;
 use crate::types::checked_type_id::CheckedTypeId;
+use crate::types::control_flow::never_returns;
 use crate::types::denotation::Denotation;
 use crate::types::denoted_value::wrong_count_message;
 use crate::types::expected::Expected;
@@ -284,7 +284,7 @@ fn deciding_argument(
         if generic.function.parameters[index].form != TypeForm::Argument(0) {
             continue;
         }
-        let strength = strength_of_expression(parsed, &check.loops_with_break, argument.value);
+        let strength = strength_of_expression(parsed, &check.control_flow, argument.value);
         if deciding.is_none() || strength > greatest {
             deciding = Some(index);
             greatest = strength;

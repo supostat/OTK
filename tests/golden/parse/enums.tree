@@ -1,5 +1,5 @@
 (file
-  (enum Empty)
+  (enum Single (variant Only))
   (enum pub Expr
     (variant Name (type Str))
     (variant Add (type Id (type Expr)) (type Id (type Expr)))

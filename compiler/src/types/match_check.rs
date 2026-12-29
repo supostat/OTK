@@ -1,6 +1,7 @@
 use crate::diagnostic_code::DiagnosticCode;
 use crate::names::program_names::ProgramNames;
 use crate::parsed_source::ParsedSource;
+use crate::syntax::expression_id::ExpressionId;
 use crate::types::alternative_check::check_alternatives;
 use crate::types::checked_pattern::CheckedPattern;
 use crate::types::checked_type::CheckedType;
@@ -21,12 +22,44 @@ pub fn check_patterns_of_match(
     types: &ProgramTypes,
     names: &ProgramNames,
     parsed: &ParsedSource,
-    match_start: usize,
+    id: ExpressionId,
     subject: CheckedTypeId,
     arms: &[Vec<CheckedPattern>],
 ) {
     let listed = listed_values(types, subject);
     let mut covered = CoveredValues::none_of(&listed);
+    check_order_of_patterns(check, types, names, parsed, arms, &mut covered);
+    let has_a_wrong_pattern = arms
+        .iter()
+        .flatten()
+        .any(|pattern| pattern.matched == MatchedValues::Unknown);
+    if has_a_wrong_pattern {
+        return;
+    }
+    if covered.are_complete() {
+        check.control_flow.add_complete_match(id);
+        return;
+    }
+    if let Some(message) = incomplete_message(types, names, subject, &listed, &covered) {
+        check.report(
+            &parsed.source,
+            DiagnosticCode::NonExhaustiveMatch,
+            parsed.tree.expression(id).span.start,
+            message,
+        );
+    } else if !has_unknown_values(types, subject) {
+        check.control_flow.add_complete_match(id);
+    }
+}
+
+fn check_order_of_patterns<'a>(
+    check: &mut TypeCheck,
+    types: &ProgramTypes,
+    names: &ProgramNames,
+    parsed: &ParsedSource,
+    arms: &'a [Vec<CheckedPattern>],
+    covered: &mut CoveredValues<'a>,
+) {
     for alternatives in arms {
         let mut reached = Vec::new();
         for pattern in alternatives {
@@ -39,7 +72,7 @@ pub fn check_patterns_of_match(
                 return;
             }
             if let Some(first) = covered.first_pattern_with(&pattern.matched) {
-                let line = parsed.source.line_of(first.without_bindings.start);
+                let line = parsed.source.line_of(first.offset);
                 let reason = format!("a pattern on line {line} matches the same values");
                 report_unreachable(check, parsed, pattern, &reason);
             } else {
@@ -49,20 +82,16 @@ pub fn check_patterns_of_match(
         }
         check_alternatives(check, types, names, parsed, &reached);
     }
-    let has_a_wrong_pattern = arms
-        .iter()
-        .flatten()
-        .any(|pattern| pattern.matched == MatchedValues::Unknown);
-    if has_a_wrong_pattern || covered.are_complete() {
-        return;
-    }
-    if let Some(message) = incomplete_message(types, names, subject, &listed, &covered) {
-        check.report(
-            &parsed.source,
-            DiagnosticCode::NonExhaustiveMatch,
-            match_start,
-            message,
-        );
+}
+
+fn has_unknown_values(types: &ProgramTypes, subject: CheckedTypeId) -> bool {
+    let arena = &types.declared.arena;
+    match arena.checked_type(subject) {
+        CheckedType::Unknown => true,
+        CheckedType::Outcome { errors, .. } => {
+            arena.error_set(errors).contains(&TypeArena::UNKNOWN)
+        }
+        _ => false,
     }
 }
 
@@ -75,11 +104,8 @@ fn report_unreachable(
     check.report(
         &parsed.source,
         DiagnosticCode::UnreachableCode,
-        pattern.without_bindings.start,
-        format!(
-            "the pattern `{}` is never reached: {reason}",
-            parsed.source.text_of(pattern.without_bindings)
-        ),
+        pattern.offset,
+        format!("the pattern `{}` is never reached: {reason}", pattern.text),
     );
 }
 

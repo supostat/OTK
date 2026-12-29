@@ -1,0 +1,17 @@
+fn limit() -> i64 {
+    return 10
+}
+
+fn is_even(size: i64) -> bool { // expect-error: E0703
+    if size > limit() {
+        return true
+    }
+    return is_odd(size - 1)
+}
+
+fn is_odd(size: i64) -> bool {
+    if size > limit() {
+        return false
+    }
+    return is_even(size - 1)
+}

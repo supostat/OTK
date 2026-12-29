@@ -71,12 +71,7 @@ impl Parser {
         } else {
             format!("{place} = {place} {symbol} {value_text}")
         };
-        Fix::of_single_occurrence(
-            source,
-            source.line_of(statement.start),
-            source.text_of(statement),
-            &plain,
-        )
+        Fix::of_single_occurrence(source, statement, &plain)
     }
 
     fn needs_parentheses_as_operand(&self, expression: ExpressionId) -> bool {
