@@ -1,0 +1,11 @@
+import std.fs
+import std.fs.FsError
+
+@spec(
+    needs: { fs },
+    fails: { FsError },
+    requires: { fs.exists(path) }, // expect-error: E0304
+)
+pub fn size_of(path: Str) -> i64 {
+    return fs.read_text(path)?.len()
+}

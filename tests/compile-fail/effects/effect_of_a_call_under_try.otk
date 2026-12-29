@@ -1,0 +1,6 @@
+import std.fs
+
+pub fn is_readable(path: Str) -> bool {
+    let outcome = try fs.read_text(path) // expect-error: E0301
+    return outcome.is_ok()
+}

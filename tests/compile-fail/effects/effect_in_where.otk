@@ -1,0 +1,3 @@
+import std.time
+
+pub type Past = i64 where self < time.now_ms() // expect-error: E0304

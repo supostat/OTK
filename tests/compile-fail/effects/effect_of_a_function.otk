@@ -1,0 +1,10 @@
+import std.time
+
+@spec(needs: { time })
+fn seconds() -> i64 {
+    return time.now_ms() / 1000
+}
+
+pub fn minutes() -> i64 {
+    return seconds() / 60 // expect-error: E0301
+}

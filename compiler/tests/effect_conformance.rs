@@ -1,0 +1,353 @@
+mod checked_program;
+mod conformance_suite;
+mod otk0_command;
+mod source_directory;
+
+use checked_program::{assert_check, assert_check_of};
+use conformance_suite::assert_suite_passes;
+
+const LINKS_IN_A_CHAIN: usize = 20_000;
+
+#[test]
+fn every_wrong_use_of_an_effect_gives_its_one_diagnostic() {
+    assert_suite_passes(&["tests/compile-fail/effects"]);
+}
+
+#[test]
+fn right_uses_of_effects_give_none() {
+    assert_suite_passes(&["tests/check-pass/effects"]);
+}
+
+#[test]
+fn a_function_that_lacks_several_effects_gives_one_diagnostic_at_the_first_place() {
+    assert_check(
+        "several_missing_effects",
+        concat!(
+            "import std.env\nimport std.fs\nimport std.io\nimport std.time\n\n",
+            "@spec(needs: { env, fs })\n",
+            "pub fn is_known(name: Str) -> bool {\n",
+            "    return env.get(name).is_some() || fs.exists(name)\n}\n\n",
+            "@spec(needs: { fs })\n",
+            "pub fn show(name: Str) -> i64 {\n",
+            "    return match name.len() {\n",
+            "        0 => {\n            io.print(\"nothing\")\n            1\n        },\n",
+            "        _ => if is_known(name) {\n            time.now_ms()\n        } else {\n            0\n        },\n",
+            "    }\n}\n",
+        ),
+        concat!(
+            "main.otk:15:16: error[E0301] effect_not_declared: ",
+            "`show` calls `io.print` but `io` is not listed in `needs` of its @spec; ",
+            "`needs` also lacks `env`, `time`\n",
+        ),
+    );
+}
+
+#[test]
+fn a_call_that_needs_several_effects_gives_one_diagnostic() {
+    assert_check(
+        "call_with_several_missing_effects",
+        concat!(
+            "import std.env\nimport std.fs\nimport std.io\n\n",
+            "@spec(needs: { env, fs, io })\n",
+            "pub fn show(name: Str) {\n",
+            "    if env.get(name).is_some() || fs.exists(name) {\n        io.print(name)\n    }\n}\n\n",
+            "@spec(needs: { fs })\n",
+            "test \"a name\" {\n    show(\"a\")\n    show(\"b\")\n}\n",
+        ),
+        concat!(
+            "main.otk:14:5: error[E0301] effect_not_declared: ",
+            "this test calls `show` but `env` is not listed in `needs` of its @spec; ",
+            "`needs` also lacks `io`\n",
+        ),
+    );
+}
+
+#[test]
+fn a_function_is_compared_with_what_its_callee_declares() {
+    assert_check(
+        "chain_without_needs",
+        concat!(
+            "import std.io\n\n",
+            "pub fn first() {\n    second()\n}\n\n",
+            "pub fn second() {\n    third()\n}\n\n",
+            "pub fn third() {\n    io.print(\"third\")\n}\n",
+        ),
+        concat!(
+            "main.otk:12:8: error[E0301] effect_not_declared: ",
+            "`third` calls `io.print` but `io` is not listed in `needs` of its @spec\n",
+        ),
+    );
+}
+
+#[test]
+fn a_missing_effect_does_not_wait_for_other_errors() {
+    assert_check(
+        "missing_effects_beside_other_errors",
+        concat!(
+            "import std.fs\n\n",
+            "pub fn first(path: Str) -> bool {\n",
+            "    let size: Str = 1\n",
+            "    return fs.exists(size)\n}\n\n",
+            "pub fn second(path: Str) -> Str {\n    return fs.read_text(path)\n}\n\n",
+            "pub fn third(path: Str) -> bool {\n    return try fs.exists(path) == true\n}\n\n",
+            "pub fn fourth(path: Str) -> bool {\n    return true\n    return fs.exists(path)\n}\n\n",
+            "pub fn fifth(path: Str) -> bool {\n    return fs.exists(path, 1)\n}\n",
+        ),
+        concat!(
+            "main.otk:4:21: error[E0209] type_mismatch: expected `Str`, found `i64`\n",
+            "main.otk:5:15: error[E0301] effect_not_declared: ",
+            "`first` calls `fs.exists` but `fs` is not listed in `needs` of its @spec\n",
+            "main.otk:9:15: error[E0301] effect_not_declared: ",
+            "`second` calls `fs.read_text` but `fs` is not listed in `needs` of its @spec\n",
+            "main.otk:9:15: error[E0402] error_not_handled: ",
+            "`fs.read_text` can fail with `FsError`: ",
+            "pass the error on with `fs.read_text(...)?` ",
+            "or look at it with `match try fs.read_text(...)`\n",
+            "main.otk:13:12: error[E0405] not_a_call: ",
+            "`try` applies only to a call, and `fs.exists(path) == true` is not one\n",
+            "main.otk:13:19: error[E0301] effect_not_declared: ",
+            "`third` calls `fs.exists` but `fs` is not listed in `needs` of its @spec\n",
+            "main.otk:18:5: error[E0706] unreachable_code: ",
+            "this code is never reached: the statement before it never ends\n",
+            "main.otk:18:15: error[E0301] effect_not_declared: ",
+            "`fourth` calls `fs.exists` but `fs` is not listed in `needs` of its @spec\n",
+            "main.otk:22:15: error[E0216] wrong_argument_count: ",
+            "`exists` takes 1 argument, not 2\n",
+            "main.otk:22:15: error[E0301] effect_not_declared: ",
+            "`fifth` calls `fs.exists` but `fs` is not listed in `needs` of its @spec\n",
+        ),
+    );
+}
+
+#[test]
+fn an_unknown_effect_may_be_the_missing_one() {
+    assert_check(
+        "missing_effects_beside_unknown_ones",
+        concat!(
+            "import std.fs\nimport std.io\n\n",
+            "@spec(needs: { file, io, stdio })\n",
+            "pub fn first(path: Str) -> bool {\n    return fs.exists(path)\n}\n\n",
+            "@spec(needs: { fs })\n",
+            "pub fn second(path: Str) -> bool {\n    return first(path)\n}\n\n",
+            "pub fn third(path: Str) {\n    io.print(path)\n}\n",
+        ),
+        concat!(
+            "main.otk:4:16: error[E0302] unknown_effect: there is no effect `file`; ",
+            "the effects are `env`, `fs`, `io`, `net`, `proc`, `rand`, `time`\n",
+            "main.otk:4:26: error[E0302] unknown_effect: there is no effect `stdio`; ",
+            "the effects are `env`, `fs`, `io`, `net`, `proc`, `rand`, `time`\n",
+            "main.otk:11:12: error[E0301] effect_not_declared: ",
+            "`second` calls `first` but `io` is not listed in `needs` of its @spec\n",
+            "main.otk:15:8: error[E0301] effect_not_declared: ",
+            "`third` calls `io.print` but `io` is not listed in `needs` of its @spec\n",
+        ),
+    );
+}
+
+#[test]
+fn an_effect_in_a_condition_says_nothing_about_the_needs_of_the_function() {
+    assert_check(
+        "effects_of_conditions",
+        concat!(
+            "import std.fs\nimport std.time\n\n",
+            "@spec(needs: { fs, time })\n",
+            "pub fn is_fresh(path: Str) -> bool {\n",
+            "    return fs.exists(path) && time.now_ms() > 0\n}\n\n",
+            "pub type Moment = i64 where self > time.now_ms() && is_fresh(\"a\")\n\n",
+            "@spec(\n    requires: { fs.exists(path) },\n",
+            "    ensures: { result == old(is_fresh(path)) },\n)\n",
+            "pub fn is_long(path: Str) -> bool {\n    return path.len() > 9\n}\n\n",
+            "@spec(\n    needs: { fs, time },\n    requires: { is_fresh(path) },\n)\n",
+            "pub fn is_short(path: Str) -> bool {\n    return path.len() < 9\n}\n",
+        ),
+        concat!(
+            "main.otk:9:41: error[E0304] effect_in_condition: `time.now_ms` needs `time`, ",
+            "and a condition calls only pure functions: move this call into a body\n",
+            "main.otk:9:53: error[E0304] effect_in_condition: `is_fresh` needs `fs`, `time`, ",
+            "and a condition calls only pure functions: move this call into a body\n",
+            "main.otk:12:20: error[E0304] effect_in_condition: `fs.exists` needs `fs`, ",
+            "and a condition calls only pure functions: move this call into a body\n",
+            "main.otk:13:30: error[E0304] effect_in_condition: `is_fresh` needs `fs`, `time`, ",
+            "and a condition calls only pure functions: move this call into a body\n",
+            "main.otk:21:17: error[E0304] effect_in_condition: `is_fresh` needs `fs`, `time`, ",
+            "and a condition calls only pure functions: move this call into a body\n",
+        ),
+    );
+}
+
+#[test]
+fn the_message_about_an_unused_effect_says_who_passes_it_on() {
+    assert_check(
+        "unused_effects",
+        concat!(
+            "import std.io\n\n",
+            "@spec(needs: { fs, io, time })\n",
+            "pub fn alone(text: Str) {\n    io.print(text)\n}\n\n",
+            "@spec(needs: { io })\n",
+            "pub fn repeated(size: i64) -> i64 {\n",
+            "    return if size == 0 { 0 } else { repeated(size - 1) }\n}\n\n",
+            "@spec(needs: { io, rand })\n",
+            "pub fn first(size: i64) -> i64 {\n    return second(size)\n}\n\n",
+            "@spec(needs: { io, rand })\n",
+            "pub fn second(size: i64) -> i64 {\n",
+            "    if size == 0 {\n        io.print(\"none\")\n    }\n",
+            "    return third(size)\n}\n\n",
+            "@spec(needs: { io, rand })\n",
+            "pub fn third(size: i64) -> i64 {\n    return first(size - 1)\n}\n",
+        ),
+        concat!(
+            "main.otk:3:16: error[E0303] unused_effect: ",
+            "`alone` never uses `fs`: remove it from `needs`\n",
+            "main.otk:3:24: error[E0303] unused_effect: ",
+            "`alone` never uses `time`: remove it from `needs`\n",
+            "main.otk:8:16: error[E0303] unused_effect: ",
+            "`repeated` needs `io` only to call itself, and nothing uses it: ",
+            "remove it from `needs`\n",
+            "main.otk:13:20: error[E0303] unused_effect: ",
+            "`first`, `second`, `third` need `rand` only to call each other, ",
+            "and nothing uses it: remove it from `needs` of each\n",
+        ),
+    );
+}
+
+#[test]
+fn functions_that_call_each_other_share_their_effects_whatever_their_marks_are() {
+    assert_check(
+        "groups_of_effects",
+        concat!(
+            "@spec(\n    needs: { io },\n    fails: { Str },\n)\n",
+            "pub fn first(size: i64) -> i64 {\n",
+            "    if size == 0 {\n        fail \"none\"\n    }\n",
+            "    return second(size - 1)\n}\n\n",
+            "@spec(needs: { io })\n",
+            "pub fn second(size: i64) -> i64 {\n",
+            "    return match try first(size) {\n",
+            "        Ok(found) => found,\n",
+            "        Err(_: Str) => 0,\n",
+            "    }\n}\n",
+        ),
+        concat!(
+            "main.otk:2:14: error[E0303] unused_effect: ",
+            "`first`, `second` need `io` only to call each other, ",
+            "and nothing uses it: remove it from `needs` of each\n",
+        ),
+    );
+}
+
+#[test]
+fn an_effect_written_twice_is_reported_at_each_further_place_that_is_needed() {
+    assert_check(
+        "effects_written_twice",
+        concat!(
+            "import std.io\n\n",
+            "@spec(needs: { io, io, net, net, io, time, time })\n",
+            "pub fn show(text: Str) {\n    io.print(text)\n}\n",
+        ),
+        concat!(
+            "main.otk:3:20: error[E0303] unused_effect: ",
+            "`io` is written twice in `needs`: remove this one\n",
+            "main.otk:3:24: error[E0303] unused_effect: ",
+            "no function needs `net` yet: remove it from `needs`\n",
+            "main.otk:3:34: error[E0303] unused_effect: ",
+            "`io` is written twice in `needs`: remove this one\n",
+            "main.otk:3:38: error[E0303] unused_effect: ",
+            "`show` never uses `time`: remove it from `needs`\n",
+        ),
+    );
+}
+
+#[test]
+fn an_unused_effect_waits_until_the_called_functions_of_all_modules_are_right() {
+    assert_check_of(
+        "unused_effects_above_a_missing_one",
+        &[
+            (
+                "main.otk",
+                concat!(
+                    "import middle\nimport shapes\nimport unparsed\n\n",
+                    "@spec(needs: { fs })\n",
+                    "pub fn first(path: Str) -> bool {\n    return middle.is_absent(path)\n}\n\n",
+                    "@spec(needs: { fs })\n",
+                    "pub fn second() -> i64 {\n    return unparsed.size()\n}\n\n",
+                    "@spec(needs: { fs })\n",
+                    "pub fn third() -> i64 {\n    return shapes.double(1)\n}\n",
+                ),
+            ),
+            (
+                "middle.otk",
+                concat!(
+                    "import shapes\n\n",
+                    "@spec(needs: { fs })\n",
+                    "pub fn is_absent(path: Str) -> bool {\n    return !shapes.is_present(path)\n}\n",
+                ),
+            ),
+            (
+                "shapes.otk",
+                concat!(
+                    "import std.fs\n\n",
+                    "pub fn is_present(path: Str) -> bool {\n    return fs.exists(path)\n}\n\n",
+                    "pub fn double(size: i64) -> i64 {\n    return size * 2\n}\n",
+                ),
+            ),
+            ("unparsed.otk", "pub fn size( {\n}\n"),
+        ],
+        concat!(
+            "main.otk:15:16: error[E0303] unused_effect: ",
+            "`third` never uses `fs`: remove it from `needs`\n",
+            "shapes.otk:4:15: error[E0301] effect_not_declared: ",
+            "`is_present` calls `fs.exists` but `fs` is not listed in `needs` of its @spec\n",
+            "unparsed.otk:1:14: error[E0101] unexpected_token: expected a parameter name, found `{`\n",
+        ),
+    );
+}
+
+#[test]
+fn unused_names_do_not_wait_for_each_other_and_wait_for_needless_marks() {
+    assert_check(
+        "unused_effects_beside_others",
+        concat!(
+            "@spec(\n    needs: { fs },\n    fails: { Str },\n)\n",
+            "pub fn first(size: i64) -> i64 {\n    return size\n}\n\n",
+            "@spec(\n    needs: { fs, io },\n    fails: { Str },\n)\n",
+            "pub fn second(size: i64) -> i64 {\n    return first(size)?\n}\n\n",
+            "@spec(needs: { fs })\n",
+            "pub fn third(text: Str) -> i64 {\n    return text.len()?\n}\n",
+        ),
+        concat!(
+            "main.otk:2:14: error[E0303] unused_effect: ",
+            "`first` never uses `fs`: remove it from `needs`\n",
+            "main.otk:3:14: error[E0403] unused_error: ",
+            "`first` never fails with `Str`: remove it from `fails`\n",
+            "main.otk:10:18: error[E0303] unused_effect: ",
+            "`second` never uses `io`: remove it from `needs`\n",
+            "main.otk:19:22: error[E0404] call_cannot_fail: ",
+            "`text.len` cannot fail: remove the `?`\n",
+        ),
+    );
+}
+
+#[test]
+fn a_long_chain_of_calls_with_an_effect_is_checked() {
+    let mut text = String::from("import std.io\n\n");
+    for link in 1..LINKS_IN_A_CHAIN {
+        text.push_str(&format!(
+            "@spec(needs: {{ io, time }})\npub fn link_{link}() {{\n    link_{}()\n}}\n\n",
+            link + 1
+        ));
+    }
+    text.push_str(&format!(
+        "@spec(needs: {{ io, time }})\npub fn link_{LINKS_IN_A_CHAIN}() {{\n    io.print(\"end\")\n}}\n"
+    ));
+    let last_specification = 3 + 5 * (LINKS_IN_A_CHAIN - 1);
+    assert_check(
+        "long_chain_of_effects",
+        &text,
+        &format!(
+            concat!(
+                "main.otk:{}:20: error[E0303] unused_effect: ",
+                "`link_{}` never uses `time`: remove it from `needs`\n",
+            ),
+            last_specification, LINKS_IN_A_CHAIN
+        ),
+    );
+}

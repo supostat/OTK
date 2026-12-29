@@ -1,0 +1,5 @@
+import std.fs
+
+test "a file that nobody wrote" {
+    assert !fs.exists("missing.txt") // expect-error: E0301
+}

@@ -1,9 +1,11 @@
+mod checked_program;
 mod conformance_suite;
 mod otk0_command;
 mod source_directory;
 
+use checked_program::{assert_check, assert_check_of};
 use conformance_suite::assert_suite_passes;
-use otk0_command::{assert_output, run_in};
+use otk0_command::run_in;
 use source_directory::directory_with;
 
 const SIZE_OF: &str = concat!(
@@ -13,19 +15,6 @@ const SIZE_OF: &str = concat!(
     "    if text.len() == 0 {\n        fail SizeError.Empty\n    }\n",
     "    return text.len()\n}\n\n",
 );
-
-#[track_caller]
-fn assert_check_of(name: &str, files: &[(&str, &str)], expected: &str) {
-    let directory = directory_with(name, files);
-    let exit_code = if expected.is_empty() { 0 } else { 1 };
-    let output = run_in(&directory, &["check", "main.otk"]);
-    assert_output(&output, exit_code, "", expected);
-}
-
-#[track_caller]
-fn assert_check(name: &str, text: &str, expected: &str) {
-    assert_check_of(name, &[("main.otk", text)], expected);
-}
 
 #[track_caller]
 fn assert_single_error(name: &str, case: &str, text: &str, expected: &str) {
@@ -58,27 +47,29 @@ fn the_message_about_a_bare_call_names_its_errors_and_both_ways_out() {
             "import std.fs\nimport std.fs.FsError\n\n",
             "pub enum SizeError {\n    Empty,\n}\n\n",
             "pub struct Place {\n    path: Str,\n}\n\n",
-            "@spec(needs: { fs }, fails: { FsError, SizeError })\n",
+            "@spec(needs: { fs })\n",
+            "pub fn read(path: Str) -> Str {\n    return fs.read_text(path)\n}\n\n",
+            "@spec(fails: { FsError, SizeError })\n",
             "pub fn size(self: Place) -> i64 {\n",
-            "    let text = fs.read_text(self.path)\n",
-            "    if text.len() == 0 {\n        fail SizeError.Empty\n    }\n",
-            "    return text.len()\n}\n\n",
+            "    if self.path.len() == 0 {\n        fail SizeError.Empty\n    }\n",
+            "    if self.path.len() > 99 {\n        fail FsError.Other(\"long\")\n    }\n",
+            "    return self.path.len()\n}\n\n",
             "@spec(requires: { place.size() > 0 })\n",
             "pub fn sizes(place: Place) -> Vec<i64> {\n",
             "    return [place.size(), [place][0].size()]\n}\n",
         ),
         concat!(
-            "main.otk:14:19: error[E0402] error_not_handled: `fs.read_text` can fail with `FsError`: ",
+            "main.otk:14:15: error[E0402] error_not_handled: `fs.read_text` can fail with `FsError`: ",
             "pass the error on with `fs.read_text(...)?` ",
             "or look at it with `match try fs.read_text(...)`\n",
-            "main.otk:21:25: error[E0402] error_not_handled: ",
+            "main.otk:28:25: error[E0402] error_not_handled: ",
             "`place.size` can fail with `FsError`, `SizeError`, and a condition cannot: ",
             "look at the error with `match try place.size(...)`\n",
-            "main.otk:23:19: error[E0402] error_not_handled: ",
+            "main.otk:30:19: error[E0402] error_not_handled: ",
             "`place.size` can fail with `FsError`, `SizeError`: ",
             "pass the error on with `place.size(...)?` ",
             "or look at it with `match try place.size(...)`\n",
-            "main.otk:23:38: error[E0402] error_not_handled: ",
+            "main.otk:30:38: error[E0402] error_not_handled: ",
             "`size` can fail with `FsError`, `SizeError`: ",
             "pass the error on with `size(...)?` or look at it with `match try size(...)`\n",
         ),

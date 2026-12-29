@@ -82,7 +82,7 @@ pub fn denotation_of_callee(
     let name = parsed.source.text_of(span);
     if !(check.is_in_ensures && name == "result") {
         if let Some(function) = built_in_function(name) {
-            return denotation_of_function(types, function);
+            return denotation_of_function(types, Callee::WithoutBody, function);
         }
         let own_names = names.module(check.module);
         if own_names.has_function(name) {
@@ -197,7 +197,7 @@ pub fn denotation_of_name(
         };
     }
     if let Some(function) = built_in_function(name) {
-        return denotation_of_function(types, function);
+        return denotation_of_function(types, Callee::WithoutBody, function);
     }
     denotation_of_declared(check, types, names, name)
 }
@@ -280,7 +280,7 @@ pub fn denotation_of_module_member(
         Meaning::Type(type_name) => denotation_of_type(types, type_name),
         Meaning::Value => match module {
             ImportedModule::Standard(standard) => match standard.function_named(name) {
-                Some(function) => denotation_of_function(types, function),
+                Some(function) => denotation_of_function(types, standard.callee(), function),
                 None => Denotation::Unknown,
             },
             ImportedModule::Program(id) => match names.module(id).declarations.get(name) {
@@ -300,6 +300,7 @@ pub fn denotation_of_module_member(
 
 fn denotation_of_function(
     types: &mut ProgramTypes,
+    callee: Callee,
     function: &'static BuiltInFunction,
 ) -> Denotation {
     denotation_of_built_in(
@@ -307,6 +308,7 @@ fn denotation_of_function(
         GenericFunction {
             receiver: TypeArena::UNKNOWN,
             condition: OperationCondition::Always,
+            callee,
             function,
         },
     )
@@ -359,7 +361,7 @@ pub fn signature_of_built_in(
     };
     Signature {
         kind: SignatureKind::Function,
-        callee: Callee::WithoutBody,
+        callee: generic.callee,
         name: String::from(generic.function.name),
         parameters: SignatureParameter::of_function(parameter_names, parameter_types),
         result,

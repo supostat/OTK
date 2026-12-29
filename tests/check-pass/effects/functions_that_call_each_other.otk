@@ -1,0 +1,22 @@
+import std.io
+
+@spec(needs: { io })
+pub fn count_down(size: i64) {
+    if size > 0 {
+        count_down_quietly(size - 1)
+    }
+}
+
+@spec(needs: { io })
+pub fn count_down_quietly(size: i64) {
+    io.println("${size}")
+    count_down(size)
+}
+
+@spec(needs: { io })
+pub fn repeat(text: Str, count: i64) {
+    if count > 0 {
+        io.println(text)
+        repeat(text, count - 1)
+    }
+}

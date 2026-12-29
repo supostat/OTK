@@ -1,4 +1,5 @@
 use otk0::built_in_type::BuiltInType;
+use otk0::effects::effect::Effect;
 use otk0::modules::standard_module::STANDARD_MODULES;
 use otk0::syntax::passing_mode::PassingMode;
 use otk0::types::built_in_function::BuiltInFunction;
@@ -248,6 +249,26 @@ fn functions_of_the_standard_library() {
             "std.proc.exit(code: i64)",
             "std.rand.next_u64() -> u64",
             "std.time.now_ms() -> i64",
+        ]
+    );
+}
+
+#[test]
+fn effects_of_the_standard_library() {
+    let mut found = Vec::new();
+    for module in &STANDARD_MODULES {
+        found.push((module.name, module.effect.map(Effect::name)));
+    }
+    assert_eq!(
+        found,
+        [
+            ("std.env", Some("env")),
+            ("std.fs", Some("fs")),
+            ("std.io", Some("io")),
+            ("std.mem", None),
+            ("std.proc", Some("proc")),
+            ("std.rand", Some("rand")),
+            ("std.time", Some("time")),
         ]
     );
 }

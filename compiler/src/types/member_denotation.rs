@@ -124,6 +124,7 @@ fn generic_of(operation: &'static BuiltInOperation, receiver: CheckedTypeId) -> 
     GenericFunction {
         receiver,
         condition: operation.condition,
+        callee: Callee::WithoutBody,
         function: &operation.function,
     }
 }

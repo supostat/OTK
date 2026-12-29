@@ -1,0 +1,4 @@
+@spec(needs: { io }) // expect-error: E0303
+pub fn sum_to(size: i64) -> i64 {
+    return if size <= 0 { 0 } else { size + sum_to(size - 1) }
+}

@@ -1,0 +1,6 @@
+import std.fs
+
+@spec(needs: { files }) // expect-error: E0302
+pub fn is_missing(path: Str) -> bool {
+    return !fs.exists(path)
+}

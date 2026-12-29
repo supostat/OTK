@@ -1,0 +1,9 @@
+import std.env
+import std.io
+
+@spec(needs: { env })
+pub fn show_arguments() {
+    for argument in env.args() {
+        io.println(argument) // expect-error: E0301
+    }
+}

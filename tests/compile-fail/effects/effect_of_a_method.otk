@@ -1,0 +1,16 @@
+import std.io
+
+pub struct Report {
+    title: Str,
+}
+
+@spec(needs: { io })
+pub fn show(self: Report) {
+    io.println(self.title)
+}
+
+pub fn show_all(reports: Vec<Report>) {
+    for report in reports {
+        report.show() // expect-error: E0301
+    }
+}

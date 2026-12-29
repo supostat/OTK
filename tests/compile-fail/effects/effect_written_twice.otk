@@ -1,0 +1,6 @@
+import std.io
+
+@spec(needs: { io, io }) // expect-error: E0303
+pub fn show(text: Str) {
+    io.println(text)
+}

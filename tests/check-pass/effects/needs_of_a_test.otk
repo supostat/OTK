@@ -1,0 +1,21 @@
+import std.fs
+import std.time
+
+@spec(needs: { time })
+fn seconds() -> i64 {
+    return time.now_ms() / 1000
+}
+
+pub fn is_late(moment: i64, limit: i64) -> bool {
+    return moment > limit
+}
+
+@spec(needs: { fs, time })
+test "effects of a test" {
+    assert !fs.exists("missing.txt")
+    assert !is_late(0, seconds())
+}
+
+test "a pure test beside it" {
+    assert is_late(2, 1)
+}

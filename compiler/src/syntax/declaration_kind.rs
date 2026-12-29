@@ -3,6 +3,7 @@ use crate::syntax::constant::Constant;
 use crate::syntax::enumeration::Enumeration;
 use crate::syntax::function::Function;
 use crate::syntax::refinement::Refinement;
+use crate::syntax::specification::Specification;
 use crate::syntax::structure::Structure;
 use crate::syntax::test_block::TestBlock;
 
@@ -25,6 +26,24 @@ impl DeclarationKind {
             DeclarationKind::Refinement(refinement) => Some(refinement.name),
             DeclarationKind::Function(function) => Some(function.name),
             DeclarationKind::Test(_) => None,
+        }
+    }
+
+    pub fn specification(&self) -> Option<&Specification> {
+        match self {
+            DeclarationKind::Function(function) => function.specification.as_ref(),
+            DeclarationKind::Test(test) => test.specification.as_ref(),
+            DeclarationKind::Constant(_)
+            | DeclarationKind::Structure(_)
+            | DeclarationKind::Enumeration(_)
+            | DeclarationKind::Refinement(_) => None,
+        }
+    }
+
+    pub fn effect_names(&self) -> &[Span] {
+        match self.specification() {
+            Some(specification) => specification.effect_names(),
+            None => &[],
         }
     }
 }

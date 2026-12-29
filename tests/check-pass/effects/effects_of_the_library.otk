@@ -1,0 +1,60 @@
+import std.env
+import std.fs
+import std.io
+import std.mem
+import std.proc
+import std.rand
+import std.time
+
+pub struct Clock {
+    started: i64,
+}
+
+@spec(needs: { env })
+pub fn home() -> Option<Str> {
+    return env.get("HOME")
+}
+
+@spec(needs: { fs })
+pub fn is_file(path: Str) -> bool {
+    return fs.exists(path) && !fs.is_dir(path)
+}
+
+@spec(needs: { io })
+pub fn show(text: Str) {
+    io.println(text)
+}
+
+pub fn restart(mut clock: Clock, now: i64) -> i64 {
+    return mem.replace(mut clock.started, now)
+}
+
+@spec(needs: { proc })
+pub fn is_installed(program: Str) -> bool {
+    let outcome = try proc.run(program, ["--version"])
+    return outcome.is_ok()
+}
+
+@spec(needs: { rand })
+pub fn coin() -> bool {
+    return rand.next_u64() % 2 == 0
+}
+
+@spec(needs: { time })
+pub fn age(self: Clock) -> i64 {
+    return time.now_ms() - self.started
+}
+
+@spec(needs: { env, fs, io, proc, rand, time })
+fn main() -> i64 {
+    var clock = Clock { started: 0 }
+    let age = clock.age()
+    let started = restart(mut clock, age)
+    if coin() && is_installed("otk") {
+        show("${started}")
+    }
+    if is_file(home().unwrap()) {
+        proc.exit(2)
+    }
+    return 0
+}

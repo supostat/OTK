@@ -1,0 +1,4 @@
+@spec(needs: { fs }) // expect-error: E0303
+test "the size of a text" {
+    assert "abc".len() == 3
+}

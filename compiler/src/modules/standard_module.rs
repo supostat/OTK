@@ -1,17 +1,27 @@
+use crate::effects::effect::Effect;
 use crate::integer_type::IntegerType;
 use crate::modules::standard_type::StandardType;
 use crate::modules::standard_variant::StandardVariant;
 use crate::types::built_in_function::BuiltInFunction;
 use crate::types::built_in_parameter::BuiltInParameter;
+use crate::types::callee::Callee;
 use crate::types::type_form::TypeForm;
 
 pub struct StandardModule {
     pub name: &'static str,
+    pub effect: Option<Effect>,
     pub types: &'static [StandardType],
     pub functions: &'static [BuiltInFunction],
 }
 
 impl StandardModule {
+    pub fn callee(&self) -> Callee {
+        match self.effect {
+            Some(effect) => Callee::WithEffect(effect),
+            None => Callee::WithoutBody,
+        }
+    }
+
     pub fn type_named(&self, name: &str) -> Option<&'static StandardType> {
         let mut found = None;
         for standard_type in self.types {
@@ -68,6 +78,7 @@ const PROCESS_ERROR: StandardType = StandardType {
 pub const STANDARD_MODULES: [StandardModule; 7] = [
     StandardModule {
         name: "std.env",
+        effect: Some(Effect::Env),
         types: &[],
         functions: &[
             BuiltInFunction {
@@ -86,6 +97,7 @@ pub const STANDARD_MODULES: [StandardModule; 7] = [
     },
     StandardModule {
         name: "std.fs",
+        effect: Some(Effect::Fs),
         types: &[FILE_ERROR],
         functions: &[
             BuiltInFunction {
@@ -146,6 +158,7 @@ pub const STANDARD_MODULES: [StandardModule; 7] = [
     },
     StandardModule {
         name: "std.io",
+        effect: Some(Effect::Io),
         types: &[],
         functions: &[
             BuiltInFunction {
@@ -176,6 +189,7 @@ pub const STANDARD_MODULES: [StandardModule; 7] = [
     },
     StandardModule {
         name: "std.mem",
+        effect: None,
         types: &[],
         functions: &[BuiltInFunction {
             name: "replace",
@@ -189,6 +203,7 @@ pub const STANDARD_MODULES: [StandardModule; 7] = [
     },
     StandardModule {
         name: "std.proc",
+        effect: Some(Effect::Proc),
         types: &[PROCESS_ERROR],
         functions: &[
             BuiltInFunction {
@@ -213,6 +228,7 @@ pub const STANDARD_MODULES: [StandardModule; 7] = [
     },
     StandardModule {
         name: "std.rand",
+        effect: Some(Effect::Rand),
         types: &[],
         functions: &[BuiltInFunction {
             name: "next_u64",
@@ -223,6 +239,7 @@ pub const STANDARD_MODULES: [StandardModule; 7] = [
     },
     StandardModule {
         name: "std.time",
+        effect: Some(Effect::Time),
         types: &[],
         functions: &[BuiltInFunction {
             name: "now_ms",

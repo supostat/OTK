@@ -1,0 +1,9 @@
+@spec(needs: { rand }) // expect-error: E0303
+pub fn is_even(size: i64) -> bool {
+    return size == 0 || is_odd(size - 1)
+}
+
+@spec(needs: { rand })
+pub fn is_odd(size: i64) -> bool {
+    return size != 0 && is_even(size - 1)
+}

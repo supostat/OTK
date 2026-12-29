@@ -1,27 +1,14 @@
+mod checked_program;
 mod conformance_suite;
 mod otk0_command;
 mod source_directory;
 
+use checked_program::{assert_check, assert_check_of};
 use conformance_suite::assert_suite_passes;
-use otk0_command::{assert_output, run_in};
-use source_directory::directory_with;
 
 const KEY_RULE: &str = "keys are integers, `bool`, `Str`, `Id<T>`, refinement types, and structs and enums built from them";
 const RECURSION_RULE: &str =
     "a type holds itself only through `Id<T>`, `Vec<T>`, `Pool<T>` or the values of a `Map`";
-
-#[track_caller]
-fn assert_check_of(name: &str, files: &[(&str, &str)], expected: &str) {
-    let directory = directory_with(name, files);
-    let exit_code = if expected.is_empty() { 0 } else { 1 };
-    let output = run_in(&directory, &["check", "main.otk"]);
-    assert_output(&output, exit_code, "", expected);
-}
-
-#[track_caller]
-fn assert_check(name: &str, text: &str, expected: &str) {
-    assert_check_of(name, &[("main.otk", text)], expected);
-}
 
 #[test]
 fn every_wrong_program_gives_its_one_diagnostic() {

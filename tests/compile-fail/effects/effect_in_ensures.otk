@@ -1,0 +1,11 @@
+import std.time
+
+@spec(needs: { time })
+fn seconds() -> i64 {
+    return time.now_ms() / 1000
+}
+
+@spec(ensures: { result <= seconds() }) // expect-error: E0304
+pub fn earlier(moment: i64) -> i64 {
+    return moment - 1
+}

@@ -1,0 +1,19 @@
+struct Line {
+    sizes: Vec<i64>,
+}
+
+pub fn total(sizes: Vec<i64>) -> i64 {
+    var sum = 0
+    for size in sizes {
+        sum = sum + size
+        debug(sum)
+    }
+    debug(sizes)
+    debug(Line { sizes: sizes.clone() })
+    return sum
+}
+
+test "debug needs no effect" {
+    debug("a test")
+    assert total([1, 2]) == 3
+}

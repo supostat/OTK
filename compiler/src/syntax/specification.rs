@@ -13,6 +13,13 @@ pub struct Specification {
 }
 
 impl Specification {
+    pub fn effect_names(&self) -> &[Span] {
+        match &self.needs {
+            Some(effects) => &effects.names,
+            None => &[],
+        }
+    }
+
     pub fn error_names(&self) -> &[Span] {
         match &self.fails {
             Some(errors) => &errors.names,
