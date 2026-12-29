@@ -1,0 +1,7 @@
+pub fn is_letter(byte: u8) -> bool {
+    return match byte {
+        97 => true,
+        'a' => true, // expect-error: E0706
+        _ => false,
+    }
+}

@@ -219,7 +219,7 @@ impl DeclaredTypes {
         &self.modules[id.module.0][id.index]
     }
 
-    fn variants_of(&self, owner: CheckedType) -> &[VariantTypes] {
+    pub fn variants_of(&self, owner: CheckedType) -> &[VariantTypes] {
         match owner {
             CheckedType::Standard(standard) => self.variants_of_standard_type(standard),
             CheckedType::Declared(id) => match self.declaration(id) {

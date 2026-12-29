@@ -1,0 +1,7 @@
+pub fn area(width: i64, height: i64) -> i64 {
+    return width * height
+}
+
+pub fn area_of_a_square(size: i64) -> i64 {
+    return area(size, height: size) // expect-error: E0705
+}

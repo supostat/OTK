@@ -1,0 +1,3 @@
+pub fn check_size(size: Option<i64>) {
+    match size {} // expect-error: E0218
+}

@@ -2,7 +2,9 @@ use std::collections::BTreeSet;
 
 use crate::diagnostic::Diagnostic;
 use crate::diagnostic_code::DiagnosticCode;
+use crate::fix::Fix;
 use crate::modules::module_id::ModuleId;
+use crate::names::declaration_id::DeclarationId;
 use crate::names::program_names::ProgramNames;
 use crate::source_file::SourceFile;
 use crate::syntax::statement_id::StatementId;
@@ -16,6 +18,7 @@ pub struct TypeCheck {
     pub loops_with_break: BTreeSet<StatementId>,
     pub returned_type: CheckedTypeId,
     pub is_in_ensures: bool,
+    pub called_functions: BTreeSet<usize>,
     pub errors: Vec<Diagnostic>,
 }
 
@@ -27,6 +30,7 @@ impl TypeCheck {
             loops_with_break,
             returned_type: TypeArena::UNKNOWN,
             is_in_ensures: false,
+            called_functions: BTreeSet::new(),
             errors: Vec::new(),
         }
     }
@@ -41,6 +45,18 @@ impl TypeCheck {
         self.locals.declare(name, local_type);
     }
 
+    pub fn add_call_of(&mut self, function: DeclarationId) {
+        if function.module == self.module {
+            self.called_functions.insert(function.index);
+        }
+    }
+
+    pub fn add_call_on_an_unknown_type(&mut self, names: &ProgramNames, method: &str) {
+        if let Some(receivers) = names.module(self.module).methods.get(method) {
+            self.called_functions.extend(receivers.values());
+        }
+    }
+
     pub fn report(
         &mut self,
         source: &SourceFile,
@@ -48,7 +64,19 @@ impl TypeCheck {
         offset: usize,
         message: String,
     ) {
-        self.errors
-            .push(Diagnostic::at(source, code, offset, message));
+        self.report_with_fix(source, code, offset, message, None);
+    }
+
+    pub fn report_with_fix(
+        &mut self,
+        source: &SourceFile,
+        code: DiagnosticCode,
+        offset: usize,
+        message: String,
+        fix: Option<Fix>,
+    ) {
+        let mut diagnostic = Diagnostic::at(source, code, offset, message);
+        diagnostic.fix = fix;
+        self.errors.push(diagnostic);
     }
 }

@@ -1,0 +1,6 @@
+pub fn size_of(name: Str) -> i64 {
+    return match name { // expect-error: E0218
+        "small" => 1,
+        "large" => 2,
+    }
+}

@@ -1,0 +1,10 @@
+pub enum Value {
+    Number(i64),
+    Text(Str),
+}
+
+pub fn show(value: Value) {
+    match value {
+        Value.Number(found) | Value.Text(found) => debug(found), // expect-error: E0219
+    }
+}

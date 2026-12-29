@@ -8,7 +8,7 @@ pub struct ModuleReport {
     errors: Vec<Diagnostic>,
     declarations_with_errors: BTreeSet<usize>,
     unused_locals: Vec<UnusedLocals>,
-    unused_imports: Vec<Diagnostic>,
+    unused_names_of_module: Vec<Diagnostic>,
 }
 
 impl ModuleReport {
@@ -30,8 +30,8 @@ impl ModuleReport {
         });
     }
 
-    pub fn add_unused_imports(&mut self, diagnostics: Vec<Diagnostic>) {
-        self.unused_imports.extend(diagnostics);
+    pub fn add_unused_names_of_module(&mut self, diagnostics: Vec<Diagnostic>) {
+        self.unused_names_of_module.extend(diagnostics);
     }
 
     pub fn has_errors_in(&self, declaration: usize) -> bool {
@@ -41,7 +41,7 @@ impl ModuleReport {
     pub fn into_diagnostics(self) -> Vec<Diagnostic> {
         let mut diagnostics = Vec::new();
         if self.errors.is_empty() {
-            diagnostics.extend(self.unused_imports);
+            diagnostics.extend(self.unused_names_of_module);
         }
         for unused in self.unused_locals {
             if !self.declarations_with_errors.contains(&unused.declaration) {

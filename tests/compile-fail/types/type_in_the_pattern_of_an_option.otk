@@ -1,0 +1,6 @@
+pub fn known(size: Option<i64>) -> i64 {
+    return match size {
+        Some(found: i64) => found, // expect-error: E0219
+        None => 0,
+    }
+}

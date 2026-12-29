@@ -19,6 +19,7 @@ use crate::types::checked_type_id::CheckedTypeId;
 use crate::types::constant_value::constants_in_value;
 use crate::types::expected::Expected;
 use crate::types::expression_check::{check_condition, check_expression};
+use crate::types::function_calls::FunctionCalls;
 use crate::types::program_types::ProgramTypes;
 use crate::types::type_arena::TypeArena;
 use crate::types::type_check::TypeCheck;
@@ -34,6 +35,8 @@ pub fn check_bodies(
     report: &mut ModuleReport,
 ) {
     let mut check = TypeCheck::of_module(module, loops_with_break);
+    let mut calls = FunctionCalls::default();
+    let mut next_named = 0;
     for (index, declaration) in parsed.tree.declarations.iter().enumerate() {
         match &declaration.kind {
             DeclarationKind::Structure(_) | DeclarationKind::Enumeration(_) => {}
@@ -55,7 +58,16 @@ pub fn check_bodies(
             }
         }
         report.add_errors_in(index, mem::take(&mut check.errors));
+        let called = mem::take(&mut check.called_functions);
+        if declaration.kind.name().is_some() {
+            calls.add(Some(next_named), called);
+            next_named += 1;
+        } else {
+            calls.add(None, called);
+        }
     }
+    let unused = calls.unused_functions(names.module(module), &parsed.source);
+    report.add_unused_names_of_module(unused);
 }
 
 fn check_constant(

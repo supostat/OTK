@@ -8,17 +8,21 @@ use crate::span::Span;
 use crate::syntax::binding::Binding;
 use crate::syntax::pattern::Pattern;
 use crate::syntax::pattern_kind::PatternKind;
-use crate::syntax::type_id::TypeId;
+use crate::types::bound_name::BoundName;
+use crate::types::checked_pattern::CheckedPattern;
 use crate::types::checked_type::CheckedType;
 use crate::types::checked_type_id::CheckedTypeId;
 use crate::types::declaration_check::check_type_reference;
 use crate::types::denoted_value::wrong_count_message;
 use crate::types::expected::Expected;
 use crate::types::literal_check::{type_of_integer, type_of_literal};
+use crate::types::literal_value::{value_of_integer, value_of_literal};
+use crate::types::matched_values::MatchedValues;
 use crate::types::option_check::VARIANT_WITH_A_VALUE;
 use crate::types::program_types::ProgramTypes;
 use crate::types::signature::Signature;
 use crate::types::signature_kind::SignatureKind;
+use crate::types::signature_parameter::SignatureParameter;
 use crate::types::type_arena::TypeArena;
 use crate::types::type_check::TypeCheck;
 use crate::types::type_mismatch::settled_type;
@@ -33,41 +37,101 @@ pub fn check_pattern(
     parsed: &ParsedSource,
     subject: CheckedTypeId,
     pattern: &Pattern,
-) {
+) -> CheckedPattern {
     let expected = Expected::Type(subject);
-    let start = pattern.span.start;
+    let source = &parsed.source;
+    let span = pattern.span;
+    let error_count = check.errors.len();
+    let mut checked = CheckedPattern {
+        without_bindings: span,
+        matched: MatchedValues::Everything,
+        bound_names: Vec::new(),
+    };
     match &pattern.kind {
         PatternKind::Anything => {}
         PatternKind::Literal(literal) => {
-            let span = pattern.span;
             let found = type_of_literal(check, types, names, parsed, literal, span, expected);
-            settled_type(check, types, names, parsed, start, found, expected);
+            settled_type(check, types, names, parsed, span.start, found, expected);
+            checked.matched = value_of_literal(literal, source.text_of(span));
         }
         PatternKind::NegativeInteger { integer } => {
             let literal = IntegerLiteral {
                 digits: *integer,
                 is_negative: true,
-                offset: start,
+                offset: span.start,
             };
-            let found = type_of_integer(check, types, &parsed.source, literal, expected);
-            settled_type(check, types, names, parsed, start, found, expected);
+            let found = type_of_integer(check, types, source, literal, expected);
+            settled_type(check, types, names, parsed, span.start, found, expected);
+            checked.matched = value_of_integer(source.text_of(*integer), true);
         }
         PatternKind::Variant { path, bindings } => {
-            let variant = if path.len() == 1 {
-                built_in_variant(check, types, names, parsed, subject, path[0])
-            } else {
-                variant_of_enumeration(check, types, names, parsed, subject, path)
-            };
-            let name = path[path.len() - 1];
-            check_count(check, parsed, variant.as_ref(), name, bindings);
-            for (index, binding) in bindings.iter().enumerate() {
-                let payload = payload_at(variant.as_ref(), bindings.len(), index);
-                let bound = type_of_binding(check, types, names, parsed, subject, binding);
-                let bound = bound.unwrap_or(payload);
-                let bound_name = parsed.source.text_of(binding.name);
-                check.declare_local(names, bound_name, bound);
-            }
+            checked = check_variant(check, types, names, parsed, subject, path, bindings);
         }
+    }
+    if check.errors.len() > error_count {
+        checked.matched = MatchedValues::Unknown;
+    }
+    checked
+}
+
+fn check_variant(
+    check: &mut TypeCheck,
+    types: &mut ProgramTypes,
+    names: &ProgramNames,
+    parsed: &ParsedSource,
+    subject: CheckedTypeId,
+    path: &[Span],
+    bindings: &[Binding],
+) -> CheckedPattern {
+    let error_count = check.errors.len();
+    let last = path[path.len() - 1];
+    let variant = if path.len() == 1 {
+        built_in_variant(check, types, names, parsed, subject, last)
+    } else {
+        variant_of_enumeration(check, types, names, parsed, subject, path)
+    };
+    check_count(check, parsed, variant.as_ref(), last, bindings);
+    let is_fitting = variant.is_some() && check.errors.len() == error_count;
+    let name = parsed.source.text_of(last);
+    let is_error = path.len() == 1 && name == VARIANT_WITH_AN_ERROR;
+    let mut matched = MatchedValues::Unknown;
+    if is_fitting && !is_error {
+        matched = MatchedValues::Variant(String::from(name));
+    }
+    let mut bound_names = Vec::new();
+    for (index, binding) in bindings.iter().enumerate() {
+        let declared = match binding.declared_type {
+            Some(reference) => check_type_reference(check, types, names, parsed, reference),
+            None => TypeArena::UNKNOWN,
+        };
+        let mut bound_type = payload_at(variant.as_ref(), bindings.len(), index);
+        if is_error {
+            bound_type = declared;
+        }
+        if is_fitting && is_error {
+            check_type_of_error(check, types, names, parsed, subject, binding, declared);
+            if declared != TypeArena::UNKNOWN {
+                matched = MatchedValues::ErrorOfType(declared);
+            }
+        } else if is_fitting && declared != TypeArena::UNKNOWN {
+            report_type_of_payload(check, parsed, binding);
+        }
+        let bound_name = parsed.source.text_of(binding.name);
+        if bound_name != DISCARD {
+            bound_names.push(BoundName {
+                name: String::from(bound_name),
+                offset: binding.name.start,
+                bound_type,
+            });
+        }
+    }
+    CheckedPattern {
+        without_bindings: Span {
+            start: path[0].start,
+            end: last.end,
+        },
+        matched,
+        bound_names,
     }
 }
 
@@ -104,7 +168,7 @@ fn built_in_variant(
         return Some(Signature {
             kind: SignatureKind::Variant,
             name: String::from(name),
-            parameters: payload,
+            parameters: SignatureParameter::without_names(payload),
             result: subject,
             fails: Vec::new(),
         });
@@ -149,7 +213,7 @@ fn variant_of_enumeration(
     Some(Signature {
         kind: SignatureKind::Variant,
         name: format!("{owner_text}.{variant}"),
-        parameters: payload,
+        parameters: SignatureParameter::without_names(payload),
         result: owner,
         fails: Vec::new(),
     })
@@ -186,63 +250,75 @@ fn is_discarded_success(parsed: &ParsedSource, variant: &Signature, bindings: &[
 
 fn payload_at(variant: Option<&Signature>, count: usize, index: usize) -> CheckedTypeId {
     match variant {
-        Some(variant) if variant.parameters.len() == count => variant.parameters[index],
+        Some(variant) if variant.parameters.len() == count => {
+            variant.parameters[index].declared_type
+        }
         _ => TypeArena::UNKNOWN,
     }
 }
 
-fn type_of_binding(
+fn check_type_of_error(
     check: &mut TypeCheck,
-    types: &mut ProgramTypes,
+    types: &ProgramTypes,
     names: &ProgramNames,
     parsed: &ParsedSource,
     subject: CheckedTypeId,
     binding: &Binding,
-) -> Option<CheckedTypeId> {
-    let reference = binding.declared_type?;
-    let declared = check_type_reference(check, types, names, parsed, reference);
-    if declared == TypeArena::UNKNOWN {
-        return None;
-    }
-    let CheckedType::Outcome { errors, .. } = types.declared.arena.checked_type(subject) else {
-        return None;
-    };
-    let errors = types.declared.arena.error_set(errors);
-    if !errors.is_empty() && !errors.contains(&declared) && !errors.contains(&TypeArena::UNKNOWN) {
-        let message = foreign_error_message(types, names, declared, errors);
-        report_foreign_error(check, parsed, reference, message);
-    }
-    Some(declared)
-}
-
-fn foreign_error_message(
-    types: &ProgramTypes,
-    names: &ProgramNames,
     declared: CheckedTypeId,
-    errors: &[CheckedTypeId],
-) -> String {
-    let arena = &types.declared.arena;
-    let mut given = Vec::new();
-    for error in errors {
-        given.push(format!("`{}`", type_text(arena, names, *error)));
-    }
-    format!(
-        "the call never fails with `{}`: its errors are {}",
-        type_text(arena, names, declared),
-        given.join(", ")
-    )
-}
-
-fn report_foreign_error(
-    check: &mut TypeCheck,
-    parsed: &ParsedSource,
-    reference: TypeId,
-    message: String,
 ) {
+    let arena = &types.declared.arena;
+    let CheckedType::Outcome { errors, .. } = arena.checked_type(subject) else {
+        return;
+    };
+    let errors = arena.error_set(errors);
+    let Some(reference) = binding.declared_type else {
+        let name = parsed.source.text_of(binding.name);
+        let mut message = format!("the type of the error is missing: write `Err({name}: Type)`");
+        if !errors.is_empty() && !errors.contains(&TypeArena::UNKNOWN) {
+            let given = error_texts(types, names, errors);
+            message = format!("{message}; the errors of the call are {given}");
+        }
+        check.report(
+            &parsed.source,
+            DiagnosticCode::InvalidPattern,
+            binding.name.start,
+            message,
+        );
+        return;
+    };
+    let is_known = declared != TypeArena::UNKNOWN && !errors.contains(&TypeArena::UNKNOWN);
+    if !is_known || errors.is_empty() || errors.contains(&declared) {
+        return;
+    }
     check.report(
         &parsed.source,
         DiagnosticCode::TypeMismatch,
         parsed.tree.type_reference(reference).span.start,
-        message,
+        format!(
+            "the call never fails with `{}`: its errors are {}",
+            type_text(arena, names, declared),
+            error_texts(types, names, errors)
+        ),
+    );
+}
+
+fn error_texts(types: &ProgramTypes, names: &ProgramNames, errors: &[CheckedTypeId]) -> String {
+    let mut texts = Vec::new();
+    for error in errors {
+        texts.push(format!(
+            "`{}`",
+            type_text(&types.declared.arena, names, *error)
+        ));
+    }
+    texts.join(", ")
+}
+
+fn report_type_of_payload(check: &mut TypeCheck, parsed: &ParsedSource, binding: &Binding) {
+    let name = parsed.source.text_of(binding.name);
+    check.report(
+        &parsed.source,
+        DiagnosticCode::InvalidPattern,
+        binding.name.start,
+        format!("write `{name}` without a type: only the error of `Err` has one in a pattern"),
     );
 }

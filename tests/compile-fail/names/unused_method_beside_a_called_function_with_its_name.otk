@@ -1,0 +1,15 @@
+pub struct Token {
+    text: Str,
+}
+
+fn width(self: Token) -> i64 { // expect-error: E0703
+    return self.text.len()
+}
+
+fn width(token: Token, margin: i64) -> i64 {
+    return token.text.len() + margin
+}
+
+pub fn width_of_cell(token: Token) -> i64 {
+    return width(token, 2)
+}

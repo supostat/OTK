@@ -1,0 +1,8 @@
+pub fn name_of(size: i64) -> Str {
+    return match size {
+        0 => "none",
+        _ => "many",
+        1 => "one", // expect-error: E0706
+        2 => "two",
+    }
+}

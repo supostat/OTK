@@ -3,6 +3,7 @@ use std::collections::BTreeSet;
 pub enum DeclaredKind {
     Constant,
     Function,
+    Method,
     Structure { fields: BTreeSet<String> },
     Enumeration { variants: BTreeSet<String> },
     Refinement,

@@ -7,6 +7,7 @@ use crate::span::Span;
 use crate::syntax::argument::Argument;
 use crate::syntax::expression_id::ExpressionId;
 use crate::syntax::expression_kind::ExpressionKind;
+use crate::types::argument_names::check_argument_without_a_name;
 use crate::types::checked_type::CheckedType;
 use crate::types::checked_type_id::CheckedTypeId;
 use crate::types::denoted_value::wrong_count_message;
@@ -15,6 +16,7 @@ use crate::types::expression_check::check_expression;
 use crate::types::program_types::ProgramTypes;
 use crate::types::signature::Signature;
 use crate::types::signature_kind::SignatureKind;
+use crate::types::signature_parameter::SignatureParameter;
 use crate::types::type_arena::TypeArena;
 use crate::types::type_check::TypeCheck;
 
@@ -49,7 +51,7 @@ pub fn type_of_option(
         let signature = Signature {
             kind: SignatureKind::Variant,
             name: String::from(variant),
-            parameters: vec![TypeArena::UNKNOWN; taken],
+            parameters: SignatureParameter::without_names(vec![TypeArena::UNKNOWN; taken]),
             result: TypeArena::UNKNOWN,
             fails: Vec::new(),
         };
@@ -71,6 +73,7 @@ pub fn type_of_option(
         Expected::Value | Expected::Discarded => TypeArena::UNKNOWN,
     };
     if has_value {
+        check_argument_without_a_name(check, parsed, &given[0]);
         let value = given[0].value;
         let found = check_expression(check, types, names, parsed, value, expected_element);
         element = value_type(found);

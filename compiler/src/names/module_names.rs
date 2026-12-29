@@ -44,10 +44,7 @@ impl ModuleNames {
         };
         let index = self.declared.len();
         let name = String::from(parsed.source.text_of(name_span));
-        let mut receiver = None;
-        if let DeclarationKind::Function(function) = &declaration.kind {
-            receiver = receiver_type(parsed, function);
-        }
+        let receiver = receiver_of(parsed, &declaration.kind);
         match receiver {
             Some(type_name) => {
                 let types = self.methods.entry(name.clone()).or_default();
@@ -120,6 +117,13 @@ pub fn receiver_type(parsed: &ParsedSource, function: &Function) -> Option<Strin
     Some(parsed.source.dotted_text(path))
 }
 
+fn receiver_of(parsed: &ParsedSource, declaration: &DeclarationKind) -> Option<String> {
+    match declaration {
+        DeclarationKind::Function(function) => receiver_type(parsed, function),
+        _ => None,
+    }
+}
+
 fn declared_kind(parsed: &ParsedSource, declaration: &DeclarationKind) -> DeclaredKind {
     let mut members = BTreeSet::new();
     match declaration {
@@ -137,6 +141,9 @@ fn declared_kind(parsed: &ParsedSource, declaration: &DeclarationKind) -> Declar
         }
         DeclarationKind::Refinement(_) => DeclaredKind::Refinement,
         DeclarationKind::Constant(_) => DeclaredKind::Constant,
+        DeclarationKind::Function(_) if receiver_of(parsed, declaration).is_some() => {
+            DeclaredKind::Method
+        }
         DeclarationKind::Function(_) | DeclarationKind::Test(_) => DeclaredKind::Function,
     }
 }

@@ -89,6 +89,8 @@ fn codes_and_kinds_are_permanent() {
             ("E0215", "not_a_value"),
             ("E0216", "wrong_argument_count"),
             ("E0217", "missing_field"),
+            ("E0218", "non_exhaustive_match"),
+            ("E0219", "invalid_pattern"),
             ("E0220", "missing_return"),
             ("E0221", "misplaced_method"),
             ("E0222", "invalid_constant"),
@@ -99,6 +101,7 @@ fn codes_and_kinds_are_permanent() {
             ("E0702", "shadowed_name"),
             ("E0703", "unused_name"),
             ("E0704", "unused_value"),
+            ("E0705", "wrong_argument_name"),
             ("E0706", "unreachable_code"),
         ]
     );

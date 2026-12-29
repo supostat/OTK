@@ -1,0 +1,18 @@
+pub enum SizeError {
+    TooLarge(i64),
+}
+
+@spec(fails: { SizeError })
+pub fn checked(size: i64) -> i64 {
+    if size > 10 {
+        fail SizeError.TooLarge(size)
+    }
+    return size
+}
+
+pub fn size_or_zero(size: i64) -> i64 {
+    return match try checked(size) {
+        Ok(found) => found,
+        Err(_) => 0, // expect-error: E0219
+    }
+}

@@ -1,0 +1,7 @@
+pub type Port = u32 where self >= 1
+
+pub fn is_known(port: Port) -> bool {
+    return match port { // expect-error: E0218
+        80 | 443 => true,
+    }
+}

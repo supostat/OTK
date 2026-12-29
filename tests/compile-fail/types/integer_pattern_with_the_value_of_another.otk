@@ -1,0 +1,7 @@
+pub fn name_of(size: i64) -> Str {
+    return match size {
+        16 => "decimal",
+        0x10 => "hexadecimal", // expect-error: E0706
+        _ => "other",
+    }
+}

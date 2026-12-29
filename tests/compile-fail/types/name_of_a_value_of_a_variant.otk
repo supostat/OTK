@@ -1,0 +1,7 @@
+pub enum Shape {
+    Box(i64, i64, i64),
+}
+
+pub fn cube(size: i64) -> Shape {
+    return Shape.Box(size, height: size, size) // expect-error: E0705
+}

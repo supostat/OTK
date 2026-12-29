@@ -6,6 +6,9 @@ use crate::span::Span;
 use crate::syntax::argument::Argument;
 use crate::syntax::expression_id::ExpressionId;
 use crate::syntax::expression_kind::ExpressionKind;
+use crate::types::argument_names::{
+    check_argument_names, check_argument_without_a_name, count_before_a_wrong_name,
+};
 use crate::types::call_types::CallTypes;
 use crate::types::checked_type_id::CheckedTypeId;
 use crate::types::denotation::Denotation;
@@ -162,6 +165,7 @@ fn type_of_old_value(
         check_untyped_arguments(check, types, names, parsed, arguments);
         return TypeArena::UNKNOWN;
     }
+    check_argument_without_a_name(check, parsed, &arguments[0]);
     let found = check_value(check, types, names, parsed, arguments[0].value);
     if types.is_copyable(found) {
         return found;
@@ -212,10 +216,13 @@ fn check_arguments(
         check_untyped_arguments(check, types, names, parsed, arguments);
         return;
     }
-    for (index, argument) in arguments.iter().enumerate() {
-        let expected = Expected::Type(signature.parameters[index]);
+    check_argument_names(check, parsed, signature, arguments);
+    let placed = count_before_a_wrong_name(parsed, signature, arguments);
+    for (index, argument) in arguments[..placed].iter().enumerate() {
+        let expected = Expected::Type(signature.parameters[index].declared_type);
         check_expression(check, types, names, parsed, argument.value, expected);
     }
+    check_untyped_arguments(check, types, names, parsed, &arguments[placed..]);
 }
 
 fn check_generic_call(
@@ -252,9 +259,10 @@ fn check_generic_call(
         found = TypeArena::UNKNOWN;
     }
     let signature = signature_of_built_in(types, generic, &[found]);
+    check_argument_names(check, parsed, &signature, arguments);
     for (index, argument) in arguments.iter().enumerate() {
         if index != deciding {
-            let expected = Expected::Type(signature.parameters[index]);
+            let expected = Expected::Type(signature.parameters[index].declared_type);
             check_expression(check, types, names, parsed, argument.value, expected);
         }
     }

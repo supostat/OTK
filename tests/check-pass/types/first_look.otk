@@ -34,7 +34,7 @@ fn parse_endpoint(text: Str) -> Endpoint {
     needs: { fs },
     fails: { FsError, ParseError },
 )
-fn load_endpoint(path: Str) -> Endpoint {
+pub fn load_endpoint(path: Str) -> Endpoint {
     let text = fs.read_text(path)?
     return parse_endpoint(text.trim())?
 }

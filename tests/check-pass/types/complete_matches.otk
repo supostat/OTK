@@ -1,0 +1,107 @@
+import std.fs
+import std.fs.FsError
+
+pub enum Shape {
+    Circle(i64),
+    Dot,
+}
+
+pub enum SizeError {
+    TooLarge(i64),
+}
+
+pub struct Place {
+    line: i64,
+}
+
+type Port = u32 where self >= 1
+
+pub fn of_an_enum(shape: Shape) -> i64 {
+    return match shape {
+        Shape.Dot => 0,
+        Shape.Circle(size) => size,
+    }
+}
+
+pub fn of_an_integer(size: i64) -> Str {
+    return match size {
+        -1 => "less",
+        0 | 0x10 => "known",
+        1 => "more",
+        _ => "other",
+    }
+}
+
+pub fn of_a_byte(letter: u8) -> bool {
+    return match letter {
+        'a' | '\n' | 0 => true,
+        _ => false,
+    }
+}
+
+pub fn of_a_boolean(is_open: bool) -> Str {
+    return match is_open {
+        false => "closed",
+        true => "open",
+    }
+}
+
+pub fn of_a_text(name: Str) -> i64 {
+    return match name {
+        "a" | "\n" | "\\n" => 1,
+        "" => 2,
+        _ => 3,
+    }
+}
+
+pub fn of_an_option(size: Option<Option<i64>>) -> i64 {
+    return match size {
+        Some(found) => match found {
+            None => 0,
+            Some(known) => known,
+        },
+        None => 1,
+    }
+}
+
+pub fn of_a_refinement(port: Port) -> bool {
+    return match port {
+        80 => true,
+        _ => false,
+    }
+}
+
+pub fn of_a_struct(place: Place) -> i64 {
+    return match place {
+        _ => 1,
+    }
+}
+
+@spec(
+    needs: { fs },
+    fails: { FsError, SizeError },
+)
+pub fn size_of(path: Str) -> i64 {
+    let size = fs.read_text(path)?.len()
+    if size > 10 {
+        fail SizeError.TooLarge(size)
+    }
+    return size
+}
+
+@spec(needs: { fs })
+pub fn of_try(path: Str) -> i64 {
+    return match try size_of(path) {
+        Err(_: SizeError) => 0,
+        Ok(size) => size,
+        Err(_: FsError) => 1,
+    }
+}
+
+@spec(needs: { fs })
+pub fn of_try_with_a_catch_all(path: Str) -> i64 {
+    return match try size_of(path) {
+        Ok(size) => size,
+        _ => 0,
+    }
+}

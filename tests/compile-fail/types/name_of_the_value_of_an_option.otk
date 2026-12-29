@@ -1,0 +1,3 @@
+pub fn known(size: i64) -> Option<i64> {
+    return Some(value: size) // expect-error: E0705
+}

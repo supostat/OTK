@@ -1,0 +1,37 @@
+pub struct Box {
+    width: i64,
+}
+
+pub enum Shape {
+    Box(i64, i64, i64),
+}
+
+pub fn volume(width: i64, height: i64, depth: i64) -> i64 {
+    return width * height * depth
+}
+
+pub fn volume(self: Box, height: i64, depth: i64) -> i64 {
+    return volume(self.width, height: height, depth: depth)
+}
+
+pub fn volume_of_many(self: Box, height: i64, depth: i64, count: i64) -> i64 {
+    return self.volume(height, depth) * count
+}
+
+pub fn skip(source: Str, mut place: i64, step: i64) {
+    if place < source.len() {
+        place = place + step
+    }
+}
+
+pub fn first_of(size: i64, _: i64, step: i64) -> i64 {
+    return size + step
+}
+
+pub fn calls(source: Str, box: Box) -> Shape {
+    var place = 0
+    skip(source, place: mut place, step: 1)
+    let first = first_of(place, 2, step: 3)
+    let all = box.volume_of_many(first, depth: 2, count: 3)
+    return Shape.Box(all, box.volume(1, 2), source.slice(0, 1).len())
+}

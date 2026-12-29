@@ -55,7 +55,7 @@ pub fn check_names(
         report.add_errors_in(index, mem::take(&mut check.errors));
         report.add_unused_locals(index, mem::take(&mut check.unused_locals));
     }
-    report.add_unused_imports(check.unused_imports(names, parsed));
+    report.add_unused_names_of_module(check.unused_imports(names, parsed));
     check.loops_with_break
 }
 

@@ -1,0 +1,7 @@
+pub fn volume(width: i64, height: i64, depth: i64) -> i64 {
+    return width * height * depth
+}
+
+pub fn volume_of_a_cube(size: i64) -> i64 {
+    return volume(size, height: size, length: size) // expect-error: E0705
+}

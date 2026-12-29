@@ -959,3 +959,365 @@ fn a_name_has_the_type_of_its_own_block() {
         "",
     );
 }
+
+#[test]
+fn the_message_shows_the_name_an_argument_needs() {
+    assert_check(
+        "argument_names",
+        concat!(
+            "pub struct Shape {\n",
+            "    size: i64,\n",
+            "}\n",
+            "\n",
+            "pub fn volume(width: i64, height: i64, depth: i64) -> i64 {\n",
+            "    return width * height * depth\n",
+            "}\n",
+            "\n",
+            "pub fn scaled(self: Shape, by: i64, times: i64) -> i64 {\n",
+            "    return self.size * by * times\n",
+            "}\n",
+            "\n",
+            "@spec(ensures: { result > old(value: shape.size) })\n",
+            "pub fn calls(shape: Shape) -> i64 {\n",
+            "    let first = volume(1, 2, 3)\n",
+            "    let second = volume(4, depth: \"5\", height: 6)\n",
+            "    let third = volume(7, 8, height: 9)\n",
+            "    let fourth = shape.scaled(by: 10, times: 11)\n",
+            "    let fifth = volume(12, height: 13)\n",
+            "    return first + second + third + fourth + fifth\n",
+            "}\n",
+        ),
+        concat!(
+            "main.otk:13:31: error[E0705] wrong_argument_name: this argument takes no name, found `value`: ",
+            "names are written from the second argument on, for functions with three or more parameters\n",
+            "main.otk:15:27: error[E0705] wrong_argument_name: this argument needs its name, `height: ...`, ",
+            "because `volume` has 3 parameters\n",
+            "  fix: on line 15 replace `2` with `height: 2`\n",
+            "main.otk:15:30: error[E0705] wrong_argument_name: this argument needs its name, `depth: ...`, ",
+            "because `volume` has 3 parameters\n",
+            "  fix: on line 15 replace `3` with `depth: 3`\n",
+            "main.otk:16:28: error[E0705] wrong_argument_name: expected the name `height`, found `depth`: ",
+            "arguments stand in the order of the parameters\n",
+            "main.otk:17:27: error[E0705] wrong_argument_name: this argument needs its name, `height: ...`, ",
+            "because `volume` has 3 parameters\n",
+            "  fix: on line 17 replace `8` with `height: 8`\n",
+            "main.otk:17:30: error[E0705] wrong_argument_name: expected the name `depth`, found `height`: ",
+            "arguments stand in the order of the parameters\n",
+            "main.otk:18:31: error[E0705] wrong_argument_name: this argument takes no name, found `by`: ",
+            "names are written from the second argument on, for functions with three or more parameters\n",
+            "main.otk:18:39: error[E0705] wrong_argument_name: this argument takes no name, found `times`: ",
+            "names are written from the second argument on, for functions with three or more parameters\n",
+            "main.otk:19:17: error[E0216] wrong_argument_count: `volume` takes 3 arguments, not 2\n",
+        ),
+    );
+}
+
+#[test]
+fn the_message_names_what_a_match_leaves_out() {
+    assert_check(
+        "missing_arms",
+        concat!(
+            "import std.fs\n",
+            "import std.fs.FsError\n",
+            "\n",
+            "pub enum SizeError {\n",
+            "    TooLarge(i64),\n",
+            "}\n",
+            "\n",
+            "@spec(\n",
+            "    needs: { fs },\n",
+            "    fails: { FsError, SizeError },\n",
+            ")\n",
+            "pub fn size_of(path: Str) -> i64 {\n",
+            "    let size = fs.read_text(path)?.len()\n",
+            "    if size > 10 {\n",
+            "        fail SizeError.TooLarge(size)\n",
+            "    }\n",
+            "    return size\n",
+            "}\n",
+            "\n",
+            "@spec(needs: { fs })\n",
+            "pub fn matches(path: Str, size: f64) {\n",
+            "    match try size_of(path) {}\n",
+            "    match try size_of(path) {\n",
+            "        Ok(_) => {},\n",
+            "        Err(error: FsError) => match error {\n",
+            "            FsError.Denied(_) => {},\n",
+            "        },\n",
+            "    }\n",
+            "    match size {}\n",
+            "    match size > 1.0 {}\n",
+            "    match path.find(\"/\") {\n",
+            "        None => {},\n",
+            "    }\n",
+            "}\n",
+        ),
+        concat!(
+            "main.otk:22:5: error[E0218] non_exhaustive_match: ",
+            "this `match` has no arm for `Ok`, `Err(_: FsError)`, `Err(_: SizeError)`\n",
+            "main.otk:23:5: error[E0218] non_exhaustive_match: ",
+            "this `match` has no arm for `Err(_: SizeError)`\n",
+            "main.otk:25:32: error[E0218] non_exhaustive_match: ",
+            "this `match` has no arm for `FsError.NotFound`, `FsError.Other`\n",
+            "main.otk:29:5: error[E0218] non_exhaustive_match: ",
+            "this `match` needs an arm `_`: its arms do not name every value of `f64`\n",
+            "main.otk:30:5: error[E0218] non_exhaustive_match: ",
+            "this `match` has no arm for `true`, `false`\n",
+            "main.otk:31:5: error[E0218] non_exhaustive_match: this `match` has no arm for `Some`\n",
+        ),
+    );
+}
+
+#[test]
+fn a_wrong_pattern_is_the_only_error_of_its_match() {
+    assert_check(
+        "wrong_patterns",
+        concat!(
+            "import std.fs\n",
+            "import std.proc.ProcError\n",
+            "\n",
+            "pub enum Shape {\n",
+            "    Circle(i64),\n",
+            "    Rect(i64, i64),\n",
+            "    Dot,\n",
+            "}\n",
+            "\n",
+            "@spec(needs: { fs })\n",
+            "pub fn patterns(shape: Shape, path: Str, size: Option<i64>) -> i64 {\n",
+            "    let first = match shape {\n",
+            "        Shape.Circle(width) | Shape.Rect(width) => width,\n",
+            "    }\n",
+            "    let second = match shape {\n",
+            "        Shape.Circel(width) => width,\n",
+            "        Shape.Dot => 0,\n",
+            "    }\n",
+            "    let third = match try fs.read_text(path) {\n",
+            "        Ok(text) => text.len(),\n",
+            "        Err(_: ProcError) => 0,\n",
+            "        _ => 1,\n",
+            "    }\n",
+            "    let fourth = match size {\n",
+            "        Err(_) => 0,\n",
+            "    }\n",
+            "    let fifth = match try fs.read_text(path) {\n",
+            "        Err(error) => 0,\n",
+            "    }\n",
+            "    return first + second + third + fourth + fifth\n",
+            "}\n",
+        ),
+        concat!(
+            "main.otk:13:37: error[E0216] wrong_argument_count: ",
+            "the variant `Shape.Rect` carries 2 values, not 1\n",
+            "main.otk:16:15: error[E0208] unknown_member: the type `Shape` has no variant `Circel`\n",
+            "main.otk:21:16: error[E0209] type_mismatch: ",
+            "the call never fails with `ProcError`: its errors are `FsError`\n",
+            "main.otk:25:9: error[E0209] type_mismatch: ",
+            "`Err` is a variant of the result of `try`, and the matched value is `Option<i64>`\n",
+            "main.otk:28:13: error[E0219] invalid_pattern: the type of the error is missing: ",
+            "write `Err(error: Type)`; the errors of the call are `FsError`\n",
+        ),
+    );
+}
+
+#[test]
+fn a_match_on_a_value_of_an_unknown_type_is_no_second_error() {
+    assert_check_of(
+        "match_on_an_unknown_type",
+        &[
+            (
+                "main.otk",
+                concat!(
+                    "import shapes\n",
+                    "\n",
+                    "pub fn size() -> i64 {\n",
+                    "    let first = match shapes.first() {\n",
+                    "        1 => 2,\n",
+                    "    }\n",
+                    "    return match try shapes.first() {\n",
+                    "        Ok(_) => first,\n",
+                    "        Err(_: shapes.Broken) => first,\n",
+                    "    }\n",
+                    "}\n",
+                ),
+            ),
+            ("shapes.otk", "pub fn first( {\n}\n"),
+        ],
+        "shapes.otk:1:15: error[E0101] unexpected_token: expected a parameter name, found `{`\n",
+    );
+}
+
+#[test]
+fn an_unknown_error_of_a_call_is_no_missing_arm() {
+    assert_check(
+        "unknown_error_of_a_call",
+        concat!(
+            "@spec(fails: { SizeEror })\n",
+            "pub fn size() -> i64 {\n",
+            "    return 1\n",
+            "}\n",
+            "\n",
+            "pub fn sizes() -> i64 {\n",
+            "    let first = match try size() {\n",
+            "        Ok(found) => found,\n",
+            "    }\n",
+            "    return match try size() {\n",
+            "        Ok(found) => found,\n",
+            "        _ => first,\n",
+            "    }\n",
+            "}\n",
+        ),
+        "main.otk:1:16: error[E0206] unknown_type: there is no type `SizeEror`\n",
+    );
+}
+
+#[test]
+fn a_match_with_many_arms_is_checked() {
+    let count = 4000;
+    let mut variants = String::new();
+    let mut arms_of_variants = String::new();
+    let mut arms_of_integers = String::new();
+    for number in 0..count {
+        variants.push_str(&format!("    Kind{number},\n"));
+        arms_of_variants.push_str(&format!("        Kind.Kind{number} => {number},\n"));
+        arms_of_integers.push_str(&format!("        {number} => {number},\n"));
+    }
+    let text = format!(
+        concat!(
+            "pub enum Kind {{\n{variants}    Last,\n}}\n\n",
+            "pub fn number_of(kind: Kind) -> i64 {{\n",
+            "    return match kind {{\n{arms_of_variants}    }}\n}}\n\n",
+            "pub fn known(number: i64) -> i64 {{\n",
+            "    return match number {{\n{arms_of_integers}        _ => 0,\n    }}\n}}\n",
+        ),
+        variants = variants,
+        arms_of_variants = arms_of_variants,
+        arms_of_integers = arms_of_integers,
+    );
+    assert_check(
+        "match_with_many_arms",
+        &text,
+        "main.otk:4006:12: error[E0218] non_exhaustive_match: this `match` has no arm for `Kind.Last`\n",
+    );
+}
+
+#[test]
+fn a_match_on_a_call_without_errors_may_have_an_arm_for_an_error() {
+    let mut text = String::from(
+        "pub enum SizeError {\n    TooLarge,\n}\n\npub fn size() -> i64 {\n    return 1\n}\n",
+    );
+    for (name, arms) in [
+        ("first", ["Ok(found) => found", "Err(_: SizeError) => 0"]),
+        ("second", ["Err(_: SizeError) => 0", "Ok(found) => found"]),
+        ("third", ["Ok(found) => found", "_ => 0"]),
+    ] {
+        let arms = arms.join(",\n        ");
+        text.push_str(&format!(
+            "\npub fn {name}() -> i64 {{\n    return match try size() {{\n        {arms},\n    }}\n}}\n"
+        ));
+    }
+    assert_check("match_on_a_call_without_errors", &text, "");
+}
+
+#[test]
+fn every_pattern_that_an_earlier_one_covers_is_reported() {
+    assert_check(
+        "covered_patterns",
+        concat!(
+            "pub enum Shape {\n",
+            "    Circle(i64),\n",
+            "    Square(i64),\n",
+            "    Dot,\n",
+            "}\n",
+            "\n",
+            "pub fn sizes(shape: Shape, size: i64, name: Str) -> i64 {\n",
+            "    let first = match shape {\n",
+            "        Shape.Circle(width) => width,\n",
+            "        Shape.Circle(height) | Shape.Square(width) => width,\n",
+            "        Shape.Square(_) => 0,\n",
+            "    }\n",
+            "    let second = match size {\n",
+            "        -1 | - 1 => 0,\n",
+            "        0 | -0 => 1,\n",
+            "        _ | 2 => 3,\n",
+            "        4 => 5,\n",
+            "    }\n",
+            "    let third = match name {\n",
+            "        \"\\$\" => 0,\n",
+            "        \"$\" => 1,\n",
+            "        _ => 2,\n",
+            "    }\n",
+            "    return first + second + third\n",
+            "}\n",
+            "\n",
+            "pub fn is_line_end(letter: u8) -> bool {\n",
+            "    return match letter {\n",
+            "        '\\n' | 10 => true,\n",
+            "        'n' | '\\\\' => false,\n",
+            "        _ => false,\n",
+            "    }\n",
+            "}\n",
+        ),
+        concat!(
+            "main.otk:8:17: error[E0218] non_exhaustive_match: this `match` has no arm for `Shape.Dot`\n",
+            "main.otk:10:9: error[E0706] unreachable_code: the pattern `Shape.Circle` is never reached: ",
+            "a pattern on line 9 matches the same values\n",
+            "main.otk:11:9: error[E0706] unreachable_code: the pattern `Shape.Square` is never reached: ",
+            "a pattern on line 10 matches the same values\n",
+            "main.otk:14:14: error[E0706] unreachable_code: the pattern `- 1` is never reached: ",
+            "a pattern on line 14 matches the same values\n",
+            "main.otk:15:13: error[E0706] unreachable_code: the pattern `-0` is never reached: ",
+            "a pattern on line 15 matches the same values\n",
+            "main.otk:16:13: error[E0706] unreachable_code: the pattern `2` is never reached: ",
+            "the patterns before it match every value\n",
+            "main.otk:21:9: error[E0706] unreachable_code: the pattern `\"$\"` is never reached: ",
+            "a pattern on line 20 matches the same values\n",
+            "main.otk:29:16: error[E0706] unreachable_code: the pattern `10` is never reached: ",
+            "a pattern on line 29 matches the same values\n",
+        ),
+    );
+}
+
+#[test]
+fn an_arm_whose_alternatives_bind_different_names_is_reported_once() {
+    assert_check(
+        "names_of_alternatives",
+        concat!(
+            "pub enum Value {\n",
+            "    Number(i64),\n",
+            "    Text(Str),\n",
+            "    Pair(i64, Str),\n",
+            "    Nothing,\n",
+            "}\n",
+            "\n",
+            "pub fn show(value: Value) {\n",
+            "    match value {\n",
+            "        Value.Nothing | Value.Number(size) | Value.Pair(width, height) => {\n",
+            "            debug(size)\n",
+            "            debug(width)\n",
+            "            debug(height)\n",
+            "        },\n",
+            "        Value.Text(_) => {},\n",
+            "    }\n",
+            "    match value {\n",
+            "        Value.Number(first) | Value.Text(first) | Value.Pair(_, first) => debug(first),\n",
+            "        Value.Nothing => {},\n",
+            "    }\n",
+            "    match value {\n",
+            "        Value.Pair(size, name) | Value.Text(name) => {\n",
+            "            debug(size)\n",
+            "            debug(name)\n",
+            "        },\n",
+            "        _ => {},\n",
+            "    }\n",
+            "}\n",
+        ),
+        concat!(
+            "main.otk:10:9: error[E0219] invalid_pattern: `Value.Nothing` does not bind `size`, ",
+            "and `Value.Number` does: the alternatives of an arm bind the same names\n",
+            "main.otk:18:42: error[E0219] invalid_pattern: `first` is `i64` in `Value.Number` ",
+            "and `Str` in `Value.Text`: the alternatives of an arm bind a name with one type\n",
+            "main.otk:22:34: error[E0219] invalid_pattern: `Value.Text` does not bind `size`, ",
+            "and `Value.Pair` does: the alternatives of an arm bind the same names\n",
+        ),
+    );
+}

@@ -8,9 +8,11 @@ use crate::syntax::expression_id::ExpressionId;
 use crate::syntax::expression_kind::ExpressionKind;
 use crate::syntax::match_arm::MatchArm;
 use crate::types::block_check::{check_block, check_unused_value};
+use crate::types::checked_pattern::CheckedPattern;
 use crate::types::checked_type_id::CheckedTypeId;
 use crate::types::expected::Expected;
 use crate::types::expression_check::{check_condition, check_expression, check_value};
+use crate::types::match_check::check_patterns_of_match;
 use crate::types::pattern_check::check_pattern;
 use crate::types::program_types::ProgramTypes;
 use crate::types::type_after_number::type_after_a_number;
@@ -103,10 +105,17 @@ pub fn type_of_match(
     id: ExpressionId,
     expected: Expected,
 ) -> CheckedTypeId {
-    let ExpressionKind::Match { subject, arms, .. } = &parsed.tree.expression(id).kind else {
+    let expression = parsed.tree.expression(id);
+    let ExpressionKind::Match { subject, arms, .. } = &expression.kind else {
         return TypeArena::UNKNOWN;
     };
     let subject = check_value(check, types, names, parsed, *subject);
+    let mut patterns = Vec::new();
+    for arm in arms {
+        patterns.push(check_patterns(check, types, names, parsed, subject, arm));
+    }
+    let start = expression.span.start;
+    check_patterns_of_match(check, types, names, parsed, start, subject, &patterns);
     let mut strengths = Vec::new();
     for arm in arms {
         strengths.push(strength_of_arm(parsed, &check.loops_with_break, arm));
@@ -115,7 +124,16 @@ pub fn type_of_match(
         return TypeArena::UNKNOWN;
     };
     let first = &arms[strongest];
-    let mut found = check_arm(check, types, names, parsed, subject, first, expected);
+    let patterns_of_arm = &patterns[strongest];
+    let mut found = check_arm(
+        check,
+        types,
+        names,
+        parsed,
+        first,
+        patterns_of_arm,
+        expected,
+    );
     if expected == Expected::Value && follows_a_number(&strengths, strongest) {
         let start = start_of_arm_value(parsed, first);
         found = type_after_a_number(check, types, names, parsed, start, found);
@@ -123,7 +141,8 @@ pub fn type_of_match(
     let expected = expected.beside(found);
     for (index, arm) in arms.iter().enumerate() {
         if index != strongest {
-            let other = check_arm(check, types, names, parsed, subject, arm, expected);
+            let patterns_of_arm = &patterns[index];
+            let other = check_arm(check, types, names, parsed, arm, patterns_of_arm, expected);
             found = joined_type(found, other);
         }
     }
@@ -151,18 +170,35 @@ fn start_of_block_value(parsed: &ParsedSource, block: &Block) -> usize {
     }
 }
 
-fn check_arm(
+fn check_patterns(
     check: &mut TypeCheck,
     types: &mut ProgramTypes,
     names: &ProgramNames,
     parsed: &ParsedSource,
     subject: CheckedTypeId,
     arm: &MatchArm,
+) -> Vec<CheckedPattern> {
+    let mut patterns = Vec::new();
+    for pattern in &arm.alternatives {
+        patterns.push(check_pattern(check, types, names, parsed, subject, pattern));
+    }
+    patterns
+}
+
+fn check_arm(
+    check: &mut TypeCheck,
+    types: &mut ProgramTypes,
+    names: &ProgramNames,
+    parsed: &ParsedSource,
+    arm: &MatchArm,
+    patterns: &[CheckedPattern],
     expected: Expected,
 ) -> CheckedTypeId {
     let first_local = check.locals.count();
-    for pattern in &arm.alternatives {
-        check_pattern(check, types, names, parsed, subject, pattern);
+    for pattern in patterns {
+        for bound in &pattern.bound_names {
+            check.declare_local(names, &bound.name, bound.bound_type);
+        }
     }
     let found = match &arm.body {
         ArmBody::Block(block) => check_block(check, types, names, parsed, block, expected),

@@ -1,0 +1,19 @@
+pub struct Token {
+    text: Str,
+}
+
+pub struct Line {
+    tokens: Vec<Token>,
+}
+
+fn width(self: Token) -> i64 {
+    return self.text.len()
+}
+
+fn width(self: Line) -> i64 { // expect-error: E0703
+    return self.tokens.len()
+}
+
+pub fn width_of_first(line: Line) -> i64 {
+    return line.tokens[0].width()
+}

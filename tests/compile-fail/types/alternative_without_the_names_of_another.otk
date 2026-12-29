@@ -1,0 +1,13 @@
+pub enum Shape {
+    Circle(i64),
+    Rect(i64, i64),
+    Square(i64),
+    Dot,
+}
+
+pub fn area(shape: Shape) -> i64 {
+    return match shape {
+        Shape.Rect(width, height) | Shape.Dot => width * height, // expect-error: E0219
+        Shape.Circle(size) | Shape.Square(size) => size * size,
+    }
+}

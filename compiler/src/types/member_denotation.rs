@@ -21,6 +21,7 @@ use crate::types::operation_condition::OperationCondition;
 use crate::types::program_types::ProgramTypes;
 use crate::types::signature::Signature;
 use crate::types::signature_kind::SignatureKind;
+use crate::types::signature_parameter::SignatureParameter;
 use crate::types::type_check::TypeCheck;
 use crate::types::type_text::type_text;
 
@@ -47,6 +48,7 @@ pub fn denotation_of_member(
             denotation_of_member_of_value(check, types, names, parsed, object_type, access)
         }
         Denotation::Unknown | Denotation::Callable(_) | Denotation::Generic(_) => {
+            check.add_call_on_an_unknown_type(names, parsed.source.text_of(access.name));
             Denotation::Unknown
         }
     }
@@ -110,7 +112,7 @@ fn denotation_of_member_of_declared_type(
     Denotation::Callable(Signature {
         kind: SignatureKind::Variant,
         name: format!("{owner_text}.{name}"),
-        parameters: payload,
+        parameters: SignatureParameter::without_names(payload),
         result: owner,
         fails: Vec::new(),
     })
@@ -132,7 +134,7 @@ fn signature_without_errors(
     Signature {
         kind: SignatureKind::Function,
         name: String::from(name),
-        parameters,
+        parameters: SignatureParameter::without_names(parameters),
         result,
         fails: Vec::new(),
     }
@@ -147,10 +149,11 @@ fn denotation_of_member_of_value(
     access: MemberAccess,
 ) -> Denotation {
     let checked_type = types.declared.arena.checked_type(object_type);
+    let name = parsed.source.text_of(access.name);
     if checked_type == CheckedType::Unknown {
+        check.add_call_on_an_unknown_type(names, name);
         return Denotation::Unknown;
     }
-    let name = parsed.source.text_of(access.name);
     let field = types.declared.type_of_field(checked_type, name);
     if access.member_use == MemberUse::Read
         && let Some(field_type) = field
@@ -241,6 +244,7 @@ fn declared_method(
         );
         return Denotation::Unknown;
     }
+    check.add_call_of(method);
     match types.declared.declaration(method) {
         DeclarationTypes::Function(function) => {
             Denotation::Callable(signature_of(name, function, 1))

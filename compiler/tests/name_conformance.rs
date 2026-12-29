@@ -318,3 +318,86 @@ fn every_local_with_the_name_of_a_module_is_reported_and_its_uses_are_not() {
         ),
     );
 }
+
+#[test]
+fn the_message_says_whether_a_function_is_called_only_by_itself() {
+    assert_check(
+        "unused_functions",
+        concat!(
+            "pub struct Counter {\n",
+            "    count: i64,\n",
+            "}\n",
+            "\n",
+            "test \"a test has no name of a function\" {}\n",
+            "\n",
+            "fn total(size: i64) -> i64 {\n",
+            "    return total(size)\n",
+            "}\n",
+            "\n",
+            "fn next(self: Counter) -> i64 {\n",
+            "    return self.count\n",
+            "}\n",
+            "\n",
+            "fn called(counter: Counter) -> i64 {\n",
+            "    return counter.count\n",
+            "}\n",
+            "\n",
+            "fn calling(counter: Counter) -> i64 {\n",
+            "    return called(counter)\n",
+            "}\n",
+        ),
+        concat!(
+            "main.otk:7:4: error[E0703] unused_name: the function `total` is called only from its own body; ",
+            "one that other modules call is declared with `pub`\n",
+            "main.otk:11:4: error[E0703] unused_name: the method `next` is never called; ",
+            "one that other modules call is declared with `pub`\n",
+            "main.otk:19:4: error[E0703] unused_name: the function `calling` is never called; ",
+            "one that other modules call is declared with `pub`\n",
+        ),
+    );
+}
+
+#[test]
+fn an_error_anywhere_in_a_file_hides_its_unused_functions() {
+    assert_check(
+        "unused_function_beside_an_error",
+        "fn f() -> i64 {\n    return 1\n}\n\npub fn g() -> i64 {\n    return a\n}\n",
+        "main.otk:6:12: error[E0205] unknown_name: there is no name `a` here\n",
+    );
+}
+
+#[test]
+fn a_method_called_on_a_value_of_an_unknown_type_is_used() {
+    let directory = directory_with(
+        "method_on_an_unknown_type",
+        &[
+            (
+                "main.otk",
+                concat!(
+                    "import tokens\n",
+                    "\n",
+                    "pub struct Token {\n",
+                    "    size: i64,\n",
+                    "}\n",
+                    "\n",
+                    "fn width(self: Token) -> i64 {\n",
+                    "    return self.size\n",
+                    "}\n",
+                    "\n",
+                    "fn height(self: Token) -> i64 {\n",
+                    "    return self.size\n",
+                    "}\n",
+                    "\n",
+                    "pub fn area() -> i64 {\n",
+                    "    return tokens.first().width() * tokens.FIRST.height()\n",
+                    "}\n",
+                ),
+            ),
+            ("tokens.otk", "pub fn first( {\n}\n"),
+        ],
+    );
+    let output = run_in(&directory, &["check", "main.otk"]);
+    let expected =
+        "tokens.otk:1:15: error[E0101] unexpected_token: expected a parameter name, found `{`\n";
+    assert_output(&output, 1, "", expected);
+}

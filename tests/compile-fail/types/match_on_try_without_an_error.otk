@@ -1,0 +1,26 @@
+import std.fs
+import std.fs.FsError
+
+pub enum SizeError {
+    TooLarge(i64),
+}
+
+@spec(
+    needs: { fs },
+    fails: { FsError, SizeError },
+)
+pub fn size_of(path: Str) -> i64 {
+    let size = fs.read_text(path)?.len()
+    if size > 10 {
+        fail SizeError.TooLarge(size)
+    }
+    return size
+}
+
+@spec(needs: { fs })
+pub fn size_or_zero(path: Str) -> i64 {
+    return match try size_of(path) { // expect-error: E0218
+        Ok(size) => size,
+        Err(_: SizeError) => 0,
+    }
+}

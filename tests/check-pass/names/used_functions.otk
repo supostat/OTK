@@ -1,0 +1,70 @@
+type Even = i64 where is_even(self)
+
+pub struct Counter {
+    count: i64,
+}
+
+pub struct Limit {
+    count: i64,
+}
+
+fn is_even(size: i64) -> bool {
+    return size % 2 == 0
+}
+
+fn is_small(size: i64) -> bool {
+    return size < 10
+}
+
+fn is_grown(before: i64, after: i64) -> bool {
+    return before < after
+}
+
+fn next(self: Counter) -> i64 {
+    return self.count + 1
+}
+
+fn next(self: Limit) -> i64 {
+    return self.count
+}
+
+fn sum_to(limit: i64) -> i64 {
+    if limit == 0 {
+        return 0
+    }
+    return limit + sum_to(limit - 1)
+}
+
+fn called_from_a_test() -> i64 {
+    return 1
+}
+
+fn raise(self: Counter, step: i64) -> Counter {
+    return Counter { count: self.count + step }
+}
+
+pub fn called_by_nobody(size: Option<Even>) -> bool {
+    return size.is_some()
+}
+
+@spec(
+    requires: { is_small(size) },
+    ensures: { is_grown(size, result) },
+)
+pub fn grown(size: i64) -> i64 {
+    return size + sum_to(3)
+}
+
+pub fn sum_of_next(counters: Vec<Counter>, limit: Option<Limit>) -> i64 {
+    return counters[0].next() + limit.unwrap().next()
+}
+
+fn main() {
+    debug(grown(1))
+}
+
+test "a function that only a test calls is used" {
+    let counter = Counter { count: 1 }
+    assert called_from_a_test() == 1
+    assert counter.raise(2).count == 3
+}

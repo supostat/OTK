@@ -1,0 +1,11 @@
+import std.fs
+import std.fs.FsError
+
+@spec(needs: { fs })
+pub fn is_readable(path: Str) -> bool {
+    return match try fs.read_text(path) {
+        Err(_: FsError) => false,
+        Err(_: fs.FsError) => false, // expect-error: E0706
+        Ok(_) => true,
+    }
+}

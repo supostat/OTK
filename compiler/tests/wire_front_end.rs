@@ -140,7 +140,7 @@ enum Weather { // from cold to warm
 
 //////////////// Questions ////////////////
 
-fn weather_of( reading:Reading )->Weather {
+pub fn weather_of( reading:Reading )->Weather {
   return match reading.degrees { - 1|0=>Weather.Frost( 0 ),
     -40 => Weather.Frost( - 40 ), // the scale ends here
     _=>Weather.Mild }
@@ -157,8 +157,8 @@ test "only cold stations are found" {
     Reading{station:"Inari",degrees:-12}, Reading { station: "Turku",
       degrees: 3 } // on the coast
   ]
-  let found = readings_between( readings, -40, // the end of the scale
-    0 )
+  let found = readings_between( readings, lowest_degrees:-40, // the end of the scale
+    highest_degrees : 0 )
   assert found.len( )==1
 }"#;
 
@@ -180,7 +180,7 @@ enum Weather { // from cold to warm
 
 //////////////// Questions ////////////////
 
-fn weather_of(reading: Reading) -> Weather {
+pub fn weather_of(reading: Reading) -> Weather {
     return match reading.degrees {
         -1 | 0 => Weather.Frost(0),
         -40 => Weather.Frost(-40), // the scale ends here
@@ -210,8 +210,8 @@ test "only cold stations are found" {
     ]
     let found = readings_between(
         readings,
-        -40, // the end of the scale
-        0,
+        lowest_degrees: -40, // the end of the scale
+        highest_degrees: 0,
     )
     assert found.len() == 1
 }

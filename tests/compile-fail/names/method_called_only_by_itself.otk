@@ -1,0 +1,10 @@
+pub struct Counter {
+    count: i64,
+}
+
+fn sum_to(self: Counter, limit: i64) -> i64 { // expect-error: E0703
+    if limit == 0 {
+        return self.count
+    }
+    return limit + self.sum_to(limit - 1)
+}

@@ -1,0 +1,3 @@
+pub fn show(size: i64) {
+    debug(value: size) // expect-error: E0705
+}

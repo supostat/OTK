@@ -1,0 +1,5 @@
+pub fn name_of(is_open: bool) -> Str {
+    return match is_open { // expect-error: E0218
+        true => "open",
+    }
+}

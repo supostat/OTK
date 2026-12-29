@@ -1,0 +1,6 @@
+fn sum_to(limit: i64) -> i64 { // expect-error: E0703
+    if limit == 0 {
+        return 0
+    }
+    return limit + sum_to(limit - 1)
+}

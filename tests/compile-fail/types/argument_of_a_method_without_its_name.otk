@@ -1,0 +1,11 @@
+pub struct Box {
+    width: i64,
+}
+
+pub fn volume(self: Box, height: i64, depth: i64, count: i64) -> i64 {
+    return self.width * height * depth * count
+}
+
+pub fn volume_of_two(box: Box) -> i64 {
+    return box.volume(1, 1, count: 2) // expect-error: E0705
+}

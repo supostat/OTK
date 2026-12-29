@@ -1,0 +1,6 @@
+pub fn is_known(name: Str) -> bool {
+    return match name {
+        "a" | "b" | "a" => true, // expect-error: E0706
+        _ => false,
+    }
+}

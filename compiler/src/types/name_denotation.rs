@@ -28,6 +28,7 @@ use crate::types::operation_condition::OperationCondition;
 use crate::types::program_types::ProgramTypes;
 use crate::types::signature::Signature;
 use crate::types::signature_kind::SignatureKind;
+use crate::types::signature_parameter::SignatureParameter;
 use crate::types::type_arena::TypeArena;
 use crate::types::type_check::TypeCheck;
 use crate::types::type_form::TypeForm;
@@ -78,6 +79,10 @@ pub fn denotation_of_callee(
         }
         let own_names = names.module(check.module);
         if own_names.has_function(name) {
+            check.add_call_of(DeclarationId {
+                module: check.module,
+                index: own_names.declarations[name].first,
+            });
             return denotation_of_declared(check, types, names, name);
         }
     }
@@ -233,14 +238,16 @@ fn denotation_of_declaration(
 }
 
 pub fn signature_of(name: &str, function: &FunctionTypes, first_parameter: usize) -> Signature {
-    let mut parameters = Vec::new();
+    let mut parameter_names = Vec::new();
+    let mut parameter_types = Vec::new();
     for parameter in &function.parameters[first_parameter..] {
-        parameters.push(parameter.declared_type);
+        parameter_names.push(parameter.name.as_str());
+        parameter_types.push(parameter.declared_type);
     }
     Signature {
         kind: SignatureKind::Function,
         name: String::from(name),
-        parameters,
+        parameters: SignatureParameter::of_function(parameter_names, parameter_types),
         result: function.result.unwrap_or(TypeArena::NOTHING),
         fails: function.fails.clone(),
     }
@@ -322,9 +329,11 @@ pub fn signature_of_built_in(
     arguments: &[CheckedTypeId],
 ) -> Signature {
     let arena = &mut types.declared.arena;
-    let mut parameters = Vec::new();
+    let mut parameter_names = Vec::new();
+    let mut parameter_types = Vec::new();
     for parameter in generic.function.parameters {
-        parameters.push(arena.add_form(parameter.form, generic.receiver, arguments));
+        parameter_names.push(parameter.name);
+        parameter_types.push(arena.add_form(parameter.form, generic.receiver, arguments));
     }
     let mut fails = Vec::new();
     for form in generic.function.fails {
@@ -337,7 +346,7 @@ pub fn signature_of_built_in(
     Signature {
         kind: SignatureKind::Function,
         name: String::from(generic.function.name),
-        parameters,
+        parameters: SignatureParameter::of_function(parameter_names, parameter_types),
         result,
         fails,
     }

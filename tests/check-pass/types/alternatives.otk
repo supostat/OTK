@@ -1,0 +1,53 @@
+import std.fs
+import std.fs.FsError
+import std.proc.ProcError
+
+pub enum Shape {
+    Circle(i64),
+    Rect(i64, i64),
+    Square(i64),
+    Slope(i64, i64),
+    Dot,
+}
+
+pub fn size(shape: Shape) -> i64 {
+    return match shape {
+        Shape.Square(size) | Shape.Circle(size) => size,
+        Shape.Rect(width, height) | Shape.Slope(height, width) => width - height,
+        Shape.Dot => 0,
+    }
+}
+
+pub fn is_flat(shape: Shape) -> bool {
+    return match shape {
+        Shape.Circle(_) | Shape.Rect(_, _) | Shape.Dot => false,
+        Shape.Square(_) | Shape.Slope(_, _) => true,
+    }
+}
+
+pub fn height(shape: Shape) -> i64 {
+    return match shape {
+        Shape.Rect(_, height) | Shape.Slope(height, _) | Shape.Square(height) => height,
+        Shape.Circle(_) | Shape.Dot => 0,
+    }
+}
+
+pub fn text_of(error: FsError) -> Str {
+    return match error {
+        FsError.NotFound(path) | FsError.Denied(path) | FsError.Other(path) => path.clone(),
+    }
+}
+
+@spec(needs: { fs })
+pub fn is_readable(path: Str) -> bool {
+    return match try fs.read_text(path) {
+        Ok(_) => true,
+        Err(_: FsError) => false,
+    }
+}
+
+pub fn is_known(error: ProcError) -> bool {
+    return match error {
+        ProcError.NotFound(_) | ProcError.Other(_) => true,
+    }
+}

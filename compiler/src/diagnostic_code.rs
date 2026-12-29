@@ -63,6 +63,8 @@ catalogue_of_codes! {
     NotAValue = "E0215" "not_a_value",
     WrongArgumentCount = "E0216" "wrong_argument_count",
     MissingField = "E0217" "missing_field",
+    NonExhaustiveMatch = "E0218" "non_exhaustive_match",
+    InvalidPattern = "E0219" "invalid_pattern",
     MissingReturn = "E0220" "missing_return",
     MisplacedMethod = "E0221" "misplaced_method",
     InvalidConstant = "E0222" "invalid_constant",
@@ -73,5 +75,6 @@ catalogue_of_codes! {
     ShadowedName = "E0702" "shadowed_name",
     UnusedName = "E0703" "unused_name",
     UnusedValue = "E0704" "unused_value",
+    WrongArgumentName = "E0705" "wrong_argument_name",
     UnreachableCode = "E0706" "unreachable_code",
 }

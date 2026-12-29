@@ -246,7 +246,7 @@ fn check_offers_to_write_a_compound_assignment_as_a_plain_one() {
 fn the_fixes_of_every_compound_assignment_repair_a_function_after_one_check() {
     let mut text = String::from(
         "\
-fn f(mut total: i64, v: Vec<i64>) {
+pub fn f(mut total: i64, v: Vec<i64>) {
     total += 1          // reported: E0112
     total -= v[0] - 2   // lost
     total *= 3          // lost
@@ -280,6 +280,78 @@ fn f(mut total: i64, v: Vec<i64>) {
     );
     let directory = directory_with("several_plain_assignments", &[("a.otk", &text)]);
     assert_output(&run_in(&directory, &["check", "a.otk"]), 0, "", "");
+}
+
+#[test]
+fn the_fixes_of_arguments_without_names_repair_the_file() {
+    let mut text = String::from(
+        "\
+pub fn skip(source: Str, mut place: i64, step: i64) {
+    if place < source.len() {
+        place = place + step
+    }
+}
+
+pub fn skip_two(source: Str) -> i64 {
+    var start = 0
+    skip(source, mut start, 1 + 1)
+    return start
+}
+",
+    );
+    let fixes = [
+        (18, "place", "mut start", "place: mut start"),
+        (29, "step", "1 + 1", "step: 1 + 1"),
+    ];
+    let directory = directory_with("arguments_without_names", &[("a.otk", &text)]);
+    let mut lines = String::new();
+    for (column, name, written, named) in fixes {
+        lines.push_str(&format!(
+            concat!(
+                r#"{{"code":"E0705","kind":"wrong_argument_name","severity":"error","file":"a.otk","#,
+                r#""line":9,"col":{},"message":"this argument needs its name, `{}: ...`, "#,
+                r#"because `skip` has 3 parameters","#,
+                r#""fix":{{"line":9,"replace":"{}","with":"{}"}}}}"#,
+                "\n",
+            ),
+            column, name, written, named
+        ));
+        text = text.replace(written, named);
+    }
+    assert_output(
+        &run_in(&directory, &["check", "a.otk", "--json"]),
+        1,
+        &lines,
+        "",
+    );
+    let directory = directory_with("arguments_with_names", &[("a.otk", &text)]);
+    assert_output(&run_in(&directory, &["check", "a.otk"]), 0, "", "");
+}
+
+#[test]
+fn an_argument_without_its_name_has_no_fix_when_its_line_holds_the_text_twice() {
+    let text = "\
+pub fn volume(width: i64, height: i64, depth: i64) -> i64 {
+    return width * height * depth
+}
+
+pub fn volume_of_a_cube(size: i64) -> i64 {
+    return volume(size, size, depth: size)
+}
+";
+    let directory = directory_with("argument_text_twice", &[("a.otk", text)]);
+    let line = concat!(
+        r#"{"code":"E0705","kind":"wrong_argument_name","severity":"error","file":"a.otk","#,
+        r#""line":6,"col":25,"message":"this argument needs its name, `height: ...`, "#,
+        r#"because `volume` has 3 parameters"}"#,
+        "\n",
+    );
+    assert_output(
+        &run_in(&directory, &["check", "a.otk", "--json"]),
+        1,
+        line,
+        "",
+    );
 }
 
 #[test]

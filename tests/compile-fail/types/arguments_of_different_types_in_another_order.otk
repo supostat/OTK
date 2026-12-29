@@ -1,0 +1,10 @@
+pub fn line(text: Str, width: i64, is_bold: bool) -> Str {
+    if is_bold && width > 1 {
+        return "*"
+    }
+    return text
+}
+
+pub fn title(text: Str) -> Str {
+    return line(text, is_bold: true, width: 80) // expect-error: E0705
+}
