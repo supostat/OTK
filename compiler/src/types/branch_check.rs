@@ -66,12 +66,12 @@ pub fn type_of_if(
             let start = start_of_else_value(parsed, else_branch);
             found = type_after_a_number(check, types, names, parsed, start, found);
         }
-        let expected = expected.beside(found);
+        let expected = expected.beside(&types.declared.arena, found);
         let other = check_block(check, types, names, parsed, then_block, expected);
         return joined_type(found, other);
     }
     let found = check_block(check, types, names, parsed, then_block, expected);
-    let expected = expected.beside(found);
+    let expected = expected.beside(&types.declared.arena, found);
     let other = check_else(check, types, names, parsed, else_branch, expected);
     joined_type(found, other)
 }
@@ -139,7 +139,7 @@ pub fn type_of_match(
         let start = start_of_arm_value(parsed, first);
         found = type_after_a_number(check, types, names, parsed, start, found);
     }
-    let expected = expected.beside(found);
+    let expected = expected.beside(&types.declared.arena, found);
     for (index, arm) in arms.iter().enumerate() {
         if index != strongest {
             let patterns_of_arm = &patterns[index];

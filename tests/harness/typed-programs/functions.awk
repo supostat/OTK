@@ -256,6 +256,8 @@ function put_test() {
 
 function settle_visibility(    position, name_piece) {
     split("", is_reached)
+    is_reached[-2] = 1
+    is_reached[-1] = 1
     is_reached[0] = 1
     for (position = 1; position <= function_count; position++) {
         if (!has_other_callers(position) || chance(50)) {
@@ -282,7 +284,7 @@ function settle_visibility(    position, name_piece) {
 }
 
 function has_other_callers(called,    caller) {
-    for (caller = 0; caller <= function_count; caller++) {
+    for (caller = -2; caller <= function_count; caller++) {
         if (caller != called && (called, caller) in is_called_by) {
             return 1
         }
@@ -294,7 +296,7 @@ function reach_called_functions(    called, caller, is_changed) {
     do {
         is_changed = 0
         for (called = 1; called <= function_count; called++) {
-            for (caller = 0; caller <= function_count; caller++) {
+            for (caller = -2; caller <= function_count; caller++) {
                 if (!(called in is_reached) && caller in is_reached && (called, caller) in is_called_by) {
                     is_reached[called] = 1
                     is_changed = 1

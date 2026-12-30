@@ -53,11 +53,14 @@ function offer_removed_line(kind, line, line_of_error) {
 }
 
 function prepare_groups() {
-    group_count = split("E0201,E0202,E0204,E0205,E0206,E0208,E0209,E0210,E0211,E0212,E0213,E0214,E0215,E0216,E0217," \
-        "E0218,E0218 only arm that continues,E0219,E0220,E0221,E0222,E0223,E0224,E0225,E0301," \
-        "E0301 taken block,E0301 taken key,E0301 taken name,E0302,E0303,E0304,E0401,E0401 taken block," \
-        "E0401 taken key,E0401 taken name,E0402,E0403,E0404,E0405,E0701,E0702,E0703," \
-        "E0703 pair of functions,E0704,E0705,E0706", groups, ",")
+    group_count = split("E0201,E0202,E0204,E0205,E0206,E0208,E0209,E0210,E0211,E0212,E0213,E0214,E0215,E0216,E0217,E0218," \
+        "E0218 only arm that continues,E0219,E0220,E0221,E0222,E0223,E0224,E0225,E0301,E0301 taken block," \
+        "E0301 taken key,E0301 taken name,E0302,E0303,E0303 unused effect as block,E0303 unused effect as key," \
+        "E0303 unused effect as name,E0303 unused effect as second key,E0303 unused effect before a long key," \
+        "E0304,E0401,E0401 taken block,E0401 taken key,E0401 taken name,E0402,E0403,E0403 unused error as block," \
+        "E0403 unused error as key,E0403 unused error as name,E0403 unused error as second key," \
+        "E0403 unused error before a long key,E0404,E0404 built-in method,E0405,E0701,E0702,E0703,E0703 import," \
+        "E0703 import of a type,E0703 pair of functions,E0704,E0705,E0706", groups, ",")
 }
 
 function rarest_group(    position, rarest) {

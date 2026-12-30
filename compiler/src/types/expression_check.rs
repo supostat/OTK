@@ -211,7 +211,7 @@ fn type_of_vector(
         let start = parsed.tree.expression(first).span.start;
         element = type_after_a_number(check, types, names, parsed, start, element);
     }
-    let expected_beside = expected_element.beside(element);
+    let expected_beside = expected_element.beside(&types.declared.arena, element);
     for (index, other) in elements.iter().enumerate() {
         if index != strongest {
             check_expression(check, types, names, parsed, *other, expected_beside);

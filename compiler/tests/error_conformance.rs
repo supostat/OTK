@@ -309,6 +309,25 @@ fn a_bare_call_and_a_misplaced_mark_do_not_wait_for_other_errors() {
 }
 
 #[test]
+fn a_needless_mark_beside_another_value_does_not_wait_for_other_functions() {
+    assert_check(
+        "needless_marks_beside_other_values",
+        concat!(
+            "pub fn shorten(text: Str) -> i64 {\n    return text\n}\n\n",
+            "pub fn next(text: Str, is_long: bool) -> i64 {\n",
+            "    let size = if is_long { text.parse_i64()? } else { text.parse_i64() }\n",
+            "    return size.unwrap()\n}\n",
+        ),
+        concat!(
+            "main.otk:2:12: error[E0209] type_mismatch: expected `i64`, found `Str`\n",
+            "main.otk:6:45: error[E0404] call_cannot_fail: ",
+            "`text.parse_i64` cannot fail: remove the `?` ",
+            "and look at its `Option` with `match`, `is_some()` or `unwrap()`\n",
+        ),
+    );
+}
+
+#[test]
 fn a_needless_mark_on_the_value_of_a_variable_does_not_wait_for_other_functions() {
     assert_check(
         "variables_of_needless_marks",

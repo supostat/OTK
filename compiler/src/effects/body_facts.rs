@@ -10,7 +10,7 @@ pub struct BodyFacts {
     pub failures: Vec<RecordedFailure>,
     pub misplaced_marks: Vec<MisplacedMark>,
     pub waiting_patterns: Vec<WaitingPattern>,
-    pub has_a_variable_without_a_type: bool,
+    pub has_a_value_without_a_type: bool,
 }
 
 impl BodyFacts {

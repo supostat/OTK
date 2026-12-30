@@ -27,8 +27,9 @@ impl Expected {
         }
     }
 
-    pub fn beside(self, found: CheckedTypeId) -> Expected {
+    pub fn beside(self, arena: &TypeArena, found: CheckedTypeId) -> Expected {
         match self {
+            Expected::Value if arena.is_result_of_a_needless_try(found) => Expected::ANYTHING,
             Expected::Value => Expected::Type(value_type(found)),
             Expected::Discarded | Expected::Type(_) => self,
         }

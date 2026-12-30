@@ -1,0 +1,7 @@
+pub fn has_sizes(text: Str) -> bool {
+    let sizes = [
+        text.parse_i64()?, // expect-error: E0404
+        text.parse_i64(),
+    ]
+    return !sizes.is_empty()
+}

@@ -1,0 +1,8 @@
+pub fn size_in(text: Str, is_long: bool) -> i64 {
+    let size = if is_long {
+        text.parse_i64()? // expect-error: E0404
+    } else {
+        text.parse_i64()
+    }
+    return size.unwrap()
+}

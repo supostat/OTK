@@ -103,11 +103,21 @@ function put_imports(    count, position, modules) {
     for (position = 1; position <= count; position++) {
         put_import_of_module(modules[position])
     }
-    if (line_count == 0) {
-        offer_added_line("E0703 import", "import std.time")
-        return
+    for (position = 1; position <= count; position++) {
+        offer_unused_imports(modules[position])
     }
-    put_empty_line()
+    if (line_count > 0) {
+        put_empty_line()
+    }
+}
+
+function offer_unused_imports(module) {
+    if (module != "mem" && !has_word(imported_modules, module)) {
+        offer_added_line("E0703 import", "import std." module)
+    }
+    if (module in error_of_module && !has_word(imported_errors, error_of_module[module])) {
+        offer_added_line("E0703 import of a type", "import std." module "." error_of_module[module])
+    }
 }
 
 function put_import_of_module(module) {

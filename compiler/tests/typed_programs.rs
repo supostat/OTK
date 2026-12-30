@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 
 use applied_fixes::with_fixes_applied;
 use generated_function::{GeneratedFunction, functions_in};
-use generated_programs::directory_of_programs;
+use generated_programs::{SEED, directory_of_programs};
 use otk0::fix::Fix;
 use otk0::modules::module_check::check_modules;
 use otk0::modules::module_loader::load_modules;
@@ -29,17 +29,32 @@ const USES_IN_EVERY_RUN: [&str; 6] = [
     "a set of two errors",
     "two functions that call each other and share an effect",
 ];
-const REPAIRS_IN_EVERY_RUN: [(&str, &str); 6] = [
-    ("E0301", "a longer set"),
+const CODES_OF_SETS: [&str; 4] = ["E0301", "E0303", "E0401", "E0403"];
+const REPAIRS_IN_EVERY_RUN: [(&str, &str); 19] = [
+    ("E0301", "another text"),
     ("E0301", "a new block"),
     ("E0301", "a new key"),
-    ("E0401", "a longer set"),
+    ("E0303", "another text"),
+    ("E0303", "another block"),
+    ("E0303", "no block"),
+    ("E0303", "no key"),
+    ("E0303", "any form after `otk0 fmt`"),
+    ("E0401", "another text"),
     ("E0401", "a new block"),
     ("E0401", "a new key"),
+    ("E0403", "another text"),
+    ("E0403", "another block"),
+    ("E0403", "no block"),
+    ("E0403", "no key"),
+    ("E0403", "any form after `otk0 fmt`"),
+    ("E0404", "another text"),
+    ("E0703", "no import"),
+    ("E0703", "no import of a type"),
 ];
+const DECIDED_BY_THE_CALLERS_OF_A_NEW_ERROR: [&str; 3] = ["E0218", "E0401", "E0402"];
 
 fn directory_of_typed_programs(name: &str) -> PathBuf {
-    directory_of_programs("tests/typed-programs.sh", name)
+    directory_of_programs("tests/typed-programs.sh", name, SEED)
 }
 
 fn planted_errors(directory: &Path) -> BTreeMap<String, String> {
@@ -79,6 +94,14 @@ fn diagnostics_by_file(output: &str) -> BTreeMap<String, Vec<String>> {
     diagnostics
 }
 
+fn share_an_effect_and_call_each_other(
+    first: &GeneratedFunction,
+    second: &GeneratedFunction,
+) -> bool {
+    let share_an_effect = first.needs.iter().any(|name| second.needs.contains(name));
+    first.name != second.name && share_an_effect && first.calls(second) && second.calls(first)
+}
+
 fn uses_in(functions: &[GeneratedFunction]) -> BTreeSet<&'static str> {
     let mut uses = BTreeSet::new();
     for function in functions {
@@ -99,7 +122,7 @@ fn uses_in(functions: &[GeneratedFunction]) -> BTreeSet<&'static str> {
         }
         if functions
             .iter()
-            .any(|other| function.shares_an_effect_and_calls_with(other))
+            .any(|other| share_an_effect_and_call_each_other(function, other))
         {
             uses.insert("two functions that call each other and share an effect");
         }
@@ -115,13 +138,51 @@ fn fixes_of(file: &Path) -> Vec<Fix> {
         .collect()
 }
 
+fn formatted_copy(directory: &Path, copy: &str, text: &str) -> String {
+    fs::write(directory.join(copy), text).expect("the file is writable");
+    assert_output(&run_in(directory, &["fmt", copy]), 0, "", "");
+    fs::read_to_string(directory.join(copy)).expect("a text in UTF-8")
+}
+
 fn form_of(fix: &Fix) -> &'static str {
     match fix {
         Fix::Insert { insert, .. } if insert.starts_with("@spec(") => "a new block",
         Fix::Insert { .. } => "a new key",
-        Fix::Replace { .. } => "a longer set",
-        Fix::Delete { .. } => "a deleted line",
+        Fix::Replace { replace, .. } if replace.starts_with("@spec(") => "another block",
+        Fix::Replace { .. } => "another text",
+        Fix::Delete { delete, .. } if delete.starts_with("@spec(") => "no block",
+        Fix::Delete { delete, .. } if !delete.starts_with("import ") => "no key",
+        Fix::Delete { delete, .. } if delete.contains("Error") => "no import of a type",
+        Fix::Delete { .. } => "no import",
     }
+}
+
+fn has_an_arm_for_a_taken_error(
+    functions: &[GeneratedFunction],
+    functions_with_the_planted_error: &[GeneratedFunction],
+) -> bool {
+    for (function, planted) in functions.iter().zip(functions_with_the_planted_error) {
+        for error in &function.fails {
+            if !planted.fails.contains(error)
+                && functions
+                    .iter()
+                    .any(|caller| matches_an_error_of(caller, function, error))
+            {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+fn matches_an_error_of(
+    caller: &GeneratedFunction,
+    called: &GeneratedFunction,
+    error: &str,
+) -> bool {
+    caller.calls(called)
+        && caller.text.contains(&format!("try {}(", called.name))
+        && caller.text.contains(&format!(": {error}) =>"))
 }
 
 fn has_an_added_line(wrong: &str, right: &str) -> bool {
@@ -174,26 +235,63 @@ fn right_programs_use_effects_and_errors() {
 }
 
 #[test]
-fn a_fix_repairs_a_set_that_lacks_a_name() {
+fn a_fix_repairs_the_program_with_its_planted_error() {
     let directory = directory_of_typed_programs("typed_programs_to_repair");
     fs::create_dir(directory.join("repaired")).expect("the directory is creatable");
     let mut missing = BTreeSet::from(REPAIRS_IN_EVERY_RUN);
+    let mut files_with_a_new_error = BTreeSet::new();
     for (file, planted) in planted_errors(&directory) {
         let (_, code) = planted.split_once(": ").expect("a line and a code");
         let wrong = fs::read_to_string(directory.join(&file)).expect("a text in UTF-8");
         let twin = directory.join(file.replace("wrong/", "right/"));
         let right = fs::read_to_string(twin).expect("a text in UTF-8");
-        if code != "E0301" && (code != "E0401" || has_an_added_line(&wrong, &right)) {
+        let has_a_new_error = code == "E0401" && has_an_added_line(&wrong, &right);
+        let has_a_wrong_set = CODES_OF_SETS.contains(&code) && !has_a_new_error;
+        let repaired = file.replace("wrong/", "repaired/");
+        let mut text = wrong;
+        let mut fixes = fixes_of(&directory.join(&file));
+        if fixes.is_empty() && has_a_wrong_set {
+            text = formatted_copy(&directory, &repaired, &text);
+            fixes = fixes_of(&directory.join(&repaired));
+            missing.retain(|repair| *repair != (code, "any form after `otk0 fmt`"));
+        }
+        if fixes.is_empty() && !has_a_wrong_set {
             continue;
         }
-        let fixes = fixes_of(&directory.join(&file));
         assert_eq!(fixes.len(), 1, "{file}: {fixes:?}");
         missing.retain(|repair| *repair != (code, form_of(&fixes[0])));
-        let repaired = with_fixes_applied(&wrong, &fixes);
-        let repaired_file = directory.join(file.replace("wrong/", "repaired/"));
-        fs::write(repaired_file, repaired).expect("the file is writable");
+        fs::write(directory.join(&repaired), with_fixes_applied(&text, &fixes))
+            .expect("the file is writable");
+        if has_a_new_error {
+            files_with_a_new_error.insert(repaired);
+        }
     }
     assert_eq!(missing, BTreeSet::new());
-    let check = run_in(&directory, &["check", "repaired"]);
-    assert_output(&check, 0, "", "");
+    let check = run_in(&directory, &["check", "--json", "repaired"]);
+    assert_eq!(String::from_utf8_lossy(&check.stderr), "");
+    for diagnostic in String::from_utf8_lossy(&check.stdout).lines() {
+        assert!(
+            files_with_a_new_error.contains(value_of(diagnostic, "file"))
+                && DECIDED_BY_THE_CALLERS_OF_A_NEW_ERROR.contains(&value_of(diagnostic, "code")),
+            "{diagnostic}"
+        );
+    }
+}
+
+#[test]
+fn an_error_is_taken_from_a_function_whose_caller_has_an_arm_for_it() {
+    let directory = directory_of_typed_programs("typed_programs_to_match");
+    let mut taken_from_a_matched_function = 0;
+    for (file, planted) in planted_errors(&directory) {
+        if !planted.ends_with("E0401") {
+            continue;
+        }
+        let wrong = fs::read_to_string(directory.join(&file)).expect("a text in UTF-8");
+        let twin = directory.join(file.replace("wrong/", "right/"));
+        let right = fs::read_to_string(twin).expect("a text in UTF-8");
+        if has_an_arm_for_a_taken_error(&functions_in(&right), &functions_in(&wrong)) {
+            taken_from_a_matched_function += 1;
+        }
+    }
+    assert!(taken_from_a_matched_function > 0);
 }

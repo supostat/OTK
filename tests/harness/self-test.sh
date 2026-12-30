@@ -399,7 +399,7 @@ expect 'T1 the same arguments give the same bytes' \
 expect 'T2 another seed gives other bytes in every file' \
     '' "$({ checksums "$typed_programs/first"; checksums "$typed_programs/other-seed"; } | sort | uniq -d)"
 expect 'T3 the bytes do not depend on the awk of the machine' \
-    '1178767810 47253' "$(cat "$typed_programs"/first/*/*.otk | cksum)"
+    '3492323116 832049' "$(cat "$typed_programs"/many/*/*.otk | cksum)"
 expect_strict_arguments typed-programs T4 T5
 expect 'T6 exactly the asked number of pairs is written' \
     'right:

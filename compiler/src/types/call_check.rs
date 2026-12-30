@@ -141,6 +141,10 @@ pub fn type_of_propagated_call(
     };
     let arena = &types.declared.arena;
     match arena.checked_type(call.result) {
+        CheckedType::Option(_) if call.fails.is_empty() && expected == Expected::Value => {
+            check.facts.has_a_value_without_a_type = true;
+            TypeArena::UNKNOWN
+        }
         CheckedType::Option(element) if call.fails.is_empty() && !is_option(arena, expected) => {
             element
         }

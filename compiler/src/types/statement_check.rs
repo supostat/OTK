@@ -94,7 +94,7 @@ fn type_of_value(
 ) -> CheckedTypeId {
     let found = check_value(check, types, names, parsed, value);
     if waits_for_the_right_mark(check, types, parsed, value, found) {
-        check.facts.has_a_variable_without_a_type = true;
+        check.facts.has_a_value_without_a_type = true;
         if !types.declared.arena.is_result_of_a_needless_try(found) {
             return TypeArena::UNKNOWN;
         }

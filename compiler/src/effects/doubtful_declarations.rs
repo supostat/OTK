@@ -52,7 +52,7 @@ fn declares_an_unknown_error(types: &ProgramTypes, declaration: &DeclarationFact
 }
 
 fn rests_on_something_unknown(types: &ProgramTypes, declaration: &DeclarationFacts) -> bool {
-    !declaration.body.has_a_variable_without_a_type
+    !declaration.body.has_a_value_without_a_type
         && (calls_something_unknown(declaration)
             || fails_with_something_unknown(types, declaration))
 }

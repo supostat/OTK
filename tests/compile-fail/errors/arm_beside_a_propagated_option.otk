@@ -1,0 +1,7 @@
+pub fn size_in(text: Str, count: i64) -> i64 {
+    let size = match count {
+        0 => text.parse_i64()?, // expect-error: E0404
+        _ => text.parse_i64(),
+    }
+    return size.unwrap()
+}

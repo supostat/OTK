@@ -5,7 +5,7 @@ mod source_directory;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use generated_programs::{directory_of_programs, repository_root};
+use generated_programs::{SEED, directory_of_programs, repository_root};
 use otk0_command::{assert_output, run_in};
 use source_directory::directory_with;
 
@@ -90,7 +90,7 @@ fn every_golden_source_is_checked_without_a_panic() {
 #[test]
 fn every_random_program_is_checked_without_a_panic() {
     assert_stable_checks(
-        &directory_of_programs("tests/random-programs.sh", "random_programs_to_check"),
+        &directory_of_programs("tests/random-programs.sh", "random_programs_to_check", SEED),
         100,
     );
 }

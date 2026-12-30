@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use generated_programs::{PROGRAMS, directory_of_programs, repository_root, run_script};
+use generated_programs::{PROGRAMS, SEED, directory_of_programs, repository_root, run_script};
 use otk0::formatter::formatted_text;
 use otk0::lexer::lex;
 use otk0::parser::parse;
@@ -24,7 +24,7 @@ const KINDS_OF_LISTS: [&str; 4] = [
 ];
 
 fn directory_of_random_programs(name: &str) -> PathBuf {
-    directory_of_programs("tests/random-programs.sh", name)
+    directory_of_programs("tests/random-programs.sh", name, SEED)
 }
 
 fn texts_in(directory: &Path, extension: &str) -> Vec<String> {

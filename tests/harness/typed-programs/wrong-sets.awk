@@ -40,9 +40,7 @@ function offer_unknown_effects(position, needs,    count, place, names) {
 
 function offer_wrong_fails(position, errors,    unused) {
     offer_repeated_name("E0403 repeated error", position, "fails", errors)
-    if (!(position in has_error_arms)) {
-        offer_taken_names("E0401", position, "fails", errors)
-    }
+    offer_taken_names("E0401", position, "fails", errors)
     if (can_have_other_errors(position, errors)) {
         unused = words_missing_in(errors, declared[1] " " declared[2] " Str i64")
         offer_added_name("E0403 unused error", position, "fails", pick_word(unused))
@@ -101,14 +99,15 @@ function offer_added_name(kind, position, key, name,    count, names, set) {
     set = key ": { " name " }"
     if ((position, key) in line_of_set) {
         count = split(key == "needs" ? needs_of(position) : errors_of(position), names, " ")
-        offer_change_in_set(kind, position, key, count, names[count] ", " name)
+        offer_change_in_set(kind " as name", position, key, count, names[count] ", " name)
     } else if (!(position in line_of_block)) {
-        offer_line_after(kind, line_of_head[position] - 1, "@spec(" set ")")
+        offer_line_after(kind " as block", line_of_head[position] - 1, "@spec(" set ")")
     } else if (block_is_long[position]) {
-        offer_line_after(kind, line_before_key(position, key), "    " set ",")
+        offer_line_after(kind " as key", line_before_key(position, key), "    " set ",")
     } else if (has_needs_before(position, key)) {
-        offer_change_on_line(kind, closing_of_block[position], closing_of_block[position], ", " set ")", line_of_block[position])
+        offer_change_on_line(kind " as second key", closing_of_block[position], closing_of_block[position], ", " set ")", line_of_block[position])
     } else {
+        kind = kind (lone_key_is_long[position] ? " before a long key" : " as second key")
         offer_change_on_line(kind, opening_of_block[position], opening_of_block[position], "@spec(" set ", ", line_of_block[position])
     }
 }

@@ -12,6 +12,7 @@ function put_specification(    key_count, requires_count, ensures_count, is_long
     line_of_block[current_function] = line_count
     opening_of_block[current_function] = piece_count
     block_is_long[current_function] = is_long
+    lone_key_is_long[current_function] = !is_long && requires_count > 1
     nesting += is_long
     if (current_needs != "") {
         put_set("needs", current_needs, is_long)
