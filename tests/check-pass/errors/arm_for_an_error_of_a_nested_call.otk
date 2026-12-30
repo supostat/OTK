@@ -1,0 +1,28 @@
+pub enum Color {
+    Red,
+}
+
+pub enum Order {
+    First,
+}
+
+@spec(fails: { Color })
+fn inner() -> i64 {
+    fail Color.Red
+}
+
+@spec(fails: { Color, Order })
+fn outer(flag: bool) -> i64 {
+    if flag {
+        fail Order.First
+    }
+    return inner()?
+}
+
+pub fn user(flag: bool) -> i64 {
+    return match try outer(flag) {
+        Ok(size) => size,
+        Err(_: Order) => 1,
+        Err(_: Color) => 2,
+    }
+}

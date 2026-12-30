@@ -2,12 +2,14 @@ use crate::effects::misplaced_mark::MisplacedMark;
 use crate::effects::raised_error::RaisedError;
 use crate::effects::recorded_call::RecordedCall;
 use crate::effects::recorded_failure::RecordedFailure;
+use crate::effects::waiting_pattern::WaitingPattern;
 
 #[derive(Default)]
 pub struct BodyFacts {
     pub calls: Vec<RecordedCall>,
     pub failures: Vec<RecordedFailure>,
     pub misplaced_marks: Vec<MisplacedMark>,
+    pub waiting_patterns: Vec<WaitingPattern>,
     pub has_a_variable_without_a_type: bool,
 }
 

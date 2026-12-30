@@ -66,6 +66,25 @@ impl TypeArena {
         self.add(CheckedType::Outcome { success, errors })
     }
 
+    pub fn is_outcome(
+        &self,
+        id: CheckedTypeId,
+        success: CheckedTypeId,
+        errors: &[CheckedTypeId],
+    ) -> bool {
+        let CheckedType::Outcome {
+            success: known_success,
+            errors: known_errors,
+        } = self.checked_type(id)
+        else {
+            return false;
+        };
+        let known_errors = self.error_set(known_errors);
+        success == known_success
+            && errors.iter().all(|error| known_errors.contains(error))
+            && known_errors.iter().all(|error| errors.contains(error))
+    }
+
     pub fn error_set(&self, id: ErrorSetId) -> &[CheckedTypeId] {
         &self.error_sets[id.0]
     }

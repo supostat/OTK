@@ -16,6 +16,18 @@ const SIZE_OF: &str = concat!(
     "    return text.len()\n}\n\n",
 );
 
+const COLOR_AND_ORDER: &str = concat!(
+    "pub enum Color {\n    Red,\n}\n\n",
+    "pub enum Order {\n    First,\n}\n\n",
+);
+
+const FAILING_ORDER: &str = concat!(
+    "@spec(fails: { Order })\n",
+    "fn order(flag: bool) -> i64 {\n",
+    "    if flag {\n        fail Order.First\n    }\n",
+    "    return 1\n}\n\n",
+);
+
 #[track_caller]
 fn assert_single_error(name: &str, case: &str, text: &str, expected: &str) {
     let directory = directory_with(name, &[("main.otk", text)]);
@@ -779,4 +791,310 @@ fn an_expression_that_never_gives_a_value_hides_no_error() {
         );
         assert_single_error("values_that_never_exist", statement, &text, expected);
     }
+}
+
+#[test]
+fn an_arm_that_is_wrong_on_its_own_does_not_wait_for_its_own_function() {
+    let text = format!(
+        concat!(
+            "{}{}",
+            "pub fn user(flag: bool) -> i64 {{\n",
+            "    let size: Str = 1\n",
+            "    return match try order(flag) {{\n",
+            "        Ok(found) => found + size.len(),\n",
+            "        Err(_: Order) => 1,\n",
+            "        Err(_: Color) => 2,\n",
+            "    }}\n}}\n",
+        ),
+        COLOR_AND_ORDER, FAILING_ORDER
+    );
+    assert_check(
+        "wrong_arm_beside_another_error",
+        &text,
+        concat!(
+            "main.otk:18:21: error[E0209] type_mismatch: expected `Str`, found `i64`\n",
+            "main.otk:22:16: error[E0209] type_mismatch: ",
+            "the call never fails with `Color`: its errors are `Order`\n",
+        ),
+    );
+}
+
+#[test]
+fn an_arm_waits_only_for_functions_that_give_the_matched_outcome() {
+    let text = format!(
+        concat!(
+            "{}{}",
+            "@spec(fails: {{ Order }})\n",
+            "fn wrong_order(flag: bool) -> i64 {{\n",
+            "    if flag {{\n        fail Order.First\n    }}\n",
+            "    return \"\"\n}}\n\n",
+            "@spec(fails: {{ Order }})\n",
+            "fn wrong_text(flag: bool) -> Str {{\n",
+            "    if flag {{\n        fail Order.First\n    }}\n",
+            "    return 1\n}}\n\n",
+            "pub fn beside_another_outcome(flag: bool) -> i64 {{\n",
+            "    let text = try wrong_text(flag)\n",
+            "    let size = match try order(flag) {{\n",
+            "        Ok(found) => found,\n",
+            "        Err(_: Order) => 1,\n",
+            "        Err(_: Color) => 2,\n",
+            "    }}\n",
+            "    if text.is_ok() {{\n        return 0\n    }}\n",
+            "    return size\n}}\n\n",
+            "pub fn beside_the_same_outcome(flag: bool) -> i64 {{\n",
+            "    let other = try wrong_order(flag)\n",
+            "    let size = match try order(flag) {{\n",
+            "        Ok(found) => found,\n",
+            "        Err(_: Order) => 1,\n",
+            "        Err(_: Color) => 2,\n",
+            "    }}\n",
+            "    if other.is_ok() {{\n        return 0\n    }}\n",
+            "    return size\n}}\n\n",
+            "@spec(fails: {{ Order }})\n",
+            "pub fn beside_a_propagated_call(flag: bool) -> i64 {{\n",
+            "    let other = wrong_order(flag)?\n",
+            "    return match try order(flag) {{\n",
+            "        Ok(found) => found + other,\n",
+            "        Err(_: Order) => 1,\n",
+            "        Err(_: Color) => 2,\n",
+            "    }}\n}}\n",
+        ),
+        COLOR_AND_ORDER, FAILING_ORDER
+    );
+    assert_check(
+        "arms_beside_calls_of_wrong_functions",
+        &text,
+        concat!(
+            "main.otk:22:12: error[E0209] type_mismatch: expected `i64`, found `Str`\n",
+            "main.otk:30:12: error[E0209] type_mismatch: expected `Str`, found `i64`\n",
+            "main.otk:38:16: error[E0209] type_mismatch: ",
+            "the call never fails with `Color`: its errors are `Order`\n",
+            "main.otk:65:16: error[E0209] type_mismatch: ",
+            "the call never fails with `Color`: its errors are `Order`\n",
+        ),
+    );
+}
+
+#[test]
+fn an_outcome_with_more_or_fewer_errors_is_another_outcome() {
+    let text_with = |specification: &str, called: &str, arms: &str| {
+        format!(
+            concat!(
+                "{}{}",
+                "@spec(fails: {{ Order, Str }})\n",
+                "fn pair(flag: bool) -> i64 {{\n",
+                "    if flag {{\n        fail Order.First\n    }}\n",
+                "    fail \"\"\n}}\n\n",
+                "@spec(fails: {})\n",
+                "fn wrong(flag: bool) -> i64 {{\n",
+                "    if flag {{\n        fail Order.First\n    }}\n",
+                "    return Str.new()\n}}\n\n",
+                "pub fn user(flag: bool) -> i64 {{\n",
+                "    let other = try wrong(flag)\n",
+                "    if other.is_ok() {{\n        return 0\n    }}\n",
+                "    return match try {} {{\n",
+                "        Ok(found) => found,\n",
+                "        {}\n",
+                "        Err(_: Color) => 2,\n",
+                "    }}\n}}\n",
+            ),
+            COLOR_AND_ORDER, FAILING_ORDER, specification, called, arms
+        )
+    };
+    let cases = [
+        text_with("{ Order, Str }", "order(flag)", "Err(_: Order) => 1,"),
+        text_with(
+            "{ Order }",
+            "pair(flag)",
+            "Err(_: Order) | Err(_: Str) => 1,",
+        ),
+    ];
+    for text in cases {
+        let directory = directory_with("outcomes_with_other_errors", &[("main.otk", &text)]);
+        let output = run_in(&directory, &["check", "main.otk"]);
+        let diagnostics = String::from_utf8_lossy(&output.stderr);
+        let lines: Vec<&str> = diagnostics.lines().collect();
+        assert_eq!(lines.len(), 2, "{diagnostics}");
+        assert!(
+            lines[0].starts_with("main.otk:30:12: error[E0209]"),
+            "{diagnostics}"
+        );
+        assert!(
+            lines[1].starts_with("main.otk:41:16: error[E0209]"),
+            "{diagnostics}"
+        );
+    }
+}
+
+#[test]
+fn an_arm_waits_for_another_error_of_the_function_that_calls_itself() {
+    let text_with = |last: &str| {
+        format!(
+            concat!(
+                "{}",
+                "@spec(fails: {{ Order }})\n",
+                "pub fn count(size: i64) -> i64 {{\n",
+                "    if size > 9 {{\n        fail Order.First\n    }}\n",
+                "    return match try count(size + 1) {{\n",
+                "        Ok(found) => found,\n",
+                "        Err(_: Order) => 1,\n",
+                "        Err(_: Color) => {},\n",
+                "    }}\n}}\n",
+            ),
+            COLOR_AND_ORDER, last
+        )
+    };
+    assert_check(
+        "wrong_arm_of_its_own_try",
+        &text_with("2"),
+        concat!(
+            "main.otk:17:16: error[E0209] type_mismatch: ",
+            "the call never fails with `Color`: its errors are `Order`\n",
+        ),
+    );
+    assert_check(
+        "wrong_arm_of_its_own_try_that_waits",
+        &text_with("fail Color.Red"),
+        concat!(
+            "main.otk:17:26: error[E0401] error_not_declared: ",
+            "`count` fails with `Color` but `Color` is not listed in `fails` of its @spec\n",
+            "  fix: on line 9 replace `{ Order }` with `{ Color, Order }`\n",
+        ),
+    );
+}
+
+#[test]
+fn wrong_arms_do_not_wait_for_each_other() {
+    let text = format!(
+        concat!(
+            "{}{}",
+            "@spec(fails: {{ Order }})\n",
+            "fn middle(flag: bool) -> i64 {{\n",
+            "    if flag {{\n        fail Order.First\n    }}\n",
+            "    return match try order(flag) {{\n",
+            "        Ok(found) => found,\n",
+            "        Err(_: Order) | Err(_: Color) => 1,\n",
+            "    }}\n}}\n\n",
+            "pub fn user(flag: bool) -> i64 {{\n",
+            "    return match try middle(flag) {{\n",
+            "        Ok(found) => found,\n",
+            "        Err(_: Order) => 1,\n",
+            "        _ => 2,\n",
+            "    }}\n}}\n",
+        ),
+        COLOR_AND_ORDER, FAILING_ORDER
+    );
+    assert_check(
+        "wrong_arms_above_each_other",
+        &text,
+        concat!(
+            "main.otk:24:32: error[E0209] type_mismatch: ",
+            "the call never fails with `Color`: its errors are `Order`\n",
+            "main.otk:32:9: error[E0706] unreachable_code: ",
+            "the pattern `_` is never reached: the patterns before it match every value\n",
+        ),
+    );
+}
+
+#[test]
+fn a_waiting_arm_says_nothing_about_the_values_of_its_match() {
+    let text = format!(
+        concat!(
+            "{}",
+            "@spec(fails: {{ Order }})\n",
+            "fn order(flag: bool) -> i64 {{\n",
+            "    if flag {{\n        fail Order.First\n    }}\n",
+            "    fail Color.Red\n}}\n\n",
+            "pub fn without_an_arm(flag: bool) -> i64 {{\n",
+            "    return match try order(flag) {{\n",
+            "        Ok(found) => found,\n",
+            "        Err(_: Color) => 2,\n",
+            "    }}\n}}\n\n",
+            "pub fn as_a_statement(flag: bool) -> i64 {{\n",
+            "    match try order(flag) {{\n",
+            "        Ok(found) => return found,\n",
+            "        Err(_: Order) => return 1,\n",
+            "        Err(_: Color) => return 2,\n",
+            "    }}\n}}\n",
+        ),
+        COLOR_AND_ORDER
+    );
+    assert_check(
+        "values_beside_a_waiting_arm",
+        &text,
+        concat!(
+            "main.otk:14:5: error[E0401] error_not_declared: ",
+            "`order` fails with `Color` but `Color` is not listed in `fails` of its @spec\n",
+            "  fix: on line 9 replace `{ Order }` with `{ Color, Order }`\n",
+        ),
+    );
+}
+
+#[test]
+fn a_pattern_that_no_further_error_makes_reachable_does_not_wait() {
+    let cases = [
+        (
+            "Err(_: Order) => 1,\n        Err(_: Order) => 2",
+            "21:9: error[E0706]",
+        ),
+        ("_ => 1,\n        _ => 2", "21:9: error[E0706]"),
+        ("_ => 1,\n        Err(_: Order) => 2", "21:9: error[E0706]"),
+        (
+            "Err(_: Order) => 1,\n        Ok(_) => 2",
+            "21:9: error[E0706]",
+        ),
+    ];
+    for (arms, expected) in cases {
+        let text = format!(
+            concat!(
+                "{}",
+                "@spec(fails: {{ Order }})\n",
+                "fn order(flag: bool) -> i64 {{\n",
+                "    if flag {{\n        fail Order.First\n    }}\n",
+                "    return \"\"\n}}\n\n",
+                "pub fn user(flag: bool) -> i64 {{\n",
+                "    return match try order(flag) {{\n",
+                "        Ok(found) => found,\n",
+                "        {},\n",
+                "    }}\n}}\n",
+            ),
+            COLOR_AND_ORDER, arms
+        );
+        let directory = directory_with("patterns_that_do_not_wait", &[("main.otk", &text)]);
+        let output = run_in(&directory, &["check", "main.otk"]);
+        let diagnostics = String::from_utf8_lossy(&output.stderr);
+        let lines: Vec<&str> = diagnostics.lines().collect();
+        assert_eq!(lines.len(), 2, "{arms}: {diagnostics}");
+        assert!(
+            lines[0].starts_with("main.otk:14:12: error[E0209]"),
+            "{arms}: {diagnostics}"
+        );
+        assert!(
+            lines[1].starts_with(&format!("main.otk:{expected}")),
+            "{arms}: {diagnostics}"
+        );
+    }
+}
+
+#[test]
+fn a_needless_mark_beside_a_wrong_arm_waits() {
+    let text = format!(
+        concat!(
+            "{}{}",
+            "pub fn user(flag: bool) -> i64 {{\n",
+            "    let size = \"a\".len()?\n",
+            "    return match try order(flag) {{\n",
+            "        Ok(found) => found + size,\n",
+            "        Err(_: Order) => 1,\n",
+            "        Err(_: Color) => 2,\n",
+            "    }}\n}}\n",
+        ),
+        COLOR_AND_ORDER, FAILING_ORDER
+    );
+    assert_single_error(
+        "needless_mark_beside_a_wrong_arm",
+        "one cause",
+        &text,
+        "22:16: error[E0209]",
+    );
 }

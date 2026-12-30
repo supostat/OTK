@@ -1,7 +1,10 @@
+use std::collections::BTreeSet;
+
 use crate::connected_groups::{sources_of, visit_from};
 use crate::effects::call_graph::called_declarations;
 use crate::effects::declaration_facts::DeclarationFacts;
 use crate::modules::module_report::ModuleReport;
+use crate::names::declaration_id::DeclarationId;
 use crate::types::callee::Callee;
 use crate::types::program_types::ProgramTypes;
 use crate::types::type_arena::TypeArena;
@@ -26,6 +29,19 @@ pub fn doubtful_declarations(
         }
     }
     is_doubtful
+}
+
+pub fn functions_among(
+    facts: &[DeclarationFacts],
+    is_included: &[bool],
+) -> BTreeSet<DeclarationId> {
+    let mut functions = BTreeSet::new();
+    for (node, declaration) in facts.iter().enumerate() {
+        if is_included[node] {
+            functions.extend(declaration.id);
+        }
+    }
+    functions
 }
 
 fn declares_an_unknown_error(types: &ProgramTypes, declaration: &DeclarationFacts) -> bool {

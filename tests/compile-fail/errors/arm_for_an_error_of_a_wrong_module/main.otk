@@ -1,0 +1,11 @@
+import shapes
+import shapes.Color
+import shapes.Order
+
+pub fn user(flag: bool) -> i64 {
+    return match try shapes.outer(flag) {
+        Ok(size) => size,
+        Err(_: Order) => 1,
+        Err(_: Color) => 2,
+    }
+}

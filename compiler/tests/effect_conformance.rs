@@ -362,3 +362,40 @@ fn a_long_chain_of_calls_with_an_effect_is_checked() {
         ),
     );
 }
+
+#[test]
+fn a_call_with_an_effect_in_a_condition_says_nothing_about_its_errors() {
+    assert_check(
+        "effects_and_errors_of_conditions",
+        concat!(
+            "import std.fs\nimport std.fs.FsError\n\n",
+            "@spec(\n    needs: { fs },\n    fails: { FsError },\n)\n",
+            "pub fn load(path: Str) -> i64 {\n    return fs.read_text(path)?.len()\n}\n\n",
+            "@spec(fails: { FsError })\n",
+            "pub fn refuse(path: Str) -> bool {\n    fail FsError.Other(path)\n}\n\n",
+            "@spec(\n",
+            "    requires: {\n",
+            "        load(path) > 0,\n",
+            "        load(path)? > 0,\n",
+            "        refuse(path),\n",
+            "        refuse(path)?,\n",
+            "    },\n)\n",
+            "pub fn first(path: Str) -> i64 {\n    return load(path)\n}\n",
+        ),
+        concat!(
+            "main.otk:19:9: error[E0304] effect_in_condition: `load` needs `fs`, ",
+            "and a condition calls only pure functions: move this call into a body\n",
+            "main.otk:20:9: error[E0304] effect_in_condition: `load` needs `fs`, ",
+            "and a condition calls only pure functions: move this call into a body\n",
+            "main.otk:21:9: error[E0402] error_not_handled: `refuse` can fail with `FsError`, ",
+            "and a condition cannot: look at the error with `match try refuse(...)`\n",
+            "main.otk:22:21: error[E0401] error_not_declared: a condition cannot fail: ",
+            "look at the error of `refuse` with `match try refuse(...)`\n",
+            "main.otk:26:12: error[E0301] effect_not_declared: ",
+            "`first` calls `load` but `fs` is not listed in `needs` of its @spec\n",
+            "  fix: before line 18 insert `    needs: { fs },`\n",
+            "main.otk:26:12: error[E0402] error_not_handled: `load` can fail with `FsError`: ",
+            "pass the error on with `load(...)?` or look at it with `match try load(...)`\n",
+        ),
+    );
+}

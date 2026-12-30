@@ -23,4 +23,6 @@ pub mod undeclared_errors;
 pub mod unused_effects;
 pub mod unused_errors;
 pub mod used_effect;
+pub mod waiting_pattern;
 pub mod written_effect;
+pub mod wrong_patterns;

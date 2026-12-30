@@ -3,6 +3,7 @@ use crate::diagnostic_code::DiagnosticCode;
 use crate::effects::body_facts::BodyFacts;
 use crate::effects::call_mark::CallMark;
 use crate::effects::callee_name::written_name;
+use crate::effects::declared_effects::DeclaredEffects;
 use crate::effects::misplaced_mark::MisplacedMark;
 use crate::effects::recorded_call::RecordedCall;
 use crate::names::program_names::ProgramNames;
@@ -16,6 +17,7 @@ use crate::types::type_text::type_text;
 pub fn wrong_marks(
     names: &ProgramNames,
     types: &ProgramTypes,
+    effects: &DeclaredEffects,
     parsed: &ParsedSource,
     body: &BodyFacts,
 ) -> Vec<Diagnostic> {
@@ -29,7 +31,8 @@ pub fn wrong_marks(
         ));
     }
     for call in &body.calls {
-        if call.mark.is_none() && !call.is_under_a_misplaced_mark && !call.fails.is_empty() {
+        let is_bare = call.mark.is_none() && !call.is_under_a_misplaced_mark;
+        if is_bare && !call.fails.is_empty() && !effects.is_effect_in_a_condition(call) {
             errors.push(Diagnostic::at(
                 &parsed.source,
                 DiagnosticCode::ErrorNotHandled,

@@ -111,8 +111,9 @@ fn check_variant(
             bound_type = declared;
         }
         if is_fitting && is_error {
-            check_type_of_error(check, types, names, parsed, subject, binding, declared);
-            if declared != TypeArena::UNKNOWN {
+            let is_right =
+                check_type_of_error(check, types, names, parsed, subject, binding, declared);
+            if is_right && declared != TypeArena::UNKNOWN {
                 matched = MatchedValues::ErrorOfType(declared);
             }
         } else if is_fitting && declared != TypeArena::UNKNOWN {
@@ -288,15 +289,15 @@ fn check_type_of_error(
     subject: CheckedTypeId,
     binding: &Binding,
     declared: CheckedTypeId,
-) {
+) -> bool {
     let arena = &types.declared.arena;
     let CheckedType::Outcome { errors, .. } = arena.checked_type(subject) else {
-        return;
+        return true;
     };
     let errors = arena.error_set(errors);
     let name = parsed.source.text_of(binding.name);
     if errors.is_empty() && (binding.declared_type.is_some() || name == DISCARD) {
-        return;
+        return true;
     }
     let Some(reference) = binding.declared_type else {
         let mut message = format!("the type of the error is missing: write `Err({name}: Type)`");
@@ -310,13 +311,13 @@ fn check_type_of_error(
             binding.name.start,
             message,
         );
-        return;
+        return false;
     };
     let is_known = declared != TypeArena::UNKNOWN && !errors.contains(&TypeArena::UNKNOWN);
     if !is_known || errors.contains(&declared) {
-        return;
+        return true;
     }
-    check.report(
+    check.report_unless_the_called_function_is_doubtful(
         &parsed.source,
         DiagnosticCode::TypeMismatch,
         parsed.tree.type_reference(reference).span.start,
@@ -325,7 +326,9 @@ fn check_type_of_error(
             type_text(arena, names, declared),
             error_texts(types, names, errors)
         ),
+        subject,
     );
+    false
 }
 
 fn error_texts(types: &ProgramTypes, names: &ProgramNames, errors: &[CheckedTypeId]) -> String {

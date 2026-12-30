@@ -3,6 +3,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::effects::body_facts::BodyFacts;
 use crate::effects::declaration_facts::DeclarationFacts;
 use crate::effects::effect::Effect;
+use crate::effects::recorded_call::RecordedCall;
 use crate::effects::used_effect::UsedEffect;
 use crate::effects::written_effect::WrittenEffect;
 use crate::modules::module_graph::ModuleGraph;
@@ -34,6 +35,10 @@ impl DeclaredEffects {
             Callee::WithEffect(effect) => BTreeSet::from([effect]),
             Callee::Declared(id) => self.of_functions[&id].clone(),
         }
+    }
+
+    pub fn is_effect_in_a_condition(&self, call: &RecordedCall) -> bool {
+        call.is_in_condition && !self.of_callee(call.callee).is_empty()
     }
 
     pub fn used_in<'body>(&self, body: &'body BodyFacts) -> Vec<UsedEffect<'body>> {

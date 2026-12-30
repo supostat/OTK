@@ -36,10 +36,9 @@ fn effects_of_conditions(
 ) -> Vec<Diagnostic> {
     let mut found = Vec::new();
     for call in &declaration.body.calls {
-        let needed = effects.of_callee(call.callee);
-        if call.is_in_condition && !needed.is_empty() {
+        if effects.is_effect_in_a_condition(call) {
             let name = written_name(parsed, call.written_callee);
-            let needed = effect_list(needed);
+            let needed = effect_list(effects.of_callee(call.callee));
             found.push(Diagnostic::at(
                 &parsed.source,
                 DiagnosticCode::EffectInCondition,

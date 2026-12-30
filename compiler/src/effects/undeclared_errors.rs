@@ -5,6 +5,7 @@ use crate::diagnostic_code::DiagnosticCode;
 use crate::effects::body_facts::BodyFacts;
 use crate::effects::callee_name::written_name;
 use crate::effects::declaration_facts::DeclarationFacts;
+use crate::effects::declared_effects::DeclaredEffects;
 use crate::effects::import_fix::fix_of_import;
 use crate::effects::plain_name::PlainName;
 use crate::effects::raised_error::RaisedError;
@@ -21,10 +22,11 @@ use crate::types::type_text::type_text_among;
 pub fn undeclared_errors(
     names: &ProgramNames,
     types: &ProgramTypes,
+    effects: &DeclaredEffects,
     parsed: &ParsedSource,
     declaration: &DeclarationFacts,
 ) -> Vec<Diagnostic> {
-    let mut found = errors_of_conditions(parsed, &declaration.body);
+    let mut found = errors_of_conditions(effects, parsed, &declaration.body);
     match declaration.id {
         Some(function) => {
             found.extend(missing_errors(names, types, parsed, declaration, function));
@@ -34,7 +36,11 @@ pub fn undeclared_errors(
     found
 }
 
-fn errors_of_conditions(parsed: &ParsedSource, body: &BodyFacts) -> Vec<Diagnostic> {
+fn errors_of_conditions(
+    effects: &DeclaredEffects,
+    parsed: &ParsedSource,
+    body: &BodyFacts,
+) -> Vec<Diagnostic> {
     let mut found = Vec::new();
     for failure in &body.failures {
         if failure.is_in_condition {
@@ -49,6 +55,7 @@ fn errors_of_conditions(parsed: &ParsedSource, body: &BodyFacts) -> Vec<Diagnost
         if let Some(mark) = call.propagation()
             && call.is_in_condition
             && !call.fails.is_empty()
+            && !effects.is_effect_in_a_condition(call)
         {
             let name = written_name(parsed, call.written_callee);
             found.push(undeclared(

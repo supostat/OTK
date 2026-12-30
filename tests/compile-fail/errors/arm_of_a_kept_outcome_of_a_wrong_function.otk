@@ -1,0 +1,25 @@
+pub enum Color {
+    Red,
+}
+
+pub enum Order {
+    First,
+}
+
+@spec(fails: { Order })
+fn outer(flag: bool) -> i64 {
+    if flag {
+        fail Order.First
+    }
+    fail Color.Red // expect-error: E0401
+}
+
+pub fn user(flag: bool) -> i64 {
+    let outcome = try outer(flag)
+    let shift = 1
+    return match outcome {
+        Ok(size) => size + shift,
+        Err(_: Order) => 1,
+        Err(_: Color) => 2,
+    }
+}

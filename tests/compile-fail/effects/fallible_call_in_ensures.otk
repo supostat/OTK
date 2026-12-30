@@ -1,0 +1,15 @@
+import std.fs
+import std.fs.FsError
+
+@spec(
+    needs: { fs },
+    fails: { FsError },
+)
+pub fn load(path: Str) -> i64 {
+    return fs.read_text(path)?.len()
+}
+
+@spec(ensures: { result < load(path) }) // expect-error: E0304
+pub fn half(path: Str) -> i64 {
+    return path.len() / 2
+}

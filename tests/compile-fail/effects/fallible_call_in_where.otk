@@ -1,0 +1,3 @@
+import std.fs
+
+pub type Name = Str where fs.read_text(self).len() > 0 // expect-error: E0304

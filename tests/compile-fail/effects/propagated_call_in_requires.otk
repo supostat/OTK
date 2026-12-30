@@ -1,0 +1,15 @@
+import std.fs
+import std.fs.FsError
+
+@spec(
+    needs: { fs },
+    fails: { FsError },
+)
+pub fn load(path: Str) -> i64 {
+    return fs.read_text(path)?.len()
+}
+
+@spec(requires: { load(path)? > 0 }) // expect-error: E0304
+pub fn last(path: Str) -> u8 {
+    return path[path.len() - 1]
+}

@@ -1,0 +1,19 @@
+pub enum Color {
+    Red,
+}
+
+pub enum Order {
+    First,
+}
+
+fn inner() -> i64 {
+    fail Color.Red // expect-error: E0401
+}
+
+@spec(fails: { Order })
+pub fn outer(flag: bool) -> i64 {
+    if flag {
+        fail Order.First
+    }
+    return inner()?
+}

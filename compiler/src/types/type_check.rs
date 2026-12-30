@@ -3,6 +3,7 @@ use std::collections::BTreeSet;
 use crate::diagnostic::Diagnostic;
 use crate::diagnostic_code::DiagnosticCode;
 use crate::effects::body_facts::BodyFacts;
+use crate::effects::waiting_pattern::WaitingPattern;
 use crate::fix::Fix;
 use crate::modules::module_id::ModuleId;
 use crate::names::declaration_id::DeclarationId;
@@ -63,6 +64,20 @@ impl TypeCheck {
         if let Some(receivers) = names.module(self.module).methods.get(method) {
             self.called_functions.extend(receivers.values());
         }
+    }
+
+    pub fn report_unless_the_called_function_is_doubtful(
+        &mut self,
+        source: &SourceFile,
+        code: DiagnosticCode,
+        offset: usize,
+        message: String,
+        outcome: CheckedTypeId,
+    ) {
+        self.facts.waiting_patterns.push(WaitingPattern {
+            outcome,
+            diagnostic: Diagnostic::at(source, code, offset, message),
+        });
     }
 
     pub fn report(

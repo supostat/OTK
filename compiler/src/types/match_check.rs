@@ -28,7 +28,7 @@ pub fn check_patterns_of_match(
 ) {
     let listed = listed_values(types, subject);
     let mut covered = CoveredValues::none_of(&listed);
-    check_order_of_patterns(check, types, names, parsed, arms, &mut covered);
+    check_order_of_patterns(check, types, names, parsed, subject, arms, &mut covered);
     let has_a_wrong_pattern = arms
         .iter()
         .flatten()
@@ -57,6 +57,7 @@ fn check_order_of_patterns<'a>(
     types: &ProgramTypes,
     names: &ProgramNames,
     parsed: &ParsedSource,
+    subject: CheckedTypeId,
     arms: &'a [Vec<CheckedPattern>],
     covered: &mut CoveredValues<'a>,
 ) {
@@ -67,14 +68,30 @@ fn check_order_of_patterns<'a>(
                 continue;
             }
             if covered.are_complete() {
-                let reason = String::from("the patterns before it match every value");
-                report_unreachable(check, parsed, pattern, &reason);
+                let message =
+                    unreachable_message(pattern, "the patterns before it match every value");
+                if may_match_a_missing_error(types, subject, pattern, covered) {
+                    check.report_unless_the_called_function_is_doubtful(
+                        &parsed.source,
+                        DiagnosticCode::UnreachableCode,
+                        pattern.offset,
+                        message,
+                        subject,
+                    );
+                } else {
+                    report_unreachable(check, parsed, pattern, message);
+                }
                 return;
             }
             if let Some(first) = covered.first_pattern_with(&pattern.matched) {
                 let line = parsed.source.line_of(first.offset);
                 let reason = format!("a pattern on line {line} matches the same values");
-                report_unreachable(check, parsed, pattern, &reason);
+                report_unreachable(
+                    check,
+                    parsed,
+                    pattern,
+                    unreachable_message(pattern, &reason),
+                );
             } else {
                 reached.push(pattern);
                 covered.add(pattern);
@@ -95,17 +112,35 @@ fn has_unknown_values(types: &ProgramTypes, subject: CheckedTypeId) -> bool {
     }
 }
 
+fn may_match_a_missing_error(
+    types: &ProgramTypes,
+    subject: CheckedTypeId,
+    pattern: &CheckedPattern,
+    covered: &CoveredValues,
+) -> bool {
+    let arena = &types.declared.arena;
+    matches!(arena.checked_type(subject), CheckedType::Outcome { .. })
+        && pattern.matched == MatchedValues::Everything
+        && covered
+            .first_pattern_with(&MatchedValues::Everything)
+            .is_none()
+}
+
+fn unreachable_message(pattern: &CheckedPattern, reason: &str) -> String {
+    format!("the pattern `{}` is never reached: {reason}", pattern.text)
+}
+
 fn report_unreachable(
     check: &mut TypeCheck,
     parsed: &ParsedSource,
     pattern: &CheckedPattern,
-    reason: &str,
+    message: String,
 ) {
     check.report(
         &parsed.source,
         DiagnosticCode::UnreachableCode,
         pattern.offset,
-        format!("the pattern `{}` is never reached: {reason}", pattern.text),
+        message,
     );
 }
 
