@@ -1,5 +1,6 @@
 mod applied_fixes;
 mod corrected_file;
+mod diagnostic_value;
 mod file_text;
 mod otk0_command;
 mod program_report;
@@ -11,6 +12,7 @@ use std::path::Path;
 
 use applied_fixes::with_fixes_applied;
 use corrected_file::replace_the_only;
+use diagnostic_value::value_of;
 use file_text::text_of;
 use otk0_command::{assert_output, run_in};
 use program_report::assert_reported;
@@ -45,15 +47,15 @@ fn main() -> i64 {
     return FAILURE
 }
 
-/// Prints the title of each note and the size of its text.
+/// Prints the title of each note and the number of its words.
 @spec(
     needs: { fs, io },
     fails: { FsError, NoteError },
 )
 fn show_notes(directory: Str) {
     for shown in shelf.read_notes(directory)? {
-        let size = shown.size()
-        io.println("${shown.title}: ${size}")
+        let words = note.words_in(shown.text)
+        io.println("${shown.title}: ${words}")
     }
 }
 "#;
@@ -93,6 +95,21 @@ pub fn text_of(self: NoteError) -> Str {
     return match self {
         NoteError.NoTitle => "a note has no title",
         NoteError.LongTitle(title) => "the title `${title}` is too long",
+    }
+}
+
+pub fn words_in(text: Str) -> i64 {
+    let rest = text.trim()
+    if rest.len() == 0 {
+        return 0
+    }
+    return 1 + words_after_the_first(rest)
+}
+
+fn words_after_the_first(text: Str) -> i64 {
+    return match text.find(" ") {
+        Some(place) => words_in(text.slice(place, text.len())),
+        None => 0,
     }
 }
 "#;
@@ -148,6 +165,7 @@ const PROGRAM: [(&str, &str); 3] = [
 ];
 
 const RUNS_WITH_FIXES: usize = 6;
+const CODES_OF_MISSING_NAMES: [&str; 2] = ["E0301", "E0401"];
 
 const BARE_CALL: &str = concat!(
     r#"{"code":"E0402","kind":"error_not_handled","severity":"error","#,
@@ -211,6 +229,54 @@ const CORRECTIONS_IN_THE_SAME_ORDER: [(&str, &str, &str); 5] = [
     ),
 ];
 
+const UNUSED_NAMES_AND_MARKS: [(&str, &str, &str); 8] = [
+    (
+        SHOW,
+        "needs: { env, fs, io }",
+        "needs: { env, fs, io, time }",
+    ),
+    (
+        SHOW,
+        "note.words_in(shown.text)",
+        "note.words_in(shown.text)?",
+    ),
+    (
+        NOTE,
+        "pub struct Note {",
+        "import std.fs.FsError\n\npub struct Note {",
+    ),
+    (
+        NOTE,
+        "@spec(fails: { NoteError })",
+        "@spec(\n    needs: { fs },\n    fails: { FsError, NoteError },\n)",
+    ),
+    (
+        NOTE,
+        "pub fn words_in",
+        "@spec(needs: { io })\npub fn words_in",
+    ),
+    (
+        NOTE,
+        "fn words_after_the_first",
+        "@spec(needs: { io })\nfn words_after_the_first",
+    ),
+    (
+        SHELF,
+        "import std.fs.FsError\n",
+        "import std.fs.FsError\nimport std.io\n",
+    ),
+    (
+        SHELF,
+        "fails: { FsError },\n)\npub fn remove_note",
+        "fails: { FsError, NoteError },\n)\npub fn remove_note",
+    ),
+];
+const CODES_OF_EVERY_ROUND: [&[&str]; 3] = [
+    &["E0404", "E0303", "E0403", "E0303", "E0403"],
+    &["E0303", "E0303", "E0703"],
+    &["E0703"],
+];
+
 fn without_sets(canonical_text: &str) -> String {
     let mut text = String::new();
     let mut is_inside_a_block = false;
@@ -227,16 +293,37 @@ fn without_sets(canonical_text: &str) -> String {
 }
 
 #[track_caller]
-fn apply_the_reported_fixes(directory: &Path) {
+fn report_of(directory: &Path) -> String {
     let output = run_in(directory, &["check", "src", "--json"]);
     assert_eq!(String::from_utf8_lossy(&output.stderr), "");
     assert_eq!(output.status.code(), Some(1));
-    let report = String::from_utf8(output.stdout).expect("diagnostics in UTF-8");
-    let fixes = fixes_by_file(&report);
+    String::from_utf8(output.stdout).expect("diagnostics in UTF-8")
+}
+
+fn codes_in(report: &str) -> Vec<&str> {
+    let mut codes = Vec::new();
+    for diagnostic in report.lines() {
+        codes.push(value_of(diagnostic, "code"));
+    }
+    codes
+}
+
+#[track_caller]
+fn apply_the_fixes(directory: &Path, report: &str) {
+    let fixes = fixes_by_file(report);
     assert!(!fixes.is_empty(), "no fix in {report}");
     for (file, fixes) in fixes {
         let repaired = with_fixes_applied(&text_of(directory, &file), &fixes);
         fs::write(directory.join(file), repaired).expect("the file is writable");
+    }
+}
+
+#[track_caller]
+fn assert_right_and_canonical(directory: &Path) {
+    assert_reported(directory, SHOW, &[]);
+    assert_output(&run_in(directory, &["fmt", "--check", "src"]), 0, "", "");
+    for (file, canonical_text) in PROGRAM {
+        assert_eq!(text_of(directory, file), canonical_text);
     }
 }
 
@@ -253,13 +340,13 @@ fn a_program_without_sets_is_repaired_by_its_fixes_and_then_shows_one_error_of_e
     }
 
     for _ in 0..RUNS_WITH_FIXES {
-        apply_the_reported_fixes(&directory);
+        let report = report_of(&directory);
+        for code in codes_in(&report) {
+            assert!(CODES_OF_MISSING_NAMES.contains(&code), "{report}");
+        }
+        apply_the_fixes(&directory, &report);
     }
-    assert_reported(&directory, SHOW, &[]);
-    assert_output(&run_in(&directory, &["fmt", "--check", "src"]), 0, "", "");
-    for (file, canonical_text) in PROGRAM {
-        assert_eq!(text_of(&directory, file), canonical_text);
-    }
+    assert_right_and_canonical(&directory);
 
     for (file, wrong, right) in CORRECTIONS_IN_THE_SAME_ORDER {
         replace_the_only(&directory, file, right, wrong);
@@ -269,4 +356,19 @@ fn a_program_without_sets_is_repaired_by_its_fixes_and_then_shows_one_error_of_e
         replace_the_only(&directory, file, wrong, right);
     }
     assert_reported(&directory, SHOW, &[]);
+}
+
+#[test]
+fn unused_names_and_marks_leave_a_program_by_rounds_of_fixes_and_formatting() {
+    let directory = directory_with("wire_unused_names_and_marks", &PROGRAM);
+    for (file, right, wrong) in UNUSED_NAMES_AND_MARKS {
+        replace_the_only(&directory, file, right, wrong);
+    }
+    for codes in CODES_OF_EVERY_ROUND {
+        let report = report_of(&directory);
+        assert_eq!(codes_in(&report), codes, "{report}");
+        apply_the_fixes(&directory, &report);
+        assert_output(&run_in(&directory, &["fmt", "src"]), 0, "", "");
+    }
+    assert_right_and_canonical(&directory);
 }

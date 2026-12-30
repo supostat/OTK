@@ -1,4 +1,5 @@
 mod applied_fixes;
+mod diagnostic_value;
 mod generated_function;
 mod generated_programs;
 mod otk0_command;
@@ -8,6 +9,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use applied_fixes::with_fixes_applied;
+use diagnostic_value::value_of;
 use generated_function::{GeneratedFunction, functions_in};
 use generated_programs::{SEED, directory_of_programs};
 use otk0::fix::Fix;
@@ -72,12 +74,6 @@ fn planted_errors(directory: &Path) -> BTreeMap<String, String> {
         }
     }
     planted
-}
-
-fn value_of<'a>(line: &'a str, key: &str) -> &'a str {
-    let (_, rest) = line.split_once(&format!("\"{key}\":")).expect("the key");
-    let (value, _) = rest.split_once(',').expect("another key after this one");
-    value.trim_matches('"')
 }
 
 fn diagnostics_by_file(output: &str) -> BTreeMap<String, Vec<String>> {

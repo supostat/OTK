@@ -1,4 +1,5 @@
 mod applied_fixes;
+mod diagnostic_value;
 mod generated_function;
 mod generated_programs;
 mod otk0_command;
@@ -9,6 +10,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use applied_fixes::with_fixes_applied;
+use diagnostic_value::value_of;
 use generated_function::{GeneratedFunction, functions_in};
 use generated_programs::{SEED, directory_of_programs};
 use otk0::fix::Fix;
@@ -62,12 +64,6 @@ fn report_of(directory: &Path) -> String {
     let output = run_in(directory, &["check", "--json", "."]);
     assert_eq!(String::from_utf8_lossy(&output.stderr), "");
     String::from_utf8(output.stdout).expect("diagnostics in UTF-8")
-}
-
-fn value_of<'line>(diagnostic: &'line str, key: &str) -> &'line str {
-    let opening = format!("\"{key}\":\"");
-    let (_, rest) = diagnostic.split_once(&opening).expect("the key");
-    rest.split('"').next().expect("the value")
 }
 
 #[track_caller]
