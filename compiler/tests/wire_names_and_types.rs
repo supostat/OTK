@@ -1,12 +1,15 @@
+mod corrected_file;
 mod file_text;
 mod otk0_command;
+mod program_report;
 mod source_directory;
 
 use std::fs;
-use std::path::Path;
 
+use corrected_file::replace_the_only;
 use file_text::text_of;
 use otk0_command::{assert_output, run_in};
+use program_report::assert_reported;
 use source_directory::directory_with;
 
 const REPORT: &str = "src/commands/report.otk";
@@ -208,24 +211,6 @@ const MODULES_MISSING_WITHOUT_THE_ROOT: &str = concat!(
     "there is no module `stock.register`: no file `src/commands/stock/register.otk`\n",
 );
 
-fn replace_the_only(directory: &Path, file: &str, old: &str, new: &str) {
-    let text = text_of(directory, file);
-    assert_eq!(text.matches(old).count(), 1, "`{old}` in {file}");
-    fs::write(directory.join(file), text.replace(old, new)).expect("the file is writable");
-}
-
-#[track_caller]
-fn assert_reported(directory: &Path, diagnostics: &[&str]) {
-    let exit_code = if diagnostics.is_empty() { 0 } else { 1 };
-    for arguments in [
-        vec!["check", "src", "--json"],
-        vec!["check", REPORT, "--root", "src", "--json"],
-    ] {
-        let output = run_in(directory, &arguments);
-        assert_output(&output, exit_code, &diagnostics.concat(), "");
-    }
-}
-
 #[test]
 fn a_program_of_three_modules_goes_from_five_errors_to_a_clean_check() {
     let directory = directory_with("wire_names_and_types", &PROGRAM);
@@ -235,11 +220,11 @@ fn a_program_of_three_modules_goes_from_five_errors_to_a_clean_check() {
 
     let mut remaining = SORTED_DIAGNOSTICS.to_vec();
     for (diagnostic, file, wrong, right) in FIX_THEN_FOUR_CORRECTIONS {
-        assert_reported(&directory, &remaining);
+        assert_reported(&directory, REPORT, &remaining);
         replace_the_only(&directory, file, wrong, right);
         remaining.retain(|line| *line != diagnostic);
     }
-    assert_reported(&directory, &[]);
+    assert_reported(&directory, REPORT, &[]);
 
     assert_output(
         &run_in(&directory, &["check", REPORT]),
@@ -252,10 +237,10 @@ fn a_program_of_three_modules_goes_from_five_errors_to_a_clean_check() {
         let wrong_layout = canonical_text.replace("    ", " ");
         fs::write(directory.join(file), wrong_layout).expect("the file is writable");
     }
-    assert_reported(&directory, &[]);
+    assert_reported(&directory, REPORT, &[]);
     assert_output(&run_in(&directory, &["fmt", "src"]), 0, "", "");
     for (file, canonical_text) in PROGRAM {
         assert_eq!(text_of(&directory, file), canonical_text);
     }
-    assert_reported(&directory, &[]);
+    assert_reported(&directory, REPORT, &[]);
 }
