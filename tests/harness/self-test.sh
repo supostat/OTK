@@ -452,5 +452,234 @@ FAIL examples/parser.otk: the specification has no appendix with this program
 exit 1' \
     "$work/without-parser.md"
 
+mutated=$work/mutated
+mkdir -p "$mutated/tests/harness" "$mutated/source"
+cp "$harness/one-mutation.sh" "$mutated/tests/harness/one-mutation.sh"
+printf 'red\ngreen\nblue' > "$mutated/source/colours.txt"
+printf 'noon noon noon\n' > "$mutated/source/hours.txt"
+printf 'a = bcc;\na = b.c*;\n&a\\n\nend\n' > "$mutated/source/signs.txt"
+cat > "$mutated/source/sum.sh" <<'EOF'
+#!/bin/sh
+echo "the sum is $((1 + 2))"
+EOF
+chmod 755 "$mutated/source/sum.sh"
+printf 'red\ngreen\nblue\n' > "$work/colours_of_another_repository.txt"
+ln -s "$work/colours_of_another_repository.txt" "$mutated/source/link.txt"
+
+write_mutation() {
+    printf '%s\n%s\n--- old\n%s\n--- new\n%s\n--- end\n' "$2" "$3" "$4" "$5" > "$mutated/$1.mutation"
+}
+
+write_mutation grey source/colours.txt 'colours ... FAILED' green grey
+write_mutation absent_text source/colours.txt 'colours ... FAILED' yellow grey
+write_mutation text_that_overlaps source/hours.txt 'hours ... FAILED' 'noon noon' midnight
+write_mutation same_text source/colours.txt 'colours ... FAILED' green green
+write_mutation signs source/signs.txt 'signs ... FAILED' 'a = b.c*;
+&a\n' '%s & \1
+
+.*\n'
+write_mutation sum source/sum.sh 'the sum is 4' '1 + 2' '2 + 2'
+write_mutation outside ../colours_of_another_repository.txt 'colours ... FAILED' green grey
+write_mutation link source/link.txt 'colours ... FAILED' green grey
+write_mutation absent_file source/absent.txt 'colours ... FAILED' green grey
+write_mutation no_expected_line source/colours.txt '' green grey
+write_mutation no_old_text source/colours.txt 'colours ... FAILED' '' grey
+sed '$d' "$mutated/grey.mutation" > "$mutated/no_end.mutation"
+sed '/^--- new$/d' "$mutated/grey.mutation" > "$mutated/no_new_mark.mutation"
+{ cat "$mutated/grey.mutation" && echo black; } > "$mutated/text_after_the_end.mutation"
+untouched_sources=$(checksums "$mutated/source")
+
+expect_mutation() {
+    expect_script harness/one-mutation.sh "$1" "$2" mutated "$3" sh -c "$4"
+}
+
+expect_untouched_sources() {
+    expect "$1" "$untouched_sources" "$(checksums "$mutated/source")"
+}
+
+kill_a_run() {
+    (cd "$mutated" && sh tests/harness/one-mutation.sh grey.mutation sh -c "kill -KILL \$PPID") > "$work/killed" 2>&1
+}
+
+fail_as_expected='echo "colours ... FAILED"; exit 1'
+in_place='one-mutation: the mutation of source/colours.txt is still in place, take it back with: sh tests/harness/one-mutation.sh restore
+exit 2'
+changed='one-mutation: source/colours.txt is not restored, it was changed after the mutation or cannot be written
+its old text is in build/mutations/applied/original
+take the mutation out by hand, then remove build/mutations/applied
+exit 2'
+
+expect_mutation 'M1 the command sees the new text' \
+    'red
+grey
+blue
+colours ... FAILED
+caught: grey.mutation
+exit 0' \
+    grey.mutation "cat source/colours.txt; echo; $fail_as_expected"
+expect_untouched_sources 'M2 a caught mutation leaves the old bytes'
+(cd "$mutated" && sh tests/harness/one-mutation.sh grey.mutation exit 1) > "$work/word_of_the_shell" 2>&1
+expect_untouched_sources 'M2 a command named like a word of the shell leaves the old bytes'
+
+expect_mutation 'M3 a mutation that survives is red' \
+    'not caught: grey.mutation: the command exited with 0
+exit 1' \
+    grey.mutation true
+expect_untouched_sources 'M3 a mutation that survives leaves the old bytes'
+
+expect_mutation 'M4 a command that fails for another reason catches nothing' \
+    'the code does not compile
+not caught: grey.mutation: the command exited with 101 without the text: colours ... FAILED
+exit 1' \
+    grey.mutation 'echo "the code does not compile"; exit 101'
+expect_mutation 'M4 a line that only resembles the expected one catches nothing' \
+    'colours are FAILED
+not caught: grey.mutation: the command exited with 1 without the text: colours ... FAILED
+exit 1' \
+    grey.mutation 'echo "colours are FAILED"; exit 1'
+expect_mutation 'M4 the expected line of a green command catches nothing' \
+    'colours ... FAILED
+not caught: grey.mutation: the command exited with 0
+exit 1' \
+    grey.mutation 'echo "colours ... FAILED"'
+
+untouched_repository=$(checksums "$mutated")
+expect_mutation 'M5 an old text that is absent is refused' \
+    'one-mutation: the old text is not in source/colours.txt
+exit 2' \
+    absent_text.mutation 'touch ran'
+expect_mutation 'M5 an old text that occurs twice is refused' \
+    'one-mutation: the old text occurs more than once in source/hours.txt
+exit 2' \
+    text_that_overlaps.mutation 'touch ran'
+expect_mutation 'M6 a new text equal to the old one is refused' \
+    'one-mutation: the new text equals the old one
+exit 2' \
+    same_text.mutation 'touch ran'
+expect_script harness/one-mutation.sh 'M7 a run without arguments is a usage error' \
+    'one-mutation: a mutation and a command are required
+exit 2' \
+    mutated
+expect_script harness/one-mutation.sh 'M7 a run without a command is a usage error' \
+    'one-mutation: a mutation and a command are required
+exit 2' \
+    mutated grey.mutation
+expect_script harness/one-mutation.sh 'M7 restore with an argument is a usage error' \
+    'one-mutation: restore takes no arguments
+exit 2' \
+    mutated restore grey.mutation
+expect_mutation 'M7 a missing mutation is a usage error' \
+    'one-mutation: no such mutation: absent.mutation
+exit 2' \
+    absent.mutation 'touch ran'
+for mutation in no_expected_line no_old_text no_new_mark no_end text_after_the_end; do
+    expect_mutation "M7 $mutation is a usage error" \
+        "one-mutation: not in the form of a mutation: $mutation.mutation
+exit 2" \
+        "$mutation.mutation" 'touch ran'
+done
+for path in ../colours_of_another_repository.txt source/link.txt source/absent.txt; do
+    write_mutation path "$path" 'colours ... FAILED' green grey
+    expect_mutation "M7 $path is refused" \
+        "one-mutation: no such file in the repository: $path
+exit 2" \
+        path.mutation 'touch ran'
+done
+rm "$mutated/path.mutation"
+expect 'M7 refused calls change nothing and run no command' \
+    "$untouched_repository" "$(checksums "$mutated")"
+
+expect_mutation 'M8 the texts are literal and may have several lines' \
+    'a = bcc;
+%s & \1
+
+.*\n
+end
+signs ... FAILED
+caught: signs.mutation
+exit 0' \
+    signs.mutation 'cat source/signs.txt; echo "signs ... FAILED"; exit 1'
+
+kill_a_run
+expect 'M9 a killed run leaves its mutation' \
+    'red
+grey
+blue' "$(cat "$mutated/source/colours.txt")"
+expect_mutation 'M9 the next run is refused while a mutation is in place' "$in_place" \
+    signs.mutation 'touch ran'
+expect_script harness/one-mutation.sh 'M10 restore takes back the mutation of a killed run' \
+    'restored source/colours.txt
+exit 0' \
+    mutated restore
+expect_untouched_sources 'M10 restore brings the old bytes back'
+expect_script harness/one-mutation.sh 'M10 restore without a mutation says so' \
+    'no mutation is in place
+exit 0' \
+    mutated restore
+mkdir "$mutated/build/mutations/applied"
+expect_script harness/one-mutation.sh 'M10 restore clears a run that was killed before its mutation' \
+    'no mutation is in place
+exit 0' \
+    mutated restore
+expect_mutation 'M10 a mutation runs again after restore' \
+    'not caught: grey.mutation: the command exited with 0
+exit 1' \
+    grey.mutation true
+
+changed_colours='red
+grey
+blue
+black'
+expect_changed_colours() {
+    expect "$1 keeps the change" "$changed_colours" "$(cat "$mutated/source/colours.txt")"
+    expect "$1 keeps the old text" 'red
+green
+blue' "$(cat "$mutated/build/mutations/applied/original")"
+    rm -r "$mutated/build/mutations/applied"
+    printf 'red\ngreen\nblue' > "$mutated/source/colours.txt"
+}
+
+add_black='printf "\nblack\n" >> source/colours.txt'
+expect_mutation 'M11 a command that changes the file gives no verdict' \
+    "colours ... FAILED
+$changed" \
+    grey.mutation "$add_black; $fail_as_expected"
+expect_changed_colours 'M11 a command that changes the file'
+kill_a_run
+(cd "$mutated" && sh -c "$add_black")
+expect_script harness/one-mutation.sh 'M11 restore refuses a file that was changed after the mutation' \
+    "$changed" \
+    mutated restore
+expect_changed_colours 'M11 restore'
+expect_mutation 'M11 a command that takes the mutation back gives no verdict' \
+    'colours ... FAILED
+one-mutation: the mutation of source/colours.txt was gone before the command ended, no verdict
+exit 2' \
+    grey.mutation "printf 'red\ngreen\nblue' > source/colours.txt; $fail_as_expected"
+
+for signal in HUP INT TERM; do
+    expect_mutation "M12 a run interrupted by $signal gives no verdict" \
+        'one-mutation: interrupted, no verdict
+exit 2' \
+        grey.mutation "kill -$signal \$PPID; $fail_as_expected"
+    expect_untouched_sources "M12 a run interrupted by $signal leaves the old bytes"
+done
+
+expect_mutation 'M13 the mutated file keeps its mode' \
+    'the sum is 4
+caught: sum.mutation
+exit 0' \
+    sum.mutation 'touch mark; sleep 1; source/sum.sh; exit 1'
+expect 'M13 the restored file is newer than the mutated one and keeps its mode' \
+    'source/sum.sh' "$(cd "$mutated" && find source/sum.sh -perm 755 -newer mark)"
+
+expect_mutation 'M14 the output of the command is printed and the verdict is the last line' \
+    'first
+colours ... FAILED
+caught: grey.mutation
+exit 0' \
+    grey.mutation 'echo first; printf "colours ... FAILED" >&2; exit 1'
+expect_untouched_sources 'M14 all these runs leave the old bytes'
+
 printf '%s failed\n' "$failed"
 [ "$failed" -eq 0 ]
