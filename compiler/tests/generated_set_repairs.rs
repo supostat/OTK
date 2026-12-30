@@ -2,22 +2,24 @@ mod applied_fixes;
 mod diagnostic_value;
 mod generated_function;
 mod generated_programs;
+mod numbers_of_a_run;
 mod otk0_command;
 mod reported_fixes;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
+use std::ops::RangeInclusive;
 use std::path::{Path, PathBuf};
 
 use applied_fixes::with_fixes_applied;
 use diagnostic_value::value_of;
 use generated_function::{GeneratedFunction, functions_in};
-use generated_programs::{SEED, directory_of_programs};
+use generated_programs::{directory_of_programs, seeds_of_this_run};
 use otk0::fix::Fix;
 use otk0_command::{assert_output, run_in};
 use reported_fixes::fixes_by_file;
 
-const SEEDS: [&str; 3] = [SEED, "2", "3"];
+const SEEDS: RangeInclusive<u32> = 1..=3;
 const MOST_RUNS: usize = 5;
 const MOST_ROUNDS: usize = 20;
 const FEWEST_ADDED_NAMES: usize = 100;
@@ -31,9 +33,8 @@ struct AddedNames {
     errors: usize,
 }
 
-fn directory_of_canonical_programs(name: &str, seed: &str) -> PathBuf {
-    let name = format!("{name}_{seed}");
-    let directory = directory_of_programs("tests/typed-programs.sh", &name, seed).join("right");
+fn directory_of_canonical_programs(name: &str, seed: u32) -> PathBuf {
+    let directory = directory_of_programs("tests/typed-programs.sh", name, seed).join("right");
     format_programs(&directory);
     directory
 }
@@ -169,7 +170,7 @@ fn with_first_keys(function: &str, sets: &str) -> String {
 
 #[test]
 fn sets_that_say_too_little_are_repaired_by_the_fixes_alone() {
-    for seed in SEEDS {
+    for seed in seeds_of_this_run(SEEDS) {
         let directory = directory_of_canonical_programs("sets_that_say_too_little", seed);
         let canonical_texts = texts_in(&directory);
         let mut texts = canonical_texts.clone();
@@ -208,7 +209,7 @@ fn sets_that_say_too_little_are_repaired_by_the_fixes_alone() {
 #[test]
 fn sets_that_say_too_much_are_repaired_by_rounds_of_fixes_and_formatting() {
     let mut added = AddedNames::default();
-    for seed in SEEDS {
+    for seed in seeds_of_this_run(SEEDS) {
         let directory = directory_of_canonical_programs("sets_that_say_too_much", seed);
         let canonical_texts = texts_in(&directory);
         let mut texts = canonical_texts.clone();

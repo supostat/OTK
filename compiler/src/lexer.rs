@@ -129,7 +129,9 @@ impl Lexer {
                 self.open_type_arguments + 1
             }
             TokenKind::Greater => self.open_type_arguments.saturating_sub(1),
-            TokenKind::Ident | TokenKind::Dot | TokenKind::Comma => self.open_type_arguments,
+            TokenKind::Ident | TokenKind::Dot | TokenKind::Comma | TokenKind::Doc => {
+                self.open_type_arguments
+            }
             _ => 0,
         };
     }

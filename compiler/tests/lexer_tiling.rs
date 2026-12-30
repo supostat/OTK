@@ -41,7 +41,11 @@ fn closes_type_arguments(source: &SourceFile, tokens_up_to_closer: &[Token]) -> 
     let mut unopened_closers = 0;
     for (position, token) in tokens_before.iter().enumerate().rev() {
         match token.kind {
-            TokenKind::Ident | TokenKind::Dot | TokenKind::Comma | TokenKind::Newline => {}
+            TokenKind::Ident
+            | TokenKind::Dot
+            | TokenKind::Comma
+            | TokenKind::Newline
+            | TokenKind::Doc => {}
             TokenKind::Greater => unopened_closers += 1,
             TokenKind::Less => {
                 let Some(name) = tokens_before[..position].last() else {

@@ -2,21 +2,24 @@ mod applied_fixes;
 mod diagnostic_value;
 mod generated_function;
 mod generated_programs;
+mod numbers_of_a_run;
 mod otk0_command;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
+use std::ops::RangeInclusive;
 use std::path::{Path, PathBuf};
 
 use applied_fixes::with_fixes_applied;
 use diagnostic_value::value_of;
 use generated_function::{GeneratedFunction, functions_in};
-use generated_programs::{SEED, directory_of_programs};
+use generated_programs::{directory_of_programs, seeds_of_this_run};
 use otk0::fix::Fix;
 use otk0::modules::module_check::check_modules;
 use otk0::modules::module_loader::load_modules;
 use otk0_command::{assert_output, run_in};
 
+const SEEDS: RangeInclusive<u32> = 1..=1;
 const MARKER: &str = " // expect-error: ";
 const CODES_IN_EVERY_RUN: [&str; 24] = [
     "E0205", "E0206", "E0208", "E0209", "E0213", "E0216", "E0217", "E0218", "E0224", "E0301",
@@ -55,8 +58,9 @@ const REPAIRS_IN_EVERY_RUN: [(&str, &str); 19] = [
 ];
 const DECIDED_BY_THE_CALLERS_OF_A_NEW_ERROR: [&str; 3] = ["E0218", "E0401", "E0402"];
 
-fn directory_of_typed_programs(name: &str) -> PathBuf {
-    directory_of_programs("tests/typed-programs.sh", name, SEED)
+fn directories_of_typed_programs(name: &str) -> impl Iterator<Item = PathBuf> {
+    seeds_of_this_run(SEEDS)
+        .map(move |seed| directory_of_programs("tests/typed-programs.sh", name, seed))
 }
 
 fn planted_errors(directory: &Path) -> BTreeMap<String, String> {
@@ -185,58 +189,13 @@ fn has_an_added_line(wrong: &str, right: &str) -> bool {
     wrong.lines().count() > right.lines().count()
 }
 
-#[test]
-fn right_programs_check_clean() {
-    let directory = directory_of_typed_programs("typed_programs_to_accept");
-    assert_output(&run_in(&directory, &["check", "right"]), 0, "", "");
-}
-
-#[test]
-fn a_planted_error_gives_exactly_its_own_diagnostic() {
-    let directory = directory_of_typed_programs("typed_programs_to_refuse");
-    let output = run_in(&directory, &["check", "--json", "wrong"]);
-    assert_eq!(String::from_utf8_lossy(&output.stderr), "");
-    assert_eq!(output.status.code(), Some(1));
-    let lines = String::from_utf8(output.stdout).expect("diagnostics in UTF-8");
-    let mut diagnostics = diagnostics_by_file(&lines);
-    for (file, planted) in planted_errors(&directory) {
-        let found = diagnostics.remove(&file).unwrap_or_default();
-        assert_eq!(found, [planted], "{file}");
-    }
-    assert_eq!(diagnostics, BTreeMap::new());
-}
-
-#[test]
-fn planted_errors_are_varied() {
-    let directory = directory_of_typed_programs("typed_programs_to_count");
-    let mut missing = BTreeSet::from(CODES_IN_EVERY_RUN);
-    for planted in planted_errors(&directory).values() {
-        missing.retain(|code| !planted.ends_with(code));
-    }
-    assert_eq!(missing, BTreeSet::new());
-}
-
-#[test]
-fn right_programs_use_effects_and_errors() {
-    let directory = directory_of_typed_programs("typed_programs_to_read").join("right");
-    let mut missing = BTreeSet::from(USES_IN_EVERY_RUN);
-    for entry in fs::read_dir(directory).expect("the directory is readable") {
-        let path = entry.expect("a file").path();
-        let text = fs::read_to_string(path).expect("a text in UTF-8");
-        for found in uses_in(&functions_in(&text)) {
-            missing.remove(found);
-        }
-    }
-    assert_eq!(missing, BTreeSet::new());
-}
-
-#[test]
-fn a_fix_repairs_the_program_with_its_planted_error() {
-    let directory = directory_of_typed_programs("typed_programs_to_repair");
+fn assert_planted_errors_are_repaired(
+    directory: &Path,
+    missing: &mut BTreeSet<(&'static str, &'static str)>,
+) {
     fs::create_dir(directory.join("repaired")).expect("the directory is creatable");
-    let mut missing = BTreeSet::from(REPAIRS_IN_EVERY_RUN);
     let mut files_with_a_new_error = BTreeSet::new();
-    for (file, planted) in planted_errors(&directory) {
+    for (file, planted) in planted_errors(directory) {
         let (_, code) = planted.split_once(": ").expect("a line and a code");
         let wrong = fs::read_to_string(directory.join(&file)).expect("a text in UTF-8");
         let twin = directory.join(file.replace("wrong/", "right/"));
@@ -247,7 +206,7 @@ fn a_fix_repairs_the_program_with_its_planted_error() {
         let mut text = wrong;
         let mut fixes = fixes_of(&directory.join(&file));
         if fixes.is_empty() && has_a_wrong_set {
-            text = formatted_copy(&directory, &repaired, &text);
+            text = formatted_copy(directory, &repaired, &text);
             fixes = fixes_of(&directory.join(&repaired));
             missing.retain(|repair| *repair != (code, "any form after `otk0 fmt`"));
         }
@@ -262,8 +221,7 @@ fn a_fix_repairs_the_program_with_its_planted_error() {
             files_with_a_new_error.insert(repaired);
         }
     }
-    assert_eq!(missing, BTreeSet::new());
-    let check = run_in(&directory, &["check", "--json", "repaired"]);
+    let check = run_in(directory, &["check", "--json", "repaired"]);
     assert_eq!(String::from_utf8_lossy(&check.stderr), "");
     for diagnostic in String::from_utf8_lossy(&check.stdout).lines() {
         assert!(
@@ -275,18 +233,77 @@ fn a_fix_repairs_the_program_with_its_planted_error() {
 }
 
 #[test]
-fn an_error_is_taken_from_a_function_whose_caller_has_an_arm_for_it() {
-    let directory = directory_of_typed_programs("typed_programs_to_match");
-    let mut taken_from_a_matched_function = 0;
-    for (file, planted) in planted_errors(&directory) {
-        if !planted.ends_with("E0401") {
-            continue;
+fn right_programs_check_clean() {
+    for directory in directories_of_typed_programs("typed_programs_to_accept") {
+        assert_output(&run_in(&directory, &["check", "right"]), 0, "", "");
+    }
+}
+
+#[test]
+fn a_planted_error_gives_exactly_its_own_diagnostic() {
+    for directory in directories_of_typed_programs("typed_programs_to_refuse") {
+        let output = run_in(&directory, &["check", "--json", "wrong"]);
+        assert_eq!(String::from_utf8_lossy(&output.stderr), "");
+        assert_eq!(output.status.code(), Some(1));
+        let lines = String::from_utf8(output.stdout).expect("diagnostics in UTF-8");
+        let mut diagnostics = diagnostics_by_file(&lines);
+        for (file, planted) in planted_errors(&directory) {
+            let found = diagnostics.remove(&file).unwrap_or_default();
+            assert_eq!(found, [planted], "{file}");
         }
-        let wrong = fs::read_to_string(directory.join(&file)).expect("a text in UTF-8");
-        let twin = directory.join(file.replace("wrong/", "right/"));
-        let right = fs::read_to_string(twin).expect("a text in UTF-8");
-        if has_an_arm_for_a_taken_error(&functions_in(&right), &functions_in(&wrong)) {
-            taken_from_a_matched_function += 1;
+        assert_eq!(diagnostics, BTreeMap::new());
+    }
+}
+
+#[test]
+fn planted_errors_are_varied() {
+    let mut missing = BTreeSet::from(CODES_IN_EVERY_RUN);
+    for directory in directories_of_typed_programs("typed_programs_to_count") {
+        for planted in planted_errors(&directory).values() {
+            missing.retain(|code| !planted.ends_with(code));
+        }
+    }
+    assert_eq!(missing, BTreeSet::new());
+}
+
+#[test]
+fn right_programs_use_effects_and_errors() {
+    let mut missing = BTreeSet::from(USES_IN_EVERY_RUN);
+    for directory in directories_of_typed_programs("typed_programs_to_read") {
+        for entry in fs::read_dir(directory.join("right")).expect("the directory is readable") {
+            let path = entry.expect("a file").path();
+            let text = fs::read_to_string(path).expect("a text in UTF-8");
+            for found in uses_in(&functions_in(&text)) {
+                missing.remove(found);
+            }
+        }
+    }
+    assert_eq!(missing, BTreeSet::new());
+}
+
+#[test]
+fn a_fix_repairs_the_program_with_its_planted_error() {
+    let mut missing = BTreeSet::from(REPAIRS_IN_EVERY_RUN);
+    for directory in directories_of_typed_programs("typed_programs_to_repair") {
+        assert_planted_errors_are_repaired(&directory, &mut missing);
+    }
+    assert_eq!(missing, BTreeSet::new());
+}
+
+#[test]
+fn an_error_is_taken_from_a_function_whose_caller_has_an_arm_for_it() {
+    let mut taken_from_a_matched_function = 0;
+    for directory in directories_of_typed_programs("typed_programs_to_match") {
+        for (file, planted) in planted_errors(&directory) {
+            if !planted.ends_with("E0401") {
+                continue;
+            }
+            let wrong = fs::read_to_string(directory.join(&file)).expect("a text in UTF-8");
+            let twin = directory.join(file.replace("wrong/", "right/"));
+            let right = fs::read_to_string(twin).expect("a text in UTF-8");
+            if has_an_arm_for_a_taken_error(&functions_in(&right), &functions_in(&wrong)) {
+                taken_from_a_matched_function += 1;
+            }
         }
     }
     assert!(taken_from_a_matched_function > 0);

@@ -1,0 +1,29 @@
+1:1 Ident Vec
+1:4 Less
+1:6 Doc /// a
+2:5 Ident i64
+2:8 Greater
+2:9 Newline
+3:1 Ident b
+3:2 Newline
+4:1 Ident Map
+4:4 Less
+4:5 Ident Str
+4:8 Comma
+5:5 Doc /// c
+6:5 Ident Vec
+6:8 Less
+6:9 Ident i64
+6:12 Greater
+6:13 Greater
+6:14 Newline
+7:1 Ident d
+7:2 Newline
+8:1 Ident a
+8:3 Less
+8:5 Doc /// e
+9:5 Ident b
+9:6 Greater
+10:1 Ident f
+10:2 Newline
+11:1 Eof

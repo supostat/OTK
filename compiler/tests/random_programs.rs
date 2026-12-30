@@ -1,10 +1,14 @@
 mod generated_programs;
+mod numbers_of_a_run;
 
 use std::collections::BTreeSet;
 use std::fs;
+use std::ops::RangeInclusive;
 use std::path::{Path, PathBuf};
 
-use generated_programs::{PROGRAMS, SEED, directory_of_programs, repository_root, run_script};
+use generated_programs::{
+    directory_of_programs, programs_of_each_seed, repository_root, run_script, seeds_of_this_run,
+};
 use otk0::formatter::formatted_text;
 use otk0::lexer::lex;
 use otk0::parser::parse;
@@ -15,6 +19,7 @@ use otk0::syntax::expression_kind::ExpressionKind;
 use otk0::syntax::syntax_tree::SyntaxTree;
 use otk0::syntax_dump::syntax_dump;
 
+const SEEDS: RangeInclusive<u32> = 1..=1;
 const MAXIMUM_WIDTH: usize = 100;
 const KINDS_OF_LISTS: [&str; 4] = [
     "call arguments",
@@ -23,8 +28,13 @@ const KINDS_OF_LISTS: [&str; 4] = [
     "vector elements",
 ];
 
-fn directory_of_random_programs(name: &str) -> PathBuf {
-    directory_of_programs("tests/random-programs.sh", name, SEED)
+fn directories_of_random_programs(name: &str) -> impl Iterator<Item = PathBuf> {
+    seeds_of_this_run(SEEDS)
+        .map(move |seed| directory_of_programs("tests/random-programs.sh", name, seed))
+}
+
+fn random_programs(name: &str) -> impl Iterator<Item = String> {
+    directories_of_random_programs(name).flat_map(|directory| texts_in(&directory, "otk"))
 }
 
 fn texts_in(directory: &Path, extension: &str) -> Vec<String> {
@@ -101,18 +111,20 @@ fn has_comment_between_items(tree: &SyntaxTree, items: &[Span]) -> bool {
 
 #[test]
 fn formatting_is_stable_and_keeps_trees_and_comments_of_random_programs() {
-    let directory = directory_of_random_programs("random_programs_to_format");
-    let path = directory.to_str().expect("a path in UTF-8");
-    let output = run_script(
-        "tests/fmt-fixed-point.sh",
-        &[env!("CARGO_BIN_EXE_otk0"), path],
-    );
-    assert_eq!(String::from_utf8_lossy(&output.stderr), "");
-    assert_eq!(
-        String::from_utf8_lossy(&output.stdout),
-        format!("{PROGRAMS} passed, 0 failed, 0 skipped\n")
-    );
-    assert_eq!(output.status.code(), Some(0));
+    let programs = programs_of_each_seed();
+    for directory in directories_of_random_programs("random_programs_to_format") {
+        let path = directory.to_str().expect("a path in UTF-8");
+        let output = run_script(
+            "tests/fmt-fixed-point.sh",
+            &[env!("CARGO_BIN_EXE_otk0"), path],
+        );
+        assert_eq!(String::from_utf8_lossy(&output.stderr), "");
+        assert_eq!(
+            String::from_utf8_lossy(&output.stdout),
+            format!("{programs} passed, 0 failed, 0 skipped\n")
+        );
+        assert_eq!(output.status.code(), Some(0));
+    }
 }
 
 #[test]
@@ -122,10 +134,7 @@ fn random_programs_hold_every_node_of_the_golden_trees() {
     for dump in texts_in(&golden_trees, "tree") {
         missing.append(&mut node_names(&dump));
     }
-    for text in texts_in(
-        &directory_of_random_programs("random_programs_to_dump"),
-        "otk",
-    ) {
+    for text in random_programs("random_programs_to_dump") {
         let (source, tree) = parsed(text);
         for name in node_names(&syntax_dump(&source, &tree)) {
             missing.remove(&name);
@@ -137,10 +146,7 @@ fn random_programs_hold_every_node_of_the_golden_trees() {
 #[test]
 fn random_programs_hold_a_comment_inside_each_kind_of_list() {
     let mut commented_lists = BTreeSet::new();
-    for text in texts_in(
-        &directory_of_random_programs("random_programs_to_parse"),
-        "otk",
-    ) {
+    for text in random_programs("random_programs_to_parse") {
         let (_, tree) = parsed(text);
         for (kind, _, items) in lists_of(&tree) {
             if has_comment_between_items(&tree, &items) {
@@ -154,10 +160,7 @@ fn random_programs_hold_a_comment_inside_each_kind_of_list() {
 #[test]
 fn formatted_random_programs_hold_each_kind_of_list_on_one_line_and_broken() {
     let mut layouts = BTreeSet::new();
-    for text in texts_in(
-        &directory_of_random_programs("random_programs_to_lay_out"),
-        "otk",
-    ) {
+    for text in random_programs("random_programs_to_lay_out") {
         let (source, tree) = parsed(text);
         let (source, tree) = parsed(formatted_text(&source, &tree));
         for (kind, body, items) in lists_of(&tree) {
@@ -189,10 +192,7 @@ fn formatted_random_programs_hold_each_kind_of_list_on_one_line_and_broken() {
 #[test]
 fn a_comment_turned_into_documentation_is_at_most_misplaced() {
     let mut misplaced = 0;
-    for text in texts_in(
-        &directory_of_random_programs("random_programs_to_document"),
-        "otk",
-    ) {
+    for text in random_programs("random_programs_to_document") {
         let (_, tree) = parsed(text.clone());
         let mut documented = text;
         for comment in tree.comments.iter().rev() {

@@ -1,14 +1,19 @@
 mod generated_programs;
+mod numbers_of_a_run;
 mod otk0_command;
 mod source_directory;
 
 use std::fs;
+use std::ops::RangeInclusive;
 use std::path::{Path, PathBuf};
 
-use generated_programs::{SEED, directory_of_programs, repository_root};
+use generated_programs::{
+    directory_of_programs, programs_of_each_seed, repository_root, seeds_of_this_run,
+};
 use otk0_command::{assert_output, run_in};
 use source_directory::directory_with;
 
+const SEEDS: RangeInclusive<u32> = 1..=1;
 const IMPORTS_IN_A_CHAIN: usize = 10_000;
 
 #[track_caller]
@@ -89,10 +94,11 @@ fn every_golden_source_is_checked_without_a_panic() {
 
 #[test]
 fn every_random_program_is_checked_without_a_panic() {
-    assert_stable_checks(
-        &directory_of_programs("tests/random-programs.sh", "random_programs_to_check", SEED),
-        100,
-    );
+    for seed in seeds_of_this_run(SEEDS) {
+        let directory =
+            directory_of_programs("tests/random-programs.sh", "random_programs_to_check", seed);
+        assert_stable_checks(&directory, programs_of_each_seed());
+    }
 }
 
 #[test]
