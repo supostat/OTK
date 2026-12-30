@@ -6,6 +6,7 @@ use crate::effects::callee_name::written_name;
 use crate::effects::declaration_facts::DeclarationFacts;
 use crate::effects::declared_effects::DeclaredEffects;
 use crate::effects::effect::Effect;
+use crate::effects::function_group::FunctionGroup;
 use crate::effects::recorded_call::RecordedCall;
 use crate::effects::set_fix::fix_of_set;
 use crate::effects::written_effect::WrittenEffect;
@@ -17,13 +18,14 @@ use crate::types::name_denotation::object_name;
 pub fn wrong_effects(
     names: &ProgramNames,
     effects: &DeclaredEffects,
+    group: &FunctionGroup<Effect>,
     parsed: &ParsedSource,
     declaration: &DeclarationFacts,
 ) -> Vec<Diagnostic> {
     let mut found = effects_of_conditions(effects, parsed, declaration);
     let unknown = unknown_effects(parsed, declaration);
     if unknown.is_empty() {
-        found.extend(missing_effects(names, effects, parsed, declaration));
+        found.extend(missing_effects(names, effects, group, parsed, declaration));
     }
     found.extend(unknown);
     found
@@ -75,6 +77,7 @@ fn unknown_effects(parsed: &ParsedSource, declaration: &DeclarationFacts) -> Vec
 fn missing_effects(
     names: &ProgramNames,
     effects: &DeclaredEffects,
+    group: &FunctionGroup<Effect>,
     parsed: &ParsedSource,
     declaration: &DeclarationFacts,
 ) -> Option<Diagnostic> {
@@ -84,7 +87,7 @@ fn missing_effects(
     }
     let mut used = effects.used_in(&declaration.body);
     used.sort_by_key(|used| start_of_name(parsed, used.call));
-    used.retain(|used| known.insert(used.effect));
+    used.retain(|used| group.uses(&used.effect) && known.insert(used.effect));
     let first = used.first()?;
     let caller = declaration.text(names);
     let callee = written_name(parsed, first.call.written_callee);

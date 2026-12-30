@@ -1,0 +1,11 @@
+import std.io
+
+pub fn is_even(size: i64) -> bool {
+    return size == 0 || is_odd(size - 1) // expect-error: E0301
+}
+
+@spec(needs: { io })
+pub fn is_odd(size: i64) -> bool {
+    io.print("odd")
+    return size != 0 && is_even(size - 1)
+}

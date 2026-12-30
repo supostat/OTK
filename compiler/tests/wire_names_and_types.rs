@@ -158,7 +158,8 @@ const ARGUMENT_WITHOUT_ITS_NAME: &str = concat!(
 const UNUSED_IMPORT: &str = concat!(
     r#"{"code":"E0703","kind":"unused_name","severity":"error","#,
     r#""file":"src/stock/item.otk","line":1,"col":15,"#,
-    r#""message":"the import `FsError` is never used"}"#,
+    r#""message":"the import `FsError` is never used","#,
+    r#""fix":{"line":1,"delete":"import std.fs.FsError"}}"#,
     "\n",
 );
 const UNKNOWN_NAME: &str = concat!(

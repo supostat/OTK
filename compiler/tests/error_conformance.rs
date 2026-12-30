@@ -33,7 +33,8 @@ fn assert_single_error(name: &str, case: &str, text: &str, expected: &str) {
     let directory = directory_with(name, &[("main.otk", text)]);
     let output = run_in(&directory, &["check", "main.otk"]);
     let diagnostics = String::from_utf8_lossy(&output.stderr);
-    let lines: Vec<&str> = diagnostics.lines().collect();
+    let mut lines = Vec::from_iter(diagnostics.lines());
+    lines.retain(|line| !line.starts_with("  fix: "));
     assert_eq!(lines.len(), 1, "{case}: {diagnostics}");
     assert!(
         lines[0].starts_with(&format!("main.otk:{expected}")),
@@ -144,6 +145,7 @@ fn the_message_about_a_needless_mark_says_how_to_read_an_option() {
             "and look at its `Option` with `match`, `is_some()` or `unwrap()`\n",
             "main.otk:10:39: error[E0404] call_cannot_fail: ",
             "`half` cannot fail: remove the `?`\n",
+            "  fix: on line 10 replace `half(text.parse_i64()?)?` with `half(text.parse_i64()?)`\n",
             "main.otk:11:19: error[E0404] call_cannot_fail: ",
             "`place_of` cannot fail: remove the `try` ",
             "and look at its `Option` with `match`, `is_some()` or `unwrap()`\n",
@@ -259,6 +261,7 @@ fn a_needless_mark_waits_until_the_called_functions_are_right() {
         concat!(
             "main.otk:2:12: error[E0209] type_mismatch: expected `i64`, found `Str`\n",
             "main.otk:18:22: error[E0404] call_cannot_fail: `half` cannot fail: remove the `?`\n",
+            "  fix: on line 18 replace `half(size)?` with `half(size)`\n",
         ),
     );
 }
@@ -392,6 +395,7 @@ fn a_call_into_a_module_that_does_not_parse_says_nothing_about_its_mark() {
         ],
         concat!(
             "main.otk:20:19: error[E0404] call_cannot_fail: `half` cannot fail: remove the `?`\n",
+            "  fix: on line 20 replace `half(1)?` with `half(1)`\n",
             "shapes.otk:1:14: error[E0101] unexpected_token: expected a parameter name, found `{`\n",
         ),
     );
@@ -428,6 +432,7 @@ fn a_call_into_a_module_that_is_checked_later_is_checked_like_any_other() {
             "or look at it with `match try shapes.size_of(...)`\n",
             "main.otk:8:26: error[E0404] call_cannot_fail: ",
             "`shapes.half` cannot fail: remove the `?`\n",
+            "  fix: on line 8 replace `shapes.half(1)?` with `shapes.half(1)`\n",
             "shapes.otk:18:12: error[E0209] type_mismatch: expected `i64`, found `Str`\n",
         ),
     );
@@ -618,12 +623,15 @@ fn the_message_about_an_unused_error_says_who_passes_it_on() {
         concat!(
             "main.otk:13:16: error[E0403] unused_error: ",
             "`alone` never fails with `SizeError`: remove it from `fails`\n",
+            "  fix: on line 13 replace `{ SizeError, Str }` with `{ Str }`\n",
             "main.otk:22:16: error[E0403] unused_error: ",
             "`repeated` only passes `SizeError` to itself, and nothing raises it: ",
             "remove it from `fails`\n",
+            "  fix: delete line 22 `@spec(fails: { SizeError })`\n",
             "main.otk:27:16: error[E0403] unused_error: ",
             "`first`, `second`, `third` only pass `SizeError` to each other, ",
             "and nothing raises it: remove it from `fails` of each\n",
+            "  fix: on line 27 replace `{ SizeError, Str }` with `{ Str }`\n",
         ),
     );
 }
@@ -647,6 +655,7 @@ fn functions_that_call_each_other_without_propagation_are_judged_one_by_one() {
         concat!(
             "main.otk:9:16: error[E0403] unused_error: ",
             "`second` never fails with `Str`: remove it from `fails`\n",
+            "  fix: delete line 9 `@spec(fails: { Str })`\n",
         ),
     );
 }
@@ -669,12 +678,14 @@ fn an_error_written_twice_is_reported_at_each_further_place_that_is_needed() {
         concat!(
             "main.otk:13:27: error[E0403] unused_error: ",
             "`SizeError` is written twice in `fails`: remove this one\n",
+            "  fix: on line 13 replace `{ SizeError, SizeError, Str, Str, SizeError }` with `{ SizeError, Str }`\n",
             "main.otk:13:38: error[E0403] unused_error: ",
             "`total` never fails with `Str`: remove it from `fails`\n",
             "main.otk:13:48: error[E0403] unused_error: ",
             "`SizeError` is written twice in `fails`: remove this one\n",
             "main.otk:18:16: error[E0403] unused_error: ",
             "a test has no `fails`: an error that `?` propagates fails it\n",
+            "  fix: delete line 18 `@spec(fails: { SizeError, SizeError })`\n",
         ),
     );
 }
@@ -721,6 +732,7 @@ fn an_unused_error_waits_until_the_called_functions_of_all_modules_are_right() {
         concat!(
             "main.otk:15:16: error[E0403] unused_error: ",
             "`third` never fails with `SizeError`: remove it from `fails`\n",
+            "  fix: delete line 15 `@spec(fails: { SizeError })`\n",
             "shapes.otk:7:9: error[E0401] error_not_declared: ",
             "`broken` fails with `SizeError` ",
             "but `SizeError` is not listed in `fails` of its @spec\n",
@@ -749,10 +761,13 @@ fn unused_errors_do_not_wait_for_each_other_and_wait_for_needless_marks() {
         concat!(
             "main.otk:13:16: error[E0403] unused_error: ",
             "`first` never fails with `SizeError`: remove it from `fails`\n",
+            "  fix: delete line 13 `@spec(fails: { SizeError })`\n",
             "main.otk:18:27: error[E0403] unused_error: ",
             "`second` never fails with `Str`: remove it from `fails`\n",
+            "  fix: on line 18 replace `{ SizeError, Str }` with `{ SizeError }`\n",
             "main.otk:25:22: error[E0404] call_cannot_fail: ",
             "`text.len` cannot fail: remove the `?`\n",
+            "  fix: on line 25 replace `text.len()?` with `text.len()`\n",
         ),
     );
 }
@@ -1096,5 +1111,77 @@ fn a_needless_mark_beside_a_wrong_arm_waits() {
         "one cause",
         &text,
         "22:16: error[E0209]",
+    );
+}
+
+#[test]
+fn a_function_is_not_asked_for_an_error_that_its_group_only_passes_around() {
+    assert_check(
+        "errors_that_groups_pass_around",
+        concat!(
+            "pub fn first(size: i64) -> i64 {\n    return second(size - 1)?\n}\n\n",
+            "@spec(fails: { Str, i64 })\n",
+            "pub fn second(size: i64) -> i64 {\n    return third(size - 1)?\n}\n\n",
+            "@spec(fails: { Str })\n",
+            "pub fn third(size: i64) -> i64 {\n",
+            "    return if size == 0 { 0 } else { first(size - 1) }\n}\n",
+        ),
+        concat!(
+            "main.otk:5:16: error[E0403] unused_error: ",
+            "`second`, `third` only pass `Str` to each other, ",
+            "and nothing raises it: remove it from `fails` of each\n",
+            "  fix: on line 5 replace `{ Str, i64 }` with `{ i64 }`\n",
+            "main.otk:5:21: error[E0403] unused_error: ",
+            "`second` never fails with `i64`: remove it from `fails`\n",
+        ),
+    );
+}
+
+#[test]
+fn a_function_is_asked_for_an_error_that_its_group_raises_or_that_comes_from_outside() {
+    assert_check(
+        "errors_that_groups_raise",
+        concat!(
+            "pub fn first(size: i64) -> i64 {\n    return second(size - 1)?\n}\n\n",
+            "@spec(fails: { Str, i64 })\n",
+            "pub fn second(size: i64) -> i64 {\n",
+            "    if size == 0 {\n        fail \"none\"\n    }\n",
+            "    return first(size - 1)\n}\n\n",
+            "pub fn outside(size: i64) -> i64 {\n    return second(size)?\n}\n",
+        ),
+        concat!(
+            "main.otk:2:28: error[E0401] error_not_declared: ",
+            "`first` propagates `Str` from `second` ",
+            "but `Str` is not listed in `fails` of its @spec\n",
+            "  fix: before line 1 insert `@spec(fails: { Str })`\n",
+            "main.otk:14:24: error[E0401] error_not_declared: ",
+            "`outside` propagates `Str` from `second` ",
+            "but `Str` is not listed in `fails` of its @spec; `fails` also lacks `i64`\n",
+            "  fix: before line 13 insert `@spec(fails: { Str, i64 })`\n",
+        ),
+    );
+}
+
+#[test]
+fn a_group_of_errors_ends_at_a_try() {
+    assert_check(
+        "groups_that_a_try_ends",
+        concat!(
+            "@spec(fails: { Str })\n",
+            "pub fn first(size: i64) -> i64 {\n",
+            "    if size == 0 {\n        fail \"none\"\n    }\n",
+            "    return second(size - 1)?\n}\n\n",
+            "@spec(fails: { Str })\n",
+            "pub fn second(size: i64) -> i64 {\n",
+            "    return match try first(size) {\n",
+            "        Ok(found) => found,\n",
+            "        Err(_: Str) => 0,\n",
+            "    }\n}\n",
+        ),
+        concat!(
+            "main.otk:9:16: error[E0403] unused_error: ",
+            "`second` never fails with `Str`: remove it from `fails`\n",
+            "  fix: delete line 9 `@spec(fails: { Str })`\n",
+        ),
     );
 }

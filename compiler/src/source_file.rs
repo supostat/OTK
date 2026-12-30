@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use crate::diagnostic::Diagnostic;
 use crate::diagnostic_code::DiagnosticCode;
 use crate::position::Position;
@@ -53,6 +55,14 @@ impl SourceFile {
 
     pub fn text_of(&self, span: Span) -> &str {
         &self.text[span.start..span.end]
+    }
+
+    pub fn texts_of(&self, spans: &[Span]) -> BTreeSet<&str> {
+        let mut texts = BTreeSet::new();
+        for span in spans {
+            texts.insert(self.text_of(*span));
+        }
+        texts
     }
 
     pub fn text_without_trailing_blanks(&self, span: Span) -> &str {

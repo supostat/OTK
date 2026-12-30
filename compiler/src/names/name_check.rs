@@ -3,6 +3,7 @@ use std::mem;
 
 use crate::diagnostic::Diagnostic;
 use crate::diagnostic_code::DiagnosticCode;
+use crate::fix::Fix;
 use crate::modules::import_path::ImportPath;
 use crate::modules::module_id::ModuleId;
 use crate::modules::module_name::ModuleName;
@@ -99,15 +100,20 @@ impl NameCheck {
     }
 
     fn unused_imports(&self, names: &ProgramNames, parsed: &ParsedSource) -> Vec<Diagnostic> {
+        let imports = &names.module(self.module).imports;
         let mut unused = Vec::new();
-        for (name, import) in &names.module(self.module).imports {
-            if !import.is_unknown() && !self.used_imports.contains(name) {
-                unused.push(Diagnostic::at(
+        for import in &parsed.tree.imports {
+            let path = ImportPath::of(&parsed.source, import);
+            let name = path.last();
+            if !imports[name].is_unknown() && !self.used_imports.contains(name) {
+                let mut diagnostic = Diagnostic::at(
                     &parsed.source,
                     DiagnosticCode::UnusedName,
-                    import.offset,
+                    path.start_of_last,
                     format!("the import `{name}` is never used"),
-                ));
+                );
+                diagnostic.fix = Fix::of_whole_line(&parsed.source, import.span);
+                unused.push(diagnostic);
             }
         }
         unused

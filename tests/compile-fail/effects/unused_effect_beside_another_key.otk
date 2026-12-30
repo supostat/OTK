@@ -1,0 +1,7 @@
+@spec(
+    needs: { time }, // expect-error: E0303
+    requires: { size > 0 },
+)
+pub fn double(size: i64) -> i64 {
+    return size * 2
+}

@@ -208,14 +208,17 @@ fn the_message_about_an_unused_effect_says_who_passes_it_on() {
         concat!(
             "main.otk:3:16: error[E0303] unused_effect: ",
             "`alone` never uses `fs`: remove it from `needs`\n",
+            "  fix: on line 3 replace `{ fs, io, time }` with `{ io, time }`\n",
             "main.otk:3:24: error[E0303] unused_effect: ",
             "`alone` never uses `time`: remove it from `needs`\n",
             "main.otk:8:16: error[E0303] unused_effect: ",
             "`repeated` needs `io` only to call itself, and nothing uses it: ",
             "remove it from `needs`\n",
+            "  fix: delete line 8 `@spec(needs: { io })`\n",
             "main.otk:13:20: error[E0303] unused_effect: ",
             "`first`, `second`, `third` need `rand` only to call each other, ",
             "and nothing uses it: remove it from `needs` of each\n",
+            "  fix: on line 13 replace `{ io, rand }` with `{ io }`\n",
         ),
     );
 }
@@ -240,6 +243,7 @@ fn functions_that_call_each_other_share_their_effects_whatever_their_marks_are()
             "main.otk:2:14: error[E0303] unused_effect: ",
             "`first`, `second` need `io` only to call each other, ",
             "and nothing uses it: remove it from `needs` of each\n",
+            "  fix: delete line 2 `    needs: { io },`\n",
         ),
     );
 }
@@ -256,6 +260,7 @@ fn an_effect_written_twice_is_reported_at_each_further_place_that_is_needed() {
         concat!(
             "main.otk:3:20: error[E0303] unused_effect: ",
             "`io` is written twice in `needs`: remove this one\n",
+            "  fix: on line 3 replace `{ io, io, net, net, io, time, time }` with `{ io, net, time }`\n",
             "main.otk:3:24: error[E0303] unused_effect: ",
             "no function needs `net` yet: remove it from `needs`\n",
             "main.otk:3:34: error[E0303] unused_effect: ",
@@ -304,6 +309,7 @@ fn an_unused_effect_waits_until_the_called_functions_of_all_modules_are_right() 
         concat!(
             "main.otk:15:16: error[E0303] unused_effect: ",
             "`third` never uses `fs`: remove it from `needs`\n",
+            "  fix: delete line 15 `@spec(needs: { fs })`\n",
             "shapes.otk:4:15: error[E0301] effect_not_declared: ",
             "`is_present` calls `fs.exists` but `fs` is not listed in `needs` of its @spec\n",
             "  fix: before line 3 insert `@spec(needs: { fs })`\n",
@@ -327,12 +333,15 @@ fn unused_names_do_not_wait_for_each_other_and_wait_for_needless_marks() {
         concat!(
             "main.otk:2:14: error[E0303] unused_effect: ",
             "`first` never uses `fs`: remove it from `needs`\n",
+            "  fix: delete line 2 `    needs: { fs },`\n",
             "main.otk:3:14: error[E0403] unused_error: ",
             "`first` never fails with `Str`: remove it from `fails`\n",
             "main.otk:10:18: error[E0303] unused_effect: ",
             "`second` never uses `io`: remove it from `needs`\n",
+            "  fix: on line 10 replace `{ fs, io }` with `{ fs }`\n",
             "main.otk:19:22: error[E0404] call_cannot_fail: ",
             "`text.len` cannot fail: remove the `?`\n",
+            "  fix: on line 19 replace `text.len()?` with `text.len()`\n",
         ),
     );
 }
@@ -357,8 +366,9 @@ fn a_long_chain_of_calls_with_an_effect_is_checked() {
             concat!(
                 "main.otk:{}:20: error[E0303] unused_effect: ",
                 "`link_{}` never uses `time`: remove it from `needs`\n",
+                "  fix: on line {} replace `{{ io, time }}` with `{{ io }}`\n",
             ),
-            last_specification, LINKS_IN_A_CHAIN
+            last_specification, LINKS_IN_A_CHAIN, last_specification
         ),
     );
 }
@@ -396,6 +406,66 @@ fn a_call_with_an_effect_in_a_condition_says_nothing_about_its_errors() {
             "  fix: before line 18 insert `    needs: { fs },`\n",
             "main.otk:26:12: error[E0402] error_not_handled: `load` can fail with `FsError`: ",
             "pass the error on with `load(...)?` or look at it with `match try load(...)`\n",
+        ),
+    );
+}
+
+#[test]
+fn a_function_is_not_asked_for_an_effect_that_its_group_only_passes_around() {
+    assert_check(
+        "effects_that_groups_pass_around",
+        concat!(
+            "import std.io\n\n",
+            "pub fn first(size: i64) -> i64 {\n    return second(size - 1)\n}\n\n",
+            "@spec(needs: { fs, time })\n",
+            "pub fn second(size: i64) -> i64 {\n    return third(size - 1)\n}\n\n",
+            "@spec(needs: { fs })\n",
+            "pub fn third(size: i64) -> i64 {\n",
+            "    return if size == 0 { 0 } else { first(size - 1) }\n}\n\n",
+            "@spec(needs: { rand })\n",
+            "pub fn fourth(size: i64) -> i64 {\n",
+            "    return if size == 0 { 0 } else { fifth(fourth(size - 1)) }\n}\n\n",
+            "pub fn fifth(size: i64) -> i64 {\n",
+            "    return if size == 0 { 0 } else { fourth(size - 1) }\n}\n",
+        ),
+        concat!(
+            "main.otk:7:16: error[E0303] unused_effect: ",
+            "`second`, `third` need `fs` only to call each other, ",
+            "and nothing uses it: remove it from `needs` of each\n",
+            "  fix: on line 7 replace `{ fs, time }` with `{ time }`\n",
+            "main.otk:7:20: error[E0303] unused_effect: ",
+            "`second` never uses `time`: remove it from `needs`\n",
+            "main.otk:17:16: error[E0303] unused_effect: ",
+            "`fourth` needs `rand` only to call itself, and nothing uses it: ",
+            "remove it from `needs`\n",
+            "  fix: delete line 17 `@spec(needs: { rand })`\n",
+        ),
+    );
+}
+
+#[test]
+fn a_function_is_asked_for_an_effect_that_its_group_uses_or_that_comes_from_outside() {
+    assert_check(
+        "effects_that_groups_use",
+        concat!(
+            "import std.io\n\n",
+            "pub fn first(size: i64) -> i64 {\n    return second(size - 1)\n}\n\n",
+            "@spec(needs: { fs, io })\n",
+            "pub fn second(size: i64) -> i64 {\n    return third(size - 1)\n}\n\n",
+            "@spec(needs: { fs, io })\n",
+            "pub fn third(size: i64) -> i64 {\n",
+            "    io.print(\"third\")\n",
+            "    return if size == 0 { 0 } else { first(size - 1) }\n}\n\n",
+            "pub fn outside(size: i64) -> i64 {\n    return third(size)\n}\n",
+        ),
+        concat!(
+            "main.otk:4:12: error[E0301] effect_not_declared: ",
+            "`first` calls `second` but `io` is not listed in `needs` of its @spec\n",
+            "  fix: before line 3 insert `@spec(needs: { io })`\n",
+            "main.otk:19:12: error[E0301] effect_not_declared: ",
+            "`outside` calls `third` but `fs` is not listed in `needs` of its @spec; ",
+            "`needs` also lacks `io`\n",
+            "  fix: before line 18 insert `@spec(needs: { fs, io })`\n",
         ),
     );
 }

@@ -65,7 +65,9 @@ fn unused_names_do_not_hide_each_other() {
     let expected = format!(
         concat!(
             "main.otk:1:12: error[E0703] unused_name: the import `fs` is never used\n",
+            "  fix: delete line 1 `import std.fs`\n",
             "main.otk:2:12: error[E0703] unused_name: the import `io` is never used\n",
+            "  fix: delete line 2 `import std.io`\n",
             "main.otk:4:10: error[E0703] unused_name: the parameter `a` {0}\n",
             "main.otk:5:9: error[E0703] unused_name: the variable `b` {0}\n",
         ),
@@ -92,6 +94,7 @@ fn an_error_in_one_module_does_not_hide_unused_imports_of_another() {
     );
     let expected = concat!(
         "./main.otk:1:12: error[E0703] unused_name: the import `fs` is never used\n",
+        "  fix: delete line 1 `import std.fs`\n",
         "./other.otk:4:12: error[E0205] unknown_name: there is no name `a` here\n",
     );
     assert_output(&run_in(&directory, &["check", "."]), 1, "", expected);

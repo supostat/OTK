@@ -22,9 +22,12 @@ pub fn check_facts(
     reports: &mut [ModuleReport],
 ) {
     let effects = DeclaredEffects::of(graph, facts);
-    for declaration in facts {
+    let by_effects = groups_by_effects(&effects, facts);
+    let by_errors = groups_by_errors(types, facts);
+    for (node, declaration) in facts.iter().enumerate() {
         add_errors_in(graph, reports, declaration, |parsed| {
-            let mut errors = wrong_effects(names, &effects, parsed, declaration);
+            let group = by_effects.with(node);
+            let mut errors = wrong_effects(names, &effects, group, parsed, declaration);
             errors.extend(wrong_marks(
                 names,
                 types,
@@ -36,6 +39,7 @@ pub fn check_facts(
                 names,
                 types,
                 &effects,
+                by_errors.with(node),
                 parsed,
                 declaration,
             ));
@@ -57,24 +61,19 @@ pub fn check_facts(
         }
     }
     let is_doubtful = doubtful_declarations(types, facts, reports);
-    for group in groups_by_effects(&effects, facts) {
-        for node in &group.members {
-            let declaration = &facts[*node];
-            if !is_doubtful[*node] {
-                add_errors_in(graph, reports, declaration, |parsed| {
-                    unused_effects(names, parsed, declaration, &group)
-                });
-            }
-        }
-    }
-    for group in groups_by_errors(facts) {
-        for node in &group.members {
-            let declaration = &facts[*node];
-            if !is_doubtful[*node] {
-                add_errors_in(graph, reports, declaration, |parsed| {
-                    unused_errors(names, types, parsed, declaration, &group)
-                });
-            }
+    for (node, declaration) in facts.iter().enumerate() {
+        if !is_doubtful[node] {
+            add_errors_in(graph, reports, declaration, |parsed| {
+                let mut errors = unused_effects(names, parsed, declaration, by_effects.with(node));
+                errors.extend(unused_errors(
+                    names,
+                    types,
+                    parsed,
+                    declaration,
+                    by_errors.with(node),
+                ));
+                errors
+            });
         }
     }
 }

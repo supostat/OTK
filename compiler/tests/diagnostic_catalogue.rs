@@ -48,6 +48,13 @@ fn specification_fix() -> Option<Fix> {
     })
 }
 
+fn key_deletion() -> Option<Fix> {
+    Some(Fix::Delete {
+        line: 4,
+        delete: String::from("    needs: { net }, // \"net\""),
+    })
+}
+
 #[test]
 fn codes_and_kinds_are_permanent() {
     let mut catalogue = Vec::new();
@@ -158,6 +165,17 @@ fn json_of_a_new_line_names_the_line_after_it() {
 }
 
 #[test]
+fn json_of_a_deleted_line_holds_the_whole_line() {
+    let json = diagnostic("no `net`", key_deletion()).to_json();
+    assert!(
+        json.ends_with(
+            r#","message":"no `net`","fix":{"line":4,"delete":"    needs: { net }, // \"net\""}}"#
+        ),
+        "{json}"
+    );
+}
+
+#[test]
 fn json_without_a_fix_has_no_fix_field() {
     assert_eq!(
         diagnostic("unexpected `#`", None).to_json(),
@@ -203,6 +221,17 @@ fn text_form_shows_a_new_line_with_the_line_after_it() {
         concat!(
             "src/main.otk:3:14: error[E0001] unexpected_character: no `fs`\n",
             "  fix: before line 4 insert `@spec(needs: { fs })`"
+        )
+    );
+}
+
+#[test]
+fn text_form_shows_a_deleted_line_with_its_indentation() {
+    assert_eq!(
+        diagnostic("no `net`", key_deletion()).to_text(),
+        concat!(
+            "src/main.otk:3:14: error[E0001] unexpected_character: no `net`\n",
+            "  fix: delete line 4 `    needs: { net }, // \"net\"`"
         )
     );
 }

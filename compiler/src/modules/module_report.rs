@@ -1,12 +1,14 @@
 use std::collections::BTreeSet;
 
 use crate::diagnostic::Diagnostic;
+use crate::fix::Fix;
 use crate::modules::unused_locals::UnusedLocals;
 
 #[derive(Default)]
 pub struct ModuleReport {
     errors: Vec<Diagnostic>,
     declarations_with_errors: BTreeSet<usize>,
+    declarations_with_a_deleted_line: BTreeSet<usize>,
     lines_with_fixes: BTreeSet<usize>,
     unused_locals: Vec<UnusedLocals>,
     unused_names_of_module: Vec<Diagnostic>,
@@ -36,12 +38,21 @@ impl ModuleReport {
     ) {
         for error in &mut errors {
             if let Some(fix) = &error.fix
-                && !self.lines_with_fixes.insert(fix.line())
+                && !self.has_a_place_for(declaration, fix)
             {
                 error.fix = None;
             }
         }
         self.add_errors_in(declaration, errors);
+    }
+
+    fn has_a_place_for(&mut self, declaration: usize, fix: &Fix) -> bool {
+        if matches!(fix, Fix::Delete { .. })
+            && !self.declarations_with_a_deleted_line.insert(declaration)
+        {
+            return false;
+        }
+        self.lines_with_fixes.insert(fix.line())
     }
 
     pub fn add_unused_locals(&mut self, declaration: usize, diagnostics: Vec<Diagnostic>) {

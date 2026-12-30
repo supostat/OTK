@@ -15,6 +15,10 @@ pub struct RecordedCall {
 }
 
 impl RecordedCall {
+    pub fn is_tried(&self) -> bool {
+        self.mark.is_some_and(|mark| mark.kind == MarkKind::Try)
+    }
+
     pub fn propagation(&self) -> Option<CallMark> {
         self.mark
             .filter(|mark| mark.kind == MarkKind::Propagation && !self.is_under_a_misplaced_mark)

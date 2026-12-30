@@ -13,9 +13,24 @@ pub enum Fix {
         replace: String,
         with: String,
     },
+    Delete {
+        line: usize,
+        delete: String,
+    },
 }
 
 impl Fix {
+    pub fn of_whole_line(source: &SourceFile, deleted: Span) -> Option<Fix> {
+        if source.text_of(deleted).contains('\n') {
+            return None;
+        }
+        let line = source.line_of(deleted.start);
+        Some(Fix::Delete {
+            line,
+            delete: String::from(source.line_text(line)),
+        })
+    }
+
     pub fn of_single_occurrence(
         source: &SourceFile,
         corrected: Span,
@@ -42,7 +57,9 @@ impl Fix {
 
     pub fn line(&self) -> usize {
         match self {
-            Fix::Insert { line, .. } | Fix::Replace { line, .. } => *line,
+            Fix::Insert { line, .. } | Fix::Replace { line, .. } | Fix::Delete { line, .. } => {
+                *line
+            }
         }
     }
 
@@ -60,6 +77,9 @@ impl Fix {
                 json_text(replace),
                 json_text(with)
             ),
+            Fix::Delete { line, delete } => {
+                format!("{{\"line\":{line},\"delete\":{}}}", json_text(delete))
+            }
         }
     }
 
@@ -74,6 +94,7 @@ impl Fix {
                 let with = with.replace('\n', "\\n");
                 format!("on line {line} replace `{replace}` with `{with}`")
             }
+            Fix::Delete { line, delete } => format!("delete line {line} `{delete}`"),
         }
     }
 }

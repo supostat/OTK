@@ -13,6 +13,7 @@ pub fn with_fixes_applied(text: &str, fixes: &[Fix]) -> String {
     for fix in from_the_last_line {
         match fix {
             Fix::Insert { line, insert } => lines.insert(line - 1, insert),
+            Fix::Delete { line, delete } => assert_eq!(lines.remove(line - 1), delete),
             Fix::Replace {
                 line,
                 replace,

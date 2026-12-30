@@ -166,7 +166,8 @@ const TRY_ON_A_CALL_THAT_CANNOT_FAIL: &str = concat!(
 const UNUSED_EFFECT: &str = concat!(
     r#"{"code":"E0303","kind":"unused_effect","severity":"error","#,
     r#""file":"src/notes/note.otk","line":32,"col":16,"#,
-    r#""message":"`text_of` never uses `io`: remove it from `needs`"}"#,
+    r#""message":"`text_of` never uses `io`: remove it from `needs`","#,
+    r#""fix":{"line":32,"delete":"@spec(needs: { io })"}}"#,
     "\n",
 );
 const TRY_BEFORE_A_NAME: &str = concat!(
@@ -178,7 +179,8 @@ const TRY_BEFORE_A_NAME: &str = concat!(
 const UNUSED_ERROR: &str = concat!(
     r#"{"code":"E0403","kind":"unused_error","severity":"error","#,
     r#""file":"src/notes/shelf.otk","line":29,"col":23,"#,
-    r#""message":"`remove_note` never fails with `NoteError`: remove it from `fails`"}"#,
+    r#""message":"`remove_note` never fails with `NoteError`: remove it from `fails`","#,
+    r#""fix":{"line":29,"replace":"{ FsError, NoteError }","with":"{ FsError }"}}"#,
     "\n",
 );
 const SORTED_DIAGNOSTICS: [&str; 5] = [

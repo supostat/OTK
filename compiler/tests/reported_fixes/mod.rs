@@ -18,6 +18,9 @@ fn fix_in(json: &str) -> Fix {
     if let Some(insert) = text_at(json, "insert") {
         return Fix::Insert { line, insert };
     }
+    if let Some(delete) = text_at(json, "delete") {
+        return Fix::Delete { line, delete };
+    }
     Fix::Replace {
         line,
         replace: text_at(json, "replace").expect("the replaced text"),

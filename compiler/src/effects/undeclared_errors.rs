@@ -6,6 +6,7 @@ use crate::effects::body_facts::BodyFacts;
 use crate::effects::callee_name::written_name;
 use crate::effects::declaration_facts::DeclarationFacts;
 use crate::effects::declared_effects::DeclaredEffects;
+use crate::effects::function_group::FunctionGroup;
 use crate::effects::import_fix::fix_of_import;
 use crate::effects::plain_name::PlainName;
 use crate::effects::raised_error::RaisedError;
@@ -23,14 +24,20 @@ pub fn undeclared_errors(
     names: &ProgramNames,
     types: &ProgramTypes,
     effects: &DeclaredEffects,
+    group: &FunctionGroup<CheckedTypeId>,
     parsed: &ParsedSource,
     declaration: &DeclarationFacts,
 ) -> Vec<Diagnostic> {
     let mut found = errors_of_conditions(effects, parsed, &declaration.body);
     match declaration.id {
-        Some(function) => {
-            found.extend(missing_errors(names, types, parsed, declaration, function));
-        }
+        Some(function) => found.extend(missing_errors(
+            names,
+            types,
+            group,
+            parsed,
+            declaration,
+            function,
+        )),
         None => found.extend(failures_of_a_test(parsed, &declaration.body)),
     }
     found
@@ -87,6 +94,7 @@ fn failures_of_a_test(parsed: &ParsedSource, body: &BodyFacts) -> Vec<Diagnostic
 fn missing_errors(
     names: &ProgramNames,
     types: &ProgramTypes,
+    group: &FunctionGroup<CheckedTypeId>,
     parsed: &ParsedSource,
     declaration: &DeclarationFacts,
     function: DeclarationId,
@@ -98,7 +106,10 @@ fn missing_errors(
     let mut known: BTreeSet<CheckedTypeId> = declared.iter().copied().collect();
     let mut missing = Vec::new();
     for raised in declaration.body.raised_errors() {
-        if !types.holds_invalid_type(raised.error) && known.insert(raised.error) {
+        if group.uses(&raised.error)
+            && !types.holds_invalid_type(raised.error)
+            && known.insert(raised.error)
+        {
             missing.push(raised);
         }
     }
@@ -161,10 +172,8 @@ fn add_fix(
         diagnostic.fix = fix_of_import(parsed, path);
         return;
     }
-    let mut errors = BTreeSet::new();
-    for name in parsed.tree.declarations[declaration].kind.error_names() {
-        errors.insert(parsed.source.text_of(*name));
-    }
+    let declared = parsed.tree.declarations[declaration].kind.error_names();
+    let mut errors = parsed.source.texts_of(declared);
     for plain_name in missing {
         errors.insert(&plain_name.name);
     }

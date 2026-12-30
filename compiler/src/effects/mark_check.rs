@@ -4,10 +4,14 @@ use crate::effects::body_facts::BodyFacts;
 use crate::effects::call_mark::CallMark;
 use crate::effects::callee_name::written_name;
 use crate::effects::declared_effects::DeclaredEffects;
+use crate::effects::mark_kind::MarkKind;
 use crate::effects::misplaced_mark::MisplacedMark;
 use crate::effects::recorded_call::RecordedCall;
+use crate::fix::Fix;
 use crate::names::program_names::ProgramNames;
 use crate::parsed_source::ParsedSource;
+use crate::source_file::BLANKS;
+use crate::span::Span;
 use crate::types::checked_type::CheckedType;
 use crate::types::name_denotation::object_name;
 use crate::types::program_types::ProgramTypes;
@@ -54,15 +58,47 @@ pub fn needless_marks(
         if let Some(mark) = call.mark
             && call.fails.is_empty()
         {
-            errors.push(Diagnostic::at(
+            let gives_an_option = is_option(types, call);
+            let mut diagnostic = Diagnostic::at(
                 &parsed.source,
                 DiagnosticCode::CallCannotFail,
                 mark.offset,
-                needless_message(types, parsed, call, mark),
-            ));
+                needless_message(parsed, call, mark, gives_an_option),
+            );
+            if mark.kind == MarkKind::Propagation && !gives_an_option {
+                diagnostic.fix = fix_of_needless_propagation(parsed, call, mark);
+            }
+            errors.push(diagnostic);
         }
     }
     errors
+}
+
+fn fix_of_needless_propagation(
+    parsed: &ParsedSource,
+    call: &RecordedCall,
+    mark: CallMark,
+) -> Option<Fix> {
+    let source = &parsed.source;
+    let start_of_call = parsed.tree.expression(call.written_callee).span.start;
+    let text_of_line = source.line_before(mark.offset).trim_start_matches(BLANKS);
+    let start = start_of_call.max(mark.offset - text_of_line.len());
+    let marked = Span {
+        start,
+        end: mark.offset + mark.kind.text().len(),
+    };
+    let without_mark = source.text_without_trailing_blanks(Span {
+        start,
+        end: mark.offset,
+    });
+    Fix::of_single_occurrence(source, marked, without_mark)
+}
+
+fn is_option(types: &ProgramTypes, call: &RecordedCall) -> bool {
+    matches!(
+        types.declared.arena.checked_type(call.result),
+        CheckedType::Option(_)
+    )
 }
 
 fn misplaced_message(parsed: &ParsedSource, misplaced: &MisplacedMark) -> String {
@@ -100,17 +136,16 @@ fn bare_call_message(
 }
 
 fn needless_message(
-    types: &ProgramTypes,
     parsed: &ParsedSource,
     call: &RecordedCall,
     mark: CallMark,
+    gives_an_option: bool,
 ) -> String {
     let name = written_name(parsed, call.written_callee);
     let removal = format!("`{name}` cannot fail: remove the `{}`", mark.kind.text());
-    match types.declared.arena.checked_type(call.result) {
-        CheckedType::Option(_) => {
-            format!("{removal} and look at its `Option` with `match`, `is_some()` or `unwrap()`")
-        }
-        _ => removal,
+    if gives_an_option {
+        format!("{removal} and look at its `Option` with `match`, `is_some()` or `unwrap()`")
+    } else {
+        removal
     }
 }

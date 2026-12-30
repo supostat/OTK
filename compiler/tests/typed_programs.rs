@@ -120,6 +120,7 @@ fn form_of(fix: &Fix) -> &'static str {
         Fix::Insert { insert, .. } if insert.starts_with("@spec(") => "a new block",
         Fix::Insert { .. } => "a new key",
         Fix::Replace { .. } => "a longer set",
+        Fix::Delete { .. } => "a deleted line",
     }
 }
 

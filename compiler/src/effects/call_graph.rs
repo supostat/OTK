@@ -8,8 +8,8 @@ pub fn called_declarations(facts: &[DeclarationFacts]) -> Vec<Vec<usize>> {
     declarations_called_by(facts, |_| true)
 }
 
-pub fn declarations_with_propagated_errors(facts: &[DeclarationFacts]) -> Vec<Vec<usize>> {
-    declarations_called_by(facts, |call| call.propagation().is_some())
+pub fn declarations_called_without_try(facts: &[DeclarationFacts]) -> Vec<Vec<usize>> {
+    declarations_called_by(facts, |call| !call.is_tried())
 }
 
 fn declarations_called_by(

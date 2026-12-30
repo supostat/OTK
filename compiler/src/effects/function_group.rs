@@ -1,6 +1,5 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
-use crate::connected_groups::connected_groups;
 use crate::effects::declaration_facts::DeclarationFacts;
 use crate::effects::name_use::NameUse;
 use crate::names::declaration_id::DeclarationId;
@@ -8,40 +7,43 @@ use crate::names::program_names::ProgramNames;
 use crate::types::callee::Callee;
 
 pub struct FunctionGroup<Name> {
-    pub members: Vec<usize>,
-    pub functions: BTreeSet<DeclarationId>,
-    pub passes_names_to_itself: bool,
+    functions: BTreeSet<DeclarationId>,
     used: BTreeSet<Name>,
+    declared_by: BTreeMap<Name, BTreeSet<DeclarationId>>,
+    passed_by: BTreeMap<Name, BTreeSet<DeclarationId>>,
 }
 
 impl<Name: Ord> FunctionGroup<Name> {
-    pub fn all_in(
+    pub fn of(
+        members: &[usize],
         facts: &[DeclarationFacts],
-        called: &[Vec<usize>],
+        names_declared_by: impl Fn(DeclarationId) -> Vec<Name>,
         uses_in: impl Fn(&DeclarationFacts) -> Vec<NameUse<Name>>,
-    ) -> Vec<FunctionGroup<Name>> {
-        let mut groups = Vec::new();
-        for members in connected_groups(called) {
-            let mut group = FunctionGroup {
-                functions: members.iter().filter_map(|node| facts[*node].id).collect(),
-                passes_names_to_itself: false,
-                used: BTreeSet::new(),
-                members,
-            };
-            for node in group.members.clone() {
-                for found in uses_in(&facts[node]) {
-                    group.add(found);
+    ) -> FunctionGroup<Name> {
+        let mut group = FunctionGroup {
+            functions: members.iter().filter_map(|node| facts[*node].id).collect(),
+            used: BTreeSet::new(),
+            declared_by: BTreeMap::new(),
+            passed_by: BTreeMap::new(),
+        };
+        for node in members {
+            let declaration = &facts[*node];
+            for found in uses_in(declaration) {
+                group.add_use(declaration.id, found);
+            }
+            if let Some(function) = declaration.id {
+                for name in names_declared_by(function) {
+                    group.declared_by.entry(name).or_default().insert(function);
                 }
             }
-            groups.push(group);
         }
-        groups
+        group
     }
 
-    fn add(&mut self, found: NameUse<Name>) {
-        match found.callee {
-            Some(Callee::Declared(id)) if self.functions.contains(&id) => {
-                self.passes_names_to_itself = true;
+    fn add_use(&mut self, user: Option<DeclarationId>, found: NameUse<Name>) {
+        match (found.callee, user) {
+            (Some(Callee::Declared(callee)), Some(user)) if self.functions.contains(&callee) => {
+                self.passed_by.entry(found.name).or_default().insert(user);
             }
             _ => {
                 self.used.insert(found.name);
@@ -53,13 +55,26 @@ impl<Name: Ord> FunctionGroup<Name> {
         self.used.contains(name)
     }
 
-    pub fn starts_with(&self, function: Option<DeclarationId>) -> bool {
-        self.functions.first().copied() == function
+    pub fn first_with(&self, name: &Name) -> Option<DeclarationId> {
+        self.declared_by.get(name)?.first().copied()
     }
 
-    pub fn text(&self, names: &ProgramNames) -> String {
+    pub fn is_declared_by_several(&self, name: &Name) -> bool {
+        self.declared_by
+            .get(name)
+            .is_some_and(|functions| functions.len() > 1)
+    }
+
+    pub fn is_passed_by(&self, function: Option<DeclarationId>, name: &Name) -> bool {
+        match (self.passed_by.get(name), function) {
+            (Some(functions), Some(function)) => functions.contains(&function),
+            _ => false,
+        }
+    }
+
+    pub fn functions_with(&self, names: &ProgramNames, name: &Name) -> String {
         let mut functions = Vec::new();
-        for function in &self.functions {
+        for function in self.declared_by.get(name).into_iter().flatten() {
             functions.push(format!("`{}`", names.declared(*function).name));
         }
         functions.join(", ")

@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::fix::Fix;
 use crate::parsed_source::ParsedSource;
@@ -19,8 +19,7 @@ pub fn fix_of_set(
 ) -> Option<Fix> {
     let source = &parsed.source;
     let declaration = &parsed.tree.declarations[declaration].kind;
-    let names: Vec<&str> = names.into_iter().collect();
-    let set = format!("{{ {} }}", names.join(", "));
+    let set = set_of(names);
     let Some(specification) = declaration.specification() else {
         return Some(Fix::Insert {
             line: line_of_declaration(source, declaration)?,
@@ -36,8 +35,39 @@ pub fn fix_of_set(
             insert: line_of_key(key, &set),
         });
     }
-    let block = block_with_a_line_for_each_key(source, specification, key, &set);
-    Fix::of_single_occurrence(source, specification.span, &block)
+    let mut sets = sets_by_key(source, specification);
+    sets.insert(key, &set);
+    Fix::of_single_occurrence(source, specification.span, &block_of(&sets))
+}
+
+pub fn set_of(names: BTreeSet<&str>) -> String {
+    let names: Vec<&str> = names.into_iter().collect();
+    format!("{{ {} }}", names.join(", "))
+}
+
+pub fn sets_by_key<'source>(
+    source: &'source SourceFile,
+    specification: &Specification,
+) -> BTreeMap<SpecificationKey, &'source str> {
+    let mut sets = BTreeMap::new();
+    for key in SpecificationKey::ALL {
+        if let Some(set) = specification.set_of(key) {
+            sets.insert(key, source.text_of(set));
+        }
+    }
+    sets
+}
+
+pub fn block_of(sets: &BTreeMap<SpecificationKey, &str>) -> String {
+    let mut keys = String::new();
+    for (key, set) in sets {
+        if sets.len() == 1 {
+            return format!("@spec({}: {set})", key.word());
+        }
+        keys.push_str(&line_of_key(*key, set));
+        keys.push('\n');
+    }
+    format!("@spec(\n{keys}{CLOSING_PARENTHESIS}")
 }
 
 fn line_of_declaration(source: &SourceFile, declaration: &DeclarationKind) -> Option<usize> {
@@ -76,24 +106,6 @@ fn line_after_new_key(
         }
     }
     Some(line)
-}
-
-fn block_with_a_line_for_each_key(
-    source: &SourceFile,
-    specification: &Specification,
-    new_key: SpecificationKey,
-    new_set: &str,
-) -> String {
-    let mut lines = vec![String::from("@spec(")];
-    for key in SpecificationKey::ALL {
-        if key == new_key {
-            lines.push(line_of_key(key, new_set));
-        } else if let Some(set) = specification.set_of(key) {
-            lines.push(line_of_key(key, source.text_of(set)));
-        }
-    }
-    lines.push(String::from(CLOSING_PARENTHESIS));
-    lines.join("\n")
 }
 
 fn line_of_key(key: SpecificationKey, set: &str) -> String {

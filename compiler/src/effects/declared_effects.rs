@@ -33,8 +33,12 @@ impl DeclaredEffects {
         match callee {
             Callee::Unknown | Callee::WithoutBody => BTreeSet::new(),
             Callee::WithEffect(effect) => BTreeSet::from([effect]),
-            Callee::Declared(id) => self.of_functions[&id].clone(),
+            Callee::Declared(id) => self.of_function(id).clone(),
         }
+    }
+
+    pub fn of_function(&self, id: DeclarationId) -> &BTreeSet<Effect> {
+        &self.of_functions[&id]
     }
 
     pub fn is_effect_in_a_condition(&self, call: &RecordedCall) -> bool {
