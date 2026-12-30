@@ -1,0 +1,8 @@
+@spec(fails: { Str })
+pub fn next_size(text: Str) -> i64 {
+    let size = text.parse_i64()? // expect-error: E0404
+    if size.wrapping_add(1) > 10 {
+        fail "too large"
+    }
+    return size + 1
+}

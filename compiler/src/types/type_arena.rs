@@ -70,6 +70,13 @@ impl TypeArena {
         &self.error_sets[id.0]
     }
 
+    pub fn is_result_of_a_needless_try(&self, id: CheckedTypeId) -> bool {
+        match self.checked_type(id) {
+            CheckedType::Outcome { errors, .. } => self.error_set(errors).is_empty(),
+            _ => false,
+        }
+    }
+
     pub fn add_named(&mut self, name: TypeName, arguments: &[CheckedTypeId]) -> CheckedTypeId {
         if arguments.len() != name.parameter_names().len() {
             return TypeArena::UNKNOWN;

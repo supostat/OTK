@@ -49,6 +49,16 @@ pub fn type_with_the_method(
     (is_missing && has_the_method(arena.checked_type(meant))).then_some(meant)
 }
 
+pub fn waits_for_the_right_mark(
+    check: &TypeCheck,
+    types: &mut ProgramTypes,
+    parsed: &ParsedSource,
+    id: ExpressionId,
+    found: CheckedTypeId,
+) -> bool {
+    type_with_the_right_mark(check, types, parsed, id).is_some_and(|meant| meant != found)
+}
+
 fn operation_of_an_outcome_or_an_option(checked_type: CheckedType, method: &str) -> bool {
     match checked_type {
         CheckedType::Outcome { .. } => operation_named(&TRY_OPERATIONS, method).is_some(),
@@ -65,8 +75,16 @@ fn type_with_the_right_mark(
     parsed: &ParsedSource,
     id: ExpressionId,
 ) -> Option<CheckedTypeId> {
-    let called = match parsed.tree.expression(id).kind {
+    let expression = parsed.tree.expression(id);
+    let called = match expression.kind {
         ExpressionKind::Propagate(inner) | ExpressionKind::Try(inner) => inner,
+        ExpressionKind::Name => {
+            let kept = check
+                .locals
+                .type_of(parsed.source.text_of(expression.span))?;
+            let arena = &types.declared.arena;
+            return arena.is_result_of_a_needless_try(kept).then_some(kept);
+        }
         _ => id,
     };
     let ExpressionKind::Call { callee, .. } = parsed.tree.expression(called).kind else {

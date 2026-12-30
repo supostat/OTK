@@ -26,23 +26,25 @@ function offer_change(kind, first, last, text) {
     offered_text[offer_count] = text
 }
 
-function offer_change_on_line(kind, position, text, line) {
+function offer_change_on_line(kind, first, last, text, line) {
     add_offer(kind, "change", line)
-    offered_first[offer_count] = position
-    offered_last[offer_count] = position
+    offered_first[offer_count] = first
+    offered_last[offer_count] = last
     offered_text[offer_count] = text
 }
 
 function offer_added_line(kind, text) {
+    offer_line_after(kind, line_count, margin() text)
+}
+
+function offer_line_after(kind, line, text) {
     add_offer(kind, "add", "added")
-    offered_line[offer_count] = line_count
-    offered_text[offer_count] = margin() text
+    offered_line[offer_count] = line
+    offered_text[offer_count] = text
 }
 
 function offer_copied_line(kind) {
-    add_offer(kind, "add", "added")
-    offered_line[offer_count] = line_count
-    offered_text[offer_count] = text_of_line(line_count)
+    offer_line_after(kind, line_count, text_of_line(line_count))
 }
 
 function offer_removed_line(kind, line, line_of_error) {
@@ -52,16 +54,25 @@ function offer_removed_line(kind, line, line_of_error) {
 
 function prepare_groups() {
     group_count = split("E0201,E0202,E0204,E0205,E0206,E0208,E0209,E0210,E0211,E0212,E0213,E0214,E0215,E0216,E0217," \
-        "E0218,E0218 only arm that continues,E0219,E0220,E0221,E0222,E0223,E0224,E0225,E0701,E0702,E0703," \
+        "E0218,E0218 only arm that continues,E0219,E0220,E0221,E0222,E0223,E0224,E0225,E0301," \
+        "E0301 taken block,E0301 taken key,E0301 taken name,E0302,E0303,E0304,E0401,E0401 taken block," \
+        "E0401 taken key,E0401 taken name,E0402,E0403,E0404,E0405,E0701,E0702,E0703," \
         "E0703 pair of functions,E0704,E0705,E0706", groups, ",")
 }
 
-function plant_error(    position, group, kinds, count, offer) {
-    position = program_number
-    do {
-        group = groups[1 + position % group_count]
-        position++
-    } while (!(group in kinds_of_group))
+function rarest_group(    position, rarest) {
+    rarest = 0
+    for (position = 1; position <= group_count; position++) {
+        if (groups[position] in kinds_of_group && (rarest == 0 || planted_count[position] < planted_count[rarest])) {
+            rarest = position
+        }
+    }
+    planted_count[rarest]++
+    return groups[rarest]
+}
+
+function plant_error(    group, kinds, count, offer) {
+    group = rarest_group()
     count = split(substr(kinds_of_group[group], 2), kinds, ",")
     offer = pick_word(offers_of_kind[pick(kinds, count)])
     marker = " // expect-error: " substr(group, 1, 5)

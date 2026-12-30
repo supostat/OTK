@@ -17,14 +17,18 @@ awk -v files="$2" -v seed="$3" \
     -f "$sources/main.awk" \
     -f "$harness/random-programs/choices.awk" \
     -f "$sources/words.awk" \
+    -f "$sources/word-lists.awk" \
     -f "$sources/source-text.awk" \
     -f "$sources/planted-errors.awk" \
     -f "$sources/type-rules.awk" \
     -f "$sources/declared-types.awk" \
     -f "$sources/standard-modules.awk" \
     -f "$sources/constants.awk" \
+    -f "$sources/declared-sets.awk" \
     -f "$sources/functions.awk" \
+    -f "$sources/function-pairs.awk" \
     -f "$sources/specifications.awk" \
+    -f "$sources/wrong-sets.awk" \
     -f "$sources/scopes.awk" \
     -f "$sources/places.awk" \
     -f "$sources/values.awk" \

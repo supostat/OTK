@@ -115,6 +115,7 @@ function put_method(name, argument_type, depth,    outer_is_in_head) {
     }
     put(")")
     offer_change("E0216 built-in method", piece_count, piece_count, argument_type == "" ? "1)" : ", 1)")
+    offer_change("E0404 built-in method", piece_count, piece_count, ")?")
     is_in_head = outer_is_in_head
 }
 

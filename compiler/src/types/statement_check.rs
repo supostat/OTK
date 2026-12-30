@@ -16,6 +16,7 @@ use crate::types::expected::Expected;
 use crate::types::expression_check::{
     check_condition, check_expression, check_value, type_of_element,
 };
+use crate::types::marked_type::waits_for_the_right_mark;
 use crate::types::operand_pair::OperandPair;
 use crate::types::operand_rule::OperandRule;
 use crate::types::operator_check::type_of_operands;
@@ -78,10 +79,27 @@ fn check_variable(
             check_expression(check, types, names, parsed, variable.value, expected);
             declared
         }
-        None => check_value(check, types, names, parsed, variable.value),
+        None => type_of_value(check, types, names, parsed, variable.value),
     };
     let name = parsed.source.text_of(variable.name);
     check.declare_local(names, name, variable_type);
+}
+
+fn type_of_value(
+    check: &mut TypeCheck,
+    types: &mut ProgramTypes,
+    names: &ProgramNames,
+    parsed: &ParsedSource,
+    value: ExpressionId,
+) -> CheckedTypeId {
+    let found = check_value(check, types, names, parsed, value);
+    if waits_for_the_right_mark(check, types, parsed, value, found) {
+        check.facts.has_a_variable_without_a_type = true;
+        if !types.declared.arena.is_result_of_a_needless_try(found) {
+            return TypeArena::UNKNOWN;
+        }
+    }
+    found
 }
 
 fn type_of_place(

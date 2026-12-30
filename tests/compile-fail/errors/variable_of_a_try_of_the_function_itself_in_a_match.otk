@@ -1,0 +1,10 @@
+pub fn refuse(count: i64) -> i64 {
+    if count < 0 {
+        return count
+    }
+    let earlier = try refuse(count - 1)
+    match earlier {
+        Ok(found) => fail found, // expect-error: E0401
+        Err(_: i64) => return 0,
+    }
+}

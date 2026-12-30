@@ -28,6 +28,9 @@ function put_match(type, is_known, purpose,    is_anchored, subject, arms, count
 }
 
 function is_matchable(type) {
+    if (is_outcome(type)) {
+        return can_name_errors_of(called_by(type))
+    }
     return is_finite(type) || is_integer(type) || type == "Str" || form_of[type] == "refinement"
 }
 
@@ -35,9 +38,10 @@ function put_subject(    called, tries, place, type, local) {
     is_in_head = 1
     gather_places()
     type = declared[1]
-    if (fallible_functions() != "" && chance(40)) {
-        called = pick_word(fallible_functions())
+    if (matchable_functions() != "" && chance(40)) {
+        called = pick_word(matchable_functions())
         put("try ")
+        offer_change("E0402 subject", piece_count, piece_count, "")
         put_call(called, 1, 1)
         type = "try " called
     } else {
@@ -91,6 +95,17 @@ function is_finite(subject) {
     return subject == "bool" || form_of[subject] == "enum" || is_outcome(subject) || is_generic(subject, "Option")
 }
 
+function matchable_functions(    count, position, functions, matchable) {
+    matchable = ""
+    count = split(fallible_functions(), functions, " ")
+    for (position = 1; position <= count; position++) {
+        if (can_name_errors_of(functions[position])) {
+            matchable = matchable " " functions[position]
+        }
+    }
+    return matchable
+}
+
 function patterns_of(subject,    patterns, position) {
     if (form_of[subject] == "enum") {
         patterns = ""
@@ -100,7 +115,7 @@ function patterns_of(subject,    patterns, position) {
         return patterns
     }
     if (is_outcome(subject)) {
-        return "Ok Err"
+        return "Ok " patterns_of_errors(function_errors[called_by(subject)])
     }
     if (is_generic(subject, "Option")) {
         return "Some None"
@@ -120,9 +135,18 @@ function patterns_of(subject,    patterns, position) {
     return subject == "i64" ? "0 1 0x10 -1 1234567" : "0 1 42 4294967295"
 }
 
+function patterns_of_errors(errors,    count, position, words, patterns) {
+    patterns = ""
+    count = split(errors, words, " ")
+    for (position = 1; position <= count; position++) {
+        patterns = patterns " Err:" words[position]
+    }
+    return patterns
+}
+
 function payload_types_of(subject, word,    position, payload, types) {
     if (is_outcome(subject)) {
-        return word == "Ok" ? function_result[called_by(subject)] : function_error[called_by(subject)]
+        return word == "Ok" ? function_result[called_by(subject)] : substr(word, 5)
     }
     if (is_generic(subject, "Option")) {
         return word == "Some" ? element_of(subject) : ""
@@ -183,6 +207,8 @@ function put_pattern(subject, word, names, alternative, alternative_count,    ty
         offer_change("E0206 type of a pattern", piece_count, piece_count, "Unknown")
         put("." word)
         offer_change("E0208 variant of a pattern", piece_count, piece_count, ".UnknownVariant")
+    } else if (is_outcome(subject)) {
+        put_pattern_of_outcome(called_by(subject), word)
     } else {
         put(word)
         if (!is_finite(subject)) {
@@ -203,11 +229,12 @@ function put_pattern(subject, word, names, alternative, alternative_count,    ty
         put(names[position] > 0 ? local_name[names[position]] : "_")
         if (names[position] > 0) {
             pieces_of_name[names[position]] = pieces_of_name[names[position]] " " piece_count
-        } else if (alternative_count == 1 && word != "Err") {
+        } else if (alternative_count == 1 && word !~ /^Err:/) {
             offer_names_for_discard(piece_count)
         }
-        if (word == "Err" && is_outcome(subject)) {
+        if (word ~ /^Err:/) {
             put(": " types[position])
+            mention_error(types[position])
             offer_change("E0219 error without a type", piece_count, piece_count, "")
             offer_change("E0206 type of an error", piece_count, piece_count, ": Unknown")
         }
@@ -215,9 +242,18 @@ function put_pattern(subject, word, names, alternative, alternative_count,    ty
     if (count > 0) {
         put(")")
         offer_change("E0216 pattern", piece_count, piece_count, ", _)")
-    } else if (is_finite(subject) && subject != "bool") {
+    } else if (is_finite(subject) && subject != "bool" && word != "Ok") {
         put("")
         offer_change("E0216 pattern", piece_count, piece_count, "(_)")
+    }
+}
+
+function put_pattern_of_outcome(called, word) {
+    if (word == "Ok") {
+        put(function_result[called] == "" ? "Ok(_)" : "Ok")
+    } else {
+        put("Err")
+        has_error_arms[called] = 1
     }
 }
 
@@ -238,7 +274,7 @@ function settle_names(first, alternative_count, arm_line,    local, count, posit
         delete pieces_of_name[local]
         if (local_uses[local] > 0) {
             if (alternative_count > 1) {
-                offer_change_on_line("E0219 name", pieces[count] + 0, "other_name", arm_line)
+                offer_change_on_line("E0219 name", pieces[count] + 0, pieces[count] + 0, "other_name", arm_line)
             }
             continue
         }

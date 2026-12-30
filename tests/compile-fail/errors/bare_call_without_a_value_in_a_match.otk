@@ -1,0 +1,10 @@
+import std.fs
+import std.fs.FsError
+
+@spec(needs: { fs })
+pub fn is_removed(path: Str) -> bool {
+    match fs.remove(path) { // expect-error: E0402
+        Ok(_) => return true,
+        Err(_: FsError) => return false,
+    }
+}

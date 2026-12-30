@@ -4,6 +4,7 @@ use crate::effects::declaration_facts::DeclarationFacts;
 use crate::modules::module_report::ModuleReport;
 use crate::types::callee::Callee;
 use crate::types::program_types::ProgramTypes;
+use crate::types::type_arena::TypeArena;
 
 pub fn doubtful_declarations(
     types: &ProgramTypes,
@@ -18,13 +19,26 @@ pub fn doubtful_declarations(
     for (node, declaration) in facts.iter().enumerate() {
         let report = &reports[declaration.module.0];
         if report.has_errors_in(declaration.position)
-            || calls_something_unknown(declaration)
-            || fails_with_something_unknown(types, declaration)
+            || declares_an_unknown_error(types, declaration)
+            || rests_on_something_unknown(types, declaration)
         {
             visit_from(node, &callers, &mut is_doubtful);
         }
     }
     is_doubtful
+}
+
+fn declares_an_unknown_error(types: &ProgramTypes, declaration: &DeclarationFacts) -> bool {
+    declaration.id.is_some_and(|function| {
+        let declared = types.declared.errors_of(function);
+        declared.contains(&TypeArena::UNKNOWN)
+    })
+}
+
+fn rests_on_something_unknown(types: &ProgramTypes, declaration: &DeclarationFacts) -> bool {
+    !declaration.body.has_a_variable_without_a_type
+        && (calls_something_unknown(declaration)
+            || fails_with_something_unknown(types, declaration))
 }
 
 fn calls_something_unknown(declaration: &DeclarationFacts) -> bool {

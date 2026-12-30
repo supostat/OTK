@@ -1,0 +1,10 @@
+pub fn refuse(count: i64) -> i64 {
+    if count < 0 {
+        return count
+    }
+    let earlier = try refuse(count - 1)
+    if earlier.is_err() {
+        return 0
+    }
+    fail earlier.unwrap() // expect-error: E0401
+}

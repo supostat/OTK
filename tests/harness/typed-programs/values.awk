@@ -114,6 +114,7 @@ function put_form(form, type, depth, is_owned, is_known, level) {
         put_literal(type, level)
     } else if (form == "place") {
         put_place(pick_word(places_of(type, is_owned)))
+        offer_mark_of_a_place()
         put_copy(type, is_owned)
     } else if (form == "element") {
         put_element(pick_word(containers_of(type, is_owned)), depth)
@@ -155,6 +156,13 @@ function put_copy(type, is_owned) {
         put(".clone()")
         offer_change("E0208 method", piece_count, piece_count, ".unknown_method()")
         offer_change("E0216 method", piece_count, piece_count, ".clone(1)")
+    }
+}
+
+function offer_mark_of_a_place() {
+    if (!is_in_constant) {
+        put("")
+        offer_change("E0405 place", piece_count, piece_count, "?")
     }
 }
 
@@ -287,6 +295,7 @@ function put_variant(type, depth,    variant, count, position, first, outer_is_i
     variant = 1 + random(variant_count[type])
     count = payload_count[type, variant]
     put(type)
+    mention_error(type)
     offer_change("E0206 type of a variant", piece_count, piece_count, "Unknown")
     put("." variant_name[type, variant])
     offer_change("E0208 variant", piece_count, piece_count, ".UnknownVariant")

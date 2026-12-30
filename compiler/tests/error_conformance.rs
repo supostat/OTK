@@ -294,6 +294,32 @@ fn a_bare_call_and_a_misplaced_mark_do_not_wait_for_other_errors() {
 }
 
 #[test]
+fn a_needless_mark_on_the_value_of_a_variable_does_not_wait_for_other_functions() {
+    assert_check(
+        "variables_of_needless_marks",
+        concat!(
+            "pub fn shorten(text: Str) -> i64 {\n    return text\n}\n\n",
+            "pub fn next(text: Str) -> i64 {\n",
+            "    let size = text.parse_i64()?\n",
+            "    return size.wrapping_add(1)\n}\n\n",
+            "@spec(fails: { i64 })\n",
+            "pub fn refuse(text: Str) {\n",
+            "    let size = text.parse_i64()?\n",
+            "    fail size\n}\n",
+        ),
+        concat!(
+            "main.otk:2:12: error[E0209] type_mismatch: expected `i64`, found `Str`\n",
+            "main.otk:6:32: error[E0404] call_cannot_fail: ",
+            "`text.parse_i64` cannot fail: remove the `?` ",
+            "and look at its `Option` with `match`, `is_some()` or `unwrap()`\n",
+            "main.otk:12:32: error[E0404] call_cannot_fail: ",
+            "`text.parse_i64` cannot fail: remove the `?` ",
+            "and look at its `Option` with `match`, `is_some()` or `unwrap()`\n",
+        ),
+    );
+}
+
+#[test]
 fn a_mark_on_a_name_without_a_known_type_is_no_second_error() {
     let text = format!(
         concat!(

@@ -7,18 +7,101 @@ function prepare_standard_functions() {
     functions_of_module["proc"] = "run/Str+Vec<Str>/i64/?"
     functions_of_module["rand"] = "next_u64//u64/"
     functions_of_module["time"] = "now_ms//i64/"
+    error_of_module["fs"] = "FsError"
+    error_of_module["proc"] = "ProcError"
+    variants_of_error["FsError"] = "NotFound Denied Other"
+    variants_of_error["ProcError"] = "NotFound Other"
+    call_that_can_fail["fs"] = "fs.read_text(\"text\")"
+    call_that_can_fail["proc"] = "proc.run(\"text\", [])"
+    condition_with_effect["env"] = "env.args().len() > 0"
+    condition_with_effect["fs"] = "fs.exists(\"text\")"
+    condition_with_effect["io"] = "io.read_all() != \"text\""
+    condition_with_effect["proc"] = "(try " call_that_can_fail["proc"] ").is_ok()"
+    condition_with_effect["rand"] = "rand.next_u64() > 0"
+    condition_with_effect["time"] = "time.now_ms() > 0"
+}
+
+function declare_imports(    count, position, modules) {
+    imported_modules = ""
+    imported_errors = ""
+    has_memory_import = 0
+    split("", mentions_of_error)
+    count = split(standard_modules, modules, " ")
+    for (position = 1; position <= count; position++) {
+        if (modules[position] == "mem") {
+            has_memory_import = chance(40)
+        } else if (chance(30)) {
+            imported_modules = imported_modules " " modules[position]
+            if (modules[position] in error_of_module && chance(70)) {
+                declare_error_of_library(error_of_module[modules[position]])
+            }
+        }
+    }
+}
+
+function declare_error_of_library(name,    count, position, variants) {
+    imported_errors = imported_errors " " name
+    form_of[name] = "enum"
+    has_copyable_parts[name] = 0
+    has_key_parts[name] = 1
+    count = split(variants_of_error[name], variants, " ")
+    variant_count[name] = count
+    for (position = 1; position <= count; position++) {
+        variant_name[name, position] = variants[position]
+        payload_count[name, position] = 1
+        payload_type[name, position, 1] = "Str"
+    }
+}
+
+function is_error_of_library(name) {
+    return name in variants_of_error
+}
+
+function mention_error(name) {
+    if (is_error_of_library(name)) {
+        mentions_of_error[name]++
+    }
+}
+
+function declare_functions_of_library(    count, position, modules) {
+    callable_count = function_count
+    count = split(imported_modules, modules, " ")
+    for (position = 1; position <= count; position++) {
+        declare_functions_of_module(modules[position])
+    }
+}
+
+function declare_functions_of_module(module,    count, position, functions, parts) {
+    count = split(functions_of_module[module], functions, " ")
+    for (position = 1; position <= count; position++) {
+        split(functions[position], parts, "/")
+        callable_count++
+        module_of_function[callable_count] = module
+        function_name[callable_count] = parts[1]
+        declare_parameters_of_library(callable_count, parts[2])
+        function_result[callable_count] = parts[3]
+        function_needs[callable_count] = module
+        function_errors[callable_count] = parts[4] == "?" ? error_of_module[module] : ""
+        is_written[callable_count] = 1
+    }
+}
+
+function declare_parameters_of_library(called, line,    position, types) {
+    first_parameter[called] = 1
+    parameter_count[called] = split(line, types, "+")
+    for (position = 1; position <= parameter_count[called]; position++) {
+        parameter_name[called, position] = "_"
+        parameter_type[called, position] = types[position]
+        parameter_mode[called, position] = ""
+    }
 }
 
 function put_imports(    count, position, modules) {
     offer_added_line("E0201 import", "import unknown_module")
     offer_added_line("E0202 import", "import std.fs.UnknownType")
     count = split(standard_modules, modules, " ")
-    needed_modules = ""
-    has_memory_import = 0
     for (position = 1; position <= count; position++) {
-        if (chance(modules[position] == "mem" ? 40 : 10)) {
-            put_import(modules[position])
-        }
+        put_import_of_module(modules[position])
     }
     if (line_count == 0) {
         offer_added_line("E0703 import", "import std.time")
@@ -27,38 +110,20 @@ function put_imports(    count, position, modules) {
     put_empty_line()
 }
 
-function put_import(module) {
-    start_line()
-    put("import std." module)
-    offer_copied_line("E0204 import")
-    if (module == "mem") {
-        has_memory_import = 1
-    } else {
-        needed_modules = needed_modules " " module
-    }
-}
-
-function put_needs(    count, position, modules) {
-    count = split(needed_modules, modules, " ")
-    if (count == 0) {
+function put_import_of_module(module) {
+    if (module == "mem" ? !has_memory_import : !has_word(imported_modules, module)) {
         return
     }
-    start_line()
-    put("@spec(needs: { ")
-    for (position = 1; position <= count; position++) {
-        put((position == 1 ? "" : ", ") modules[position])
+    put_import("std." module)
+    if (module in error_of_module && has_word(imported_errors, error_of_module[module])) {
+        put_import("std." module "." error_of_module[module])
     }
-    put(" })")
 }
 
-function put_uses_of_modules(    count, position, modules) {
-    if (has_memory_import) {
-        put_use_of_memory()
-    }
-    count = split(needed_modules, modules, " ")
-    for (position = 1; position <= count; position++) {
-        put_use_of_module(modules[position])
-    }
+function put_import(path) {
+    start_line()
+    put("import " path)
+    offer_copied_line("E0204 import")
 }
 
 function put_use_of_memory() {
@@ -70,31 +135,21 @@ function put_use_of_memory() {
     use_local(local_count)
 }
 
-function put_use_of_module(module,    parts, name) {
-    split(pick_word(functions_of_module[module]), parts, "/")
-    start_line()
-    if (parts[3] != "") {
-        name = new_name(variable_words)
-        put("let " name " = ")
-    }
-    put(module)
+function put_function_of_library(called) {
+    put(module_of_function[called])
     offer_change("E0205 module", piece_count, piece_count, "unknown_name")
-    put("." parts[1])
+    put("." function_name[called])
     offer_change("E0208 function of a module", piece_count, piece_count, ".unknown_function")
-    put_arguments_of_module(parts[2])
-    put(parts[4])
-    if (parts[3] != "") {
-        declare_local(name, parts[3], 0, 1)
-    }
 }
 
-function put_arguments_of_module(line,    count, position, types) {
-    count = split(line, types, "+")
-    put("(")
+function put_uses_of_errors(    count, position, errors) {
+    count = split(imported_errors, errors, " ")
     for (position = 1; position <= count; position++) {
-        put(position == 1 ? "" : ", ")
-        put_expected("argument of a module", types[position], 1, 0, 0)
+        if (!(errors[position] in mentions_of_error)) {
+            start_line()
+            put("debug(")
+            put_variant(errors[position], 1)
+            put(")")
+        }
     }
-    put(")")
-    offer_change("E0216 function of a module", piece_count, piece_count, count == 0 ? "1)" : ", 1)")
 }

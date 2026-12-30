@@ -70,7 +70,7 @@ function put_statement(form) {
     }
 }
 
-function put_declaration(    name, type, is_variable, first, first_line) {
+function put_declaration(    name, type, is_variable, first, first_line, first_of_value) {
     start_line()
     first_line = line_count
     is_variable = chance(50)
@@ -83,12 +83,15 @@ function put_declaration(    name, type, is_variable, first, first_line) {
         first = piece_count
         put_type(type)
         put(" = ")
+        first_of_value = piece_count + 1
         put_initial_value("initial value", type, 1)
         offer_missing_type(first)
     } else {
         put(" = ")
+        first_of_value = piece_count + 1
         put_initial_value("initial value", type, 0)
     }
+    offer_needless_try(first_of_value)
     declare_local(name, type, is_variable, 1)
     local_line[local_count] = first_line
 }
@@ -96,7 +99,9 @@ function put_declaration(    name, type, is_variable, first, first_line) {
 function put_outcome(called,    name) {
     start_line()
     name = new_name(variable_words)
-    put("let " name " = try ")
+    put("let " name " = ")
+    put("try ")
+    offer_change("E0402 variable", piece_count, piece_count, "")
     put_call(called, 2, 1)
     declare_local(name, "try " called, 0, 0)
 }
@@ -249,7 +254,7 @@ function put_jump(    forms) {
     if (!is_in_test) {
         forms = forms " return return return"
     }
-    if (current_error != "") {
+    if (current_errors != "") {
         forms = forms " fail fail"
     }
     forms = pick_word(forms)
@@ -260,7 +265,7 @@ function put_jump(    forms) {
     } else if (forms == "return") {
         put_return(1)
     } else if (forms == "fail") {
-        put_failure()
+        put_failure(pick_word(current_errors))
     } else {
         put(forms)
     }
@@ -275,11 +280,6 @@ function put_return(depth) {
     }
     put(" ")
     put_expected("returned value", current_result, depth, 1, 0)
-}
-
-function put_failure() {
-    put("fail ")
-    put_value(current_error, 1, 1, 0, 0)
 }
 
 function put_loop(    form) {
@@ -377,6 +377,12 @@ function offer_wrong_statements(    position, name) {
     if (loop_depth == 0 && !is_in_endless_loop) {
         offer_added_line("E0223 jump", "if 1 < 2 { " pick_word("break continue") " }")
     }
+    offer_added_line("E0401 fail", "if 1 < 2 { fail \"text\" }")
+    offer_added_line("E0404 value", "let _ = " pick_word("Some(1)? \"text\".len()? [Some(\"text\")?]"))
+    offer_added_line("E0404 try", "let _ = try " pick_word("Some(1) \"text\".len() Str.new()"))
+    offer_added_line("E0405 value", "let _ = " pick_word("1? \"text\"[0]? [true?]"))
+    offer_added_line("E0405 try", "let _ = try " pick_word("1 \"text\"[0] \"text\".len()==4"))
+    offer_wrong_calls_of_library()
     position = pick_settled_local()
     if (position > 0) {
         name = local_name[position]

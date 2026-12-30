@@ -1,0 +1,8 @@
+fn double(size: i64) -> i64 {
+    return size * 2
+}
+
+pub fn fourfold(size: i64) -> i64 {
+    let doubled = try double(size) // expect-error: E0404
+    return double(doubled) + doubled * 2
+}

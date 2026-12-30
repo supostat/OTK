@@ -1,0 +1,5 @@
+@spec(fails: { i64 })
+pub fn refuse(text: Str) {
+    let size = text.parse_i64()? // expect-error: E0404
+    fail size
+}

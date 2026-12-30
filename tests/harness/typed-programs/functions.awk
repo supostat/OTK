@@ -2,6 +2,8 @@ function declare_functions(    position) {
     function_count = 4 + random(3)
     split("", is_called_by)
     split("", parameter_mode)
+    split("", module_of_function)
+    split("", is_written)
     for (position = 1; position <= function_count; position++) {
         declare_function(position)
     }
@@ -9,10 +11,7 @@ function declare_functions(    position) {
 
 function declare_function(position,    parameter) {
     function_result[position] = chance(80) ? pick_type(1) : ""
-    function_error[position] = ""
-    if (function_result[position] != "" && (position == 1 || chance(20))) {
-        function_error[position] = declared[1]
-    }
+    declare_sets(position)
     first_parameter[position] = 1
     parameter_count[position] = random(5)
     if (chance(35)) {
@@ -70,13 +69,15 @@ function pick_mode(position, parameter, type,    earlier) {
 
 function put_function(position) {
     offer_wrong_declarations()
-    begin_body(position, function_result[position], function_error[position])
+    begin_body(position, function_result[position])
+    begin_sets(function_needs[position], function_errors[position])
     declare_parameters(position)
     put_specification()
     start_line()
     put("")
     visibility_piece[position] = piece_count
     visibility_line[position] = line_count
+    line_of_head[position] = line_count
     put("fn ")
     put(function_name[position])
     put_parameters(position)
@@ -93,14 +94,14 @@ function put_function(position) {
     offer_missing_returns()
     close_scope()
     put_empty_line()
+    is_written[position] = 1
 }
 
-function begin_body(position, result, error) {
+function begin_body(position, result) {
     forget_scopes()
     open_scope()
     current_function = position
     current_result = result
-    current_error = error
     is_in_test = position == 0
     loop_depth = 0
     is_in_endless_loop = 0
@@ -139,20 +140,9 @@ function put_parameters(position,    parameter, local, mode) {
 
 function put_body() {
     put_statements(1 + random(3))
-    if (current_error != "") {
-        start_line()
-        put("if ")
-        put_head("condition")
-        put(" {")
-        nesting++
-        start_line()
-        put_failure()
-        offer_added_line("E0706 statement", "debug(1)")
-        nesting--
-        start_line()
-        put("}")
-    }
+    put_missing_failures()
     put_statements(random(3))
+    put_missing_effects()
     put_uses()
     if (current_result != "") {
         put_end()
@@ -244,13 +234,19 @@ function offer_missing_returns(    position) {
 
 function put_test() {
     offer_wrong_declarations()
-    begin_body(0, "", "")
-    put_needs()
+    begin_body(0, "")
+    begin_sets(needs_of_test(), "")
+    put_specification()
     start_line()
+    line_of_head[0] = line_count
     put("test \"" pick_word("sizes words shapes") " are right\" {")
     nesting++
-    put_uses_of_modules()
+    if (has_memory_import) {
+        put_use_of_memory()
+    }
     put_statements(3 + random(3))
+    put_missing_effects()
+    put_uses_of_errors()
     put_uses()
     nesting--
     start_line()
@@ -258,7 +254,7 @@ function put_test() {
     close_scope()
 }
 
-function settle_visibility(    position) {
+function settle_visibility(    position, name_piece) {
     split("", is_reached)
     is_reached[0] = 1
     for (position = 1; position <= function_count; position++) {
@@ -277,9 +273,10 @@ function settle_visibility(    position) {
         if (has_other_callers(position)) {
             continue
         }
-        offer_change_on_line("E0703 function", visibility_piece[position], "", visibility_line[position])
+        offer_change_on_line("E0703 function", visibility_piece[position], visibility_piece[position], "", visibility_line[position])
         if (!((position, position) in is_called_by)) {
-            offer_change_on_line("E0701 function", visibility_piece[position] + 2, "camelCase", visibility_line[position])
+            name_piece = visibility_piece[position] + 2
+            offer_change_on_line("E0701 function", name_piece, name_piece, "camelCase", visibility_line[position])
         }
     }
 }
@@ -305,34 +302,4 @@ function reach_called_functions(    called, caller, is_changed) {
             }
         }
     } while (is_changed)
-}
-
-function declare_pair() {
-    pair_position = 1 + random(function_count)
-    first_of_pair = take_name(function_words, "module")
-    second_of_pair = take_name(function_words, "module")
-}
-
-function put_pair(    first_piece_of_pair, first_line, is_first_public) {
-    is_first_public = chance(50)
-    start_line()
-    first_line = line_count
-    put(is_first_public ? "pub " : "")
-    first_piece_of_pair = piece_count
-    put_half_of_pair(first_of_pair, second_of_pair, "== 0 ||")
-    start_line()
-    put(is_first_public ? "" : "pub ")
-    offer_change_on_line("E0703 pair of functions", is_first_public ? first_piece_of_pair : piece_count, "", first_line)
-    put_half_of_pair(second_of_pair, first_of_pair, "!= 0 &&")
-}
-
-function put_half_of_pair(name, called, comparison) {
-    put("fn " name "(number: i64) -> bool {")
-    nesting++
-    start_line()
-    put("return number " comparison " " called "(number - 1)")
-    nesting--
-    start_line()
-    put("}")
-    put_empty_line()
 }

@@ -1,0 +1,11 @@
+import std.fs
+import std.fs.FsError
+import std.fs.FsError // expect-error: E0204
+
+@spec(
+    needs: { fs },
+    fails: { FsError },
+)
+pub fn remove(path: Str) {
+    fs.remove(path)?
+}

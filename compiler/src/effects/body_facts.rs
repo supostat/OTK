@@ -8,6 +8,7 @@ pub struct BodyFacts {
     pub calls: Vec<RecordedCall>,
     pub failures: Vec<RecordedFailure>,
     pub misplaced_marks: Vec<MisplacedMark>,
+    pub has_a_variable_without_a_type: bool,
 }
 
 impl BodyFacts {

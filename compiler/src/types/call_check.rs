@@ -120,6 +120,10 @@ pub fn type_of_bare_call(
 ) -> CheckedTypeId {
     let call = check_call(check, types, names, parsed, callee, arguments, expected);
     record_call(check, callee, &call, None);
+    let can_fail = !call.fails.is_empty();
+    if can_fail && call.result == TypeArena::NOTHING && expected == Expected::Value {
+        return TypeArena::UNKNOWN;
+    }
     call.result
 }
 

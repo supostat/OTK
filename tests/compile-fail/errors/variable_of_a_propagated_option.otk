@@ -1,0 +1,13 @@
+import std.env
+
+@spec(needs: { env })
+pub fn length_of_home() -> i64 {
+    let home = env.get("HOME")? // expect-error: E0404
+    if home.is_none() {
+        return 0
+    }
+    return match home {
+        Some(path) => path.len(),
+        None => 0,
+    }
+}

@@ -185,6 +185,9 @@ pub fn denotation_of_name(
         return Denotation::Value(check.returned_type);
     }
     if let Some(local_type) = check.locals.type_of(name) {
+        if types.declared.arena.is_result_of_a_needless_try(local_type) {
+            return Denotation::Value(TypeArena::UNKNOWN);
+        }
         return Denotation::Value(local_type);
     }
     if let Some(type_name) = names.type_named(check.module, name) {

@@ -1,0 +1,7 @@
+import std.fs
+
+@spec(needs: { fs })
+pub fn is_removed(path: Str) -> bool {
+    let removed = fs.remove(path) // expect-error: E0402
+    return removed.is_ok()
+}

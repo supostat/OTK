@@ -15,11 +15,14 @@ function build_program(    position) {
     forget_text()
     forget_offers()
     forget_names()
-    put_imports()
+    forget_sets()
     declare_types()
+    declare_imports()
     declare_constants()
     declare_functions()
+    declare_functions_of_library()
     declare_pair()
+    put_imports()
     put_constants()
     put_declared_types()
     for (position = 1; position <= function_count; position++) {
@@ -30,6 +33,7 @@ function build_program(    position) {
     }
     put_test()
     settle_visibility()
+    offer_wrong_sets()
 }
 
 function offer_wrong_declarations() {

@@ -1,6 +1,6 @@
 function callable_functions(type,    functions, position) {
     functions = ""
-    for (position = 1; position <= function_count; position++) {
+    for (position = 1; position <= callable_count; position++) {
         if (function_result[position] == type && can_pass_errors_of(position) && can_call(position)) {
             functions = functions " " position
         }
@@ -9,20 +9,33 @@ function callable_functions(type,    functions, position) {
 }
 
 function can_pass_errors_of(called) {
-    return function_error[called] == "" || is_in_test || function_error[called] == current_error
+    return is_in_test || has_all_words(current_errors, function_errors[called])
 }
 
 function fallible_functions(    functions, position) {
     functions = ""
-    for (position = 1; position <= function_count; position++) {
-        if (function_error[position] != "" && can_call(position)) {
+    for (position = 1; position <= callable_count; position++) {
+        if (function_errors[position] != "" && can_call(position)) {
             functions = functions " " position
         }
     }
     return functions
 }
 
+function can_name_errors_of(called,    count, position, errors) {
+    count = split(function_errors[called], errors, " ")
+    for (position = 1; position <= count; position++) {
+        if (is_error_of_library(errors[position]) && !has_word(imported_errors, errors[position])) {
+            return 0
+        }
+    }
+    return 1
+}
+
 function can_call(called,    position, type) {
+    if (!has_all_words(current_needs, function_needs[called])) {
+        return 0
+    }
     for (position = first_parameter[called]; position <= parameter_count[called]; position++) {
         type = parameter_type[called, position]
         if (parameter_mode[called, position] == "mut") {
@@ -45,7 +58,8 @@ function has_plain_place(type,    place) {
     return 0
 }
 
-function put_call(called, depth, is_tried,    position, place, text, type, local, outer_is_in_head) {
+function put_call(called, depth, is_tried,    first, position, place, text, type, local, outer_is_in_head) {
+    first = piece_count + 1
     text = ""
     local = 0
     for (position = first_parameter[called]; position <= parameter_count[called]; position++) {
@@ -65,11 +79,14 @@ function put_call(called, depth, is_tried,    position, place, text, type, local
         }
         put("." function_name[called])
         offer_change("E0208 method", piece_count, piece_count, ".unknown_method")
+    } else if (called in module_of_function) {
+        put_function_of_library(called)
     } else {
         put(function_name[called])
         offer_change("E0205 function", piece_count, piece_count, "unknown_function")
         offer_called_variable()
     }
+    note_uses_of_call(called, "needs", function_needs[called])
     outer_is_in_head = is_in_head
     is_in_head = 0
     if (local > 0) {
@@ -85,8 +102,33 @@ function put_call(called, depth, is_tried,    position, place, text, type, local
         local_is_excluded[local]--
     }
     is_in_head = outer_is_in_head
-    if (function_error[called] != "" && !is_tried) {
+    put_mark(called, is_tried)
+    first_piece_of_call = first
+    last_piece_of_call = piece_count
+    last_called = called
+}
+
+function offer_needless_try(first) {
+    if (first_piece_of_call == first && last_piece_of_call == piece_count && function_errors[last_called] == "") {
+        offer_change("E0404 variable", first - 1, first - 1, " = try ")
+    }
+}
+
+function put_mark(called, is_tried) {
+    if (function_errors[called] == "") {
+        put("")
+        offer_change("E0404 call", piece_count, piece_count, "?")
+    } else if (!is_tried) {
         put("?")
+        offer_change("E0402 call", piece_count, piece_count, "")
+        offer_change("E0405 second mark", piece_count, piece_count, "??")
+        note_uses_of_call(called, "fails", function_errors[called])
+    }
+}
+
+function note_uses_of_call(called, key, names) {
+    if (called != current_function) {
+        note_uses(key, names, called in is_written)
     }
 }
 

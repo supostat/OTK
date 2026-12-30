@@ -2,16 +2,22 @@ function put_specification(    key_count, requires_count, ensures_count, is_long
     gather_places()
     requires_count = printable_places() != "" && chance(25) ? 1 + random(2) : 0
     ensures_count = has_checkable_result() && chance(25)
-    key_count = (current_error != "") + (requires_count > 0) + ensures_count
+    key_count = (current_needs != "") + (current_errors != "") + (requires_count > 0) + ensures_count
     if (key_count == 0) {
         return
     }
     is_long = key_count > 1
     start_line()
     put("@spec(")
+    line_of_block[current_function] = line_count
+    opening_of_block[current_function] = piece_count
+    block_is_long[current_function] = is_long
     nesting += is_long
-    if (current_error != "") {
-        put_failure_key(is_long)
+    if (current_needs != "") {
+        put_set("needs", current_needs, is_long)
+    }
+    if (current_errors != "") {
+        put_set("fails", current_errors, is_long)
     }
     if (requires_count > 0) {
         put_requirements(requires_count, is_long)
@@ -24,6 +30,7 @@ function put_specification(    key_count, requires_count, ensures_count, is_long
         start_line()
     }
     put(")")
+    closing_of_block[current_function] = piece_count
 }
 
 function start_key(name, is_long) {
@@ -37,10 +44,20 @@ function end_key(is_long) {
     put(is_long ? "}," : "}")
 }
 
-function put_failure_key(is_long) {
-    start_key("fails", is_long)
-    put(" ")
-    put_type_name(current_error)
+function put_set(key, names, is_long,    count, position, words) {
+    start_key(key, is_long)
+    line_of_set[current_function, key] = line_count
+    count = split(names, words, " ")
+    for (position = 1; position <= count; position++) {
+        put(position == 1 ? " " : ", ")
+        if (key == "needs") {
+            put(words[position])
+        } else {
+            put_type_name(words[position])
+            mention_error(words[position])
+        }
+        piece_of_name[current_function, key, position] = piece_count
+    }
     put(" ")
     end_key(is_long)
 }
@@ -73,6 +90,7 @@ function put_condition(    place, type) {
     put_place(place)
     put(" " pick_comparison(type) " ")
     put_expected("operand of a condition", type, 1, 0, SUM_LEVEL)
+    offer_effect_in_a_condition("E0304 requires")
 }
 
 function pick_comparison(type) {
@@ -97,6 +115,7 @@ function put_promise(is_long) {
         put(" " pick_comparison(current_result) " ")
         put_value_on_entry()
     }
+    offer_effect_in_a_condition("E0304 ensures")
     put(" ")
     end_key(is_long)
     is_in_condition = 0

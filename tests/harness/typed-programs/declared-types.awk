@@ -157,4 +157,5 @@ function put_refinement(name) {
     } else {
         put(" where self >= " lowest[name] " && self <= " highest[name])
     }
+    offer_effect_in_a_condition("E0304 where")
 }

@@ -1,0 +1,14 @@
+import std.fs
+import std.fs.FsError
+
+@spec(needs: { fs })
+pub fn length_of(path: Str) -> i64 {
+    let text = fs.read_text(path) // expect-error: E0402
+    if text.is_err() {
+        return 0
+    }
+    return match text {
+        Ok(found) => found.len(),
+        Err(_: FsError) => 0,
+    }
+}
