@@ -208,8 +208,9 @@ fn sets_that_say_too_little_are_repaired_by_the_fixes_alone() {
 
 #[test]
 fn sets_that_say_too_much_are_repaired_by_rounds_of_fixes_and_formatting() {
-    let mut added = AddedNames::default();
+    let mut added_in_the_run = AddedNames::default();
     for seed in seeds_of_this_run(SEEDS) {
+        let mut added = AddedNames::default();
         let directory = directory_of_canonical_programs("sets_that_say_too_much", seed);
         let canonical_texts = texts_in(&directory);
         let mut texts = canonical_texts.clone();
@@ -234,7 +235,7 @@ fn sets_that_say_too_much_are_repaired_by_rounds_of_fixes_and_formatting() {
                 if repaired.contains_key(&file) {
                     assert!(
                         earlier_texts.insert((file, text)),
-                        "a text came back: {report}"
+                        "seed {seed}, round {rounds}: a text came back: {report}"
                     );
                 }
             }
@@ -246,15 +247,17 @@ fn sets_that_say_too_much_are_repaired_by_rounds_of_fixes_and_formatting() {
             added.effects, added.errors
         );
         assert_eq!(texts_in(&directory), canonical_texts, "seed {seed}");
+        added_in_the_run.effects += added.effects;
+        added_in_the_run.errors += added.errors;
     }
     assert!(
-        added.effects >= FEWEST_ADDED_NAMES,
+        added_in_the_run.effects >= FEWEST_ADDED_NAMES,
         "{} effects",
-        added.effects
+        added_in_the_run.effects
     );
     assert!(
-        added.errors >= FEWEST_ADDED_NAMES,
+        added_in_the_run.errors >= FEWEST_ADDED_NAMES,
         "{} errors",
-        added.errors
+        added_in_the_run.errors
     );
 }
