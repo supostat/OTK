@@ -27,27 +27,29 @@ has decided whether it stays.
 ## tests/harness/typed-programs/wrong-sets.awk: `if (!has_callers_outside(position))`
 
 - Not planted: `E0303`, an unused effect of a function that others call.
-- Answer of check: one `E0303` at the function, when its callers list the effect. A caller that does not list it gets an
-  `E0301` of its own, because it is compared with what the function declares; without the unused name both go away.
-- Pinned by: `tests/compile-fail/effects/unused_effect_that_a_caller_lists.otk`; the second `E0301` is a question for
-  the owner.
+- Answer of check: one `E0303` at the function, whether its callers list the effect or not. A caller that calls it in a
+  condition gets no `E0304`.
+- Pinned by: `tests/compile-fail/effects/unused_effect_that_a_caller_lists.otk`,
+  `tests/compile-fail/effects/unused_effect_that_a_caller_lacks.otk`,
+  `tests/compile-fail/effects/unused_effect_of_a_call_in_requires.otk`
 
 ## tests/harness/typed-programs/wrong-sets.awk: `if (has_callers_outside(position) || position in has_error_arms)`
 
 - Not planted: `E0403`, an unused error of a function that others call, or whose errors a `match` names. The condition
   stands in `can_have_other_errors`.
-- Answer of check: one `E0403` at the function, when its callers pass the error on. A bare call gets an `E0402` as well,
-  and a `match` without an arm for the error gets an `E0218` as well. Between functions that call each other a bare call
-  is the only error, because it silences the `E0403`.
+- Answer of check: one `E0403` at the function, whether its callers pass the error on, call it bare or lack an arm for
+  the error, also when the functions call each other.
 - Pinned by: `tests/compile-fail/errors/unused_error_that_a_caller_passes_on.otk`,
-  `tests/compile-fail/errors/bare_call_between_functions_that_call_each_other.otk`; the second `E0402` and the second
-  `E0218` are a question for the owner.
+  `tests/compile-fail/errors/unused_error_that_a_caller_propagates.otk`,
+  `tests/compile-fail/errors/unused_error_of_a_bare_call.otk`,
+  `tests/compile-fail/errors/unused_error_without_an_arm.otk`,
+  `tests/compile-fail/errors/bare_call_between_functions_that_call_each_other.otk`
 
 ## tests/harness/typed-programs/wrong-sets.awk: `return errors != "" || !((position, position) in is_called_by)`
 
 - Not planted: `E0403`, an unused error of a function that has no errors and calls itself. The condition stands in
   `can_have_other_errors`.
-- Answer of check: one `E0402` at the call of itself, which silences the `E0403`. With `?` on that call one `E0403`.
+- Answer of check: one `E0403` at the function, with a bare call of itself as well as with `?` on that call.
 - Pinned by: `tests/compile-fail/errors/bare_call_of_the_function_itself.otk`,
   `tests/compile-fail/errors/error_of_a_function_that_calls_itself.otk`
 

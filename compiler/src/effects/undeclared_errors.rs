@@ -10,6 +10,7 @@ use crate::effects::function_group::FunctionGroup;
 use crate::effects::import_fix::fix_of_import;
 use crate::effects::plain_name::PlainName;
 use crate::effects::raised_error::RaisedError;
+use crate::effects::reaching_names::ReachingNames;
 use crate::effects::set_fix::fix_of_set;
 use crate::names::declaration_id::DeclarationId;
 use crate::names::program_names::ProgramNames;
@@ -24,15 +25,17 @@ pub fn undeclared_errors(
     names: &ProgramNames,
     types: &ProgramTypes,
     effects: &DeclaredEffects,
+    reaching_errors: &ReachingNames<CheckedTypeId>,
     group: &FunctionGroup<CheckedTypeId>,
     parsed: &ParsedSource,
     declaration: &DeclarationFacts,
 ) -> Vec<Diagnostic> {
-    let mut found = errors_of_conditions(effects, parsed, &declaration.body);
+    let mut found = errors_of_conditions(effects, reaching_errors, parsed, &declaration.body);
     match declaration.id {
         Some(function) => found.extend(missing_errors(
             names,
             types,
+            reaching_errors,
             group,
             parsed,
             declaration,
@@ -45,6 +48,7 @@ pub fn undeclared_errors(
 
 fn errors_of_conditions(
     effects: &DeclaredEffects,
+    reaching_errors: &ReachingNames<CheckedTypeId>,
     parsed: &ParsedSource,
     body: &BodyFacts,
 ) -> Vec<Diagnostic> {
@@ -61,7 +65,7 @@ fn errors_of_conditions(
     for call in &body.calls {
         if let Some(mark) = call.propagation()
             && call.is_in_condition
-            && !call.fails.is_empty()
+            && !reaching_errors.errors_of(call).is_empty()
             && !effects.is_effect_in_a_condition(call)
         {
             let name = written_name(parsed, call.written_callee);
@@ -94,6 +98,7 @@ fn failures_of_a_test(parsed: &ParsedSource, body: &BodyFacts) -> Vec<Diagnostic
 fn missing_errors(
     names: &ProgramNames,
     types: &ProgramTypes,
+    reaching_errors: &ReachingNames<CheckedTypeId>,
     group: &FunctionGroup<CheckedTypeId>,
     parsed: &ParsedSource,
     declaration: &DeclarationFacts,
@@ -106,7 +111,11 @@ fn missing_errors(
     let mut known: BTreeSet<CheckedTypeId> = declared.iter().copied().collect();
     let mut missing = Vec::new();
     for raised in declaration.body.raised_errors() {
-        if group.uses(&raised.error)
+        let may_come = raised
+            .propagated_from
+            .is_none_or(|call| reaching_errors.may_come_from(call.callee, raised.error));
+        if may_come
+            && group.uses(&raised.error)
             && !types.holds_invalid_type(raised.error)
             && known.insert(raised.error)
         {

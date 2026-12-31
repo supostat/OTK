@@ -6,6 +6,7 @@ use crate::effects::callee_name::written_name;
 use crate::effects::declared_effects::DeclaredEffects;
 use crate::effects::mark_kind::MarkKind;
 use crate::effects::misplaced_mark::MisplacedMark;
+use crate::effects::reaching_names::ReachingNames;
 use crate::effects::recorded_call::RecordedCall;
 use crate::fix::Fix;
 use crate::names::program_names::ProgramNames;
@@ -13,6 +14,7 @@ use crate::parsed_source::ParsedSource;
 use crate::source_file::BLANKS;
 use crate::span::Span;
 use crate::types::checked_type::CheckedType;
+use crate::types::checked_type_id::CheckedTypeId;
 use crate::types::name_denotation::object_name;
 use crate::types::program_types::ProgramTypes;
 use crate::types::type_arena::TypeArena;
@@ -22,6 +24,7 @@ pub fn wrong_marks(
     names: &ProgramNames,
     types: &ProgramTypes,
     effects: &DeclaredEffects,
+    reaching_errors: &ReachingNames<CheckedTypeId>,
     parsed: &ParsedSource,
     body: &BodyFacts,
 ) -> Vec<Diagnostic> {
@@ -36,12 +39,13 @@ pub fn wrong_marks(
     }
     for call in &body.calls {
         let is_bare = call.mark.is_none() && !call.is_under_a_misplaced_mark;
-        if is_bare && !call.fails.is_empty() && !effects.is_effect_in_a_condition(call) {
+        let fails = reaching_errors.errors_of(call);
+        if is_bare && !fails.is_empty() && !effects.is_effect_in_a_condition(call) {
             errors.push(Diagnostic::at(
                 &parsed.source,
                 DiagnosticCode::ErrorNotHandled,
                 object_name(parsed, call.written_callee).start,
-                bare_call_message(names, types, parsed, call),
+                bare_call_message(names, types, parsed, call, &fails),
             ));
         }
     }
@@ -116,12 +120,13 @@ fn bare_call_message(
     types: &ProgramTypes,
     parsed: &ParsedSource,
     call: &RecordedCall,
+    fails: &[CheckedTypeId],
 ) -> String {
     let name = written_name(parsed, call.written_callee);
     let mut problem = format!("`{name}` can fail");
-    if !call.fails.contains(&TypeArena::UNKNOWN) {
+    if !fails.contains(&TypeArena::UNKNOWN) {
         let mut errors = Vec::new();
-        for error in &call.fails {
+        for error in fails {
             let text = type_text(&types.declared.arena, names, *error);
             errors.push(format!("`{text}`"));
         }

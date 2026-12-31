@@ -1175,8 +1175,8 @@ fn a_function_is_asked_for_an_error_that_its_group_raises_or_that_comes_from_out
             "  fix: before line 1 insert `@spec(fails: { Str })`\n",
             "main.otk:14:24: error[E0401] error_not_declared: ",
             "`outside` propagates `Str` from `second` ",
-            "but `Str` is not listed in `fails` of its @spec; `fails` also lacks `i64`\n",
-            "  fix: before line 13 insert `@spec(fails: { Str, i64 })`\n",
+            "but `Str` is not listed in `fails` of its @spec\n",
+            "  fix: before line 13 insert `@spec(fails: { Str })`\n",
         ),
     );
 }
@@ -1201,6 +1201,595 @@ fn a_group_of_errors_ends_at_a_try() {
             "main.otk:9:16: error[E0403] unused_error: ",
             "`second` never fails with `Str`: remove it from `fails`\n",
             "  fix: delete line 9 `@spec(fails: { Str })`\n",
+        ),
+    );
+}
+
+#[test]
+fn an_unused_error_is_named_only_at_the_function_that_lists_it() {
+    assert_check(
+        "unused_error_beside_a_raised_one",
+        concat!(
+            "pub enum SizeError {\n    Empty,\n}\n\n",
+            "@spec(fails: { SizeError, Str })\n",
+            "pub fn size_of(text: Str) -> i64 {\n    if text.len() == 0 {\n",
+            "        fail SizeError.Empty\n    }\n    return text.len()\n}\n\n",
+            "pub fn bare(text: Str) -> i64 {\n    return size_of(text)\n}\n\n",
+            "pub fn passed_on(text: Str) -> i64 {\n    return size_of(text)?\n}\n\n",
+            "pub fn matched(text: Str) -> i64 {\n    return match try size_of(text) {\n",
+            "        Ok(size) => size,\n    }\n}\n\n",
+            "pub fn without_ok(text: Str) -> i64 {\n",
+            "    return match try size_of(text) {\n        Err(_: SizeError) => 0,\n",
+            "    }\n}\n\n",
+            "@spec(requires: { size_of(text) > 0, size_of(text)? > 0 })\n",
+            "pub fn in_conditions(text: Str) -> i64 {\n    return text.len()\n}\n",
+        ),
+        concat!(
+            "main.otk:5:27: error[E0403] unused_error: ",
+            "`size_of` never fails with `Str`: remove it from `fails`\n",
+            "  fix: on line 5 replace `{ SizeError, Str }` with `{ SizeError }`\n",
+            "main.otk:14:12: error[E0402] error_not_handled: ",
+            "`size_of` can fail with `SizeError`: pass the error on with `size_of(...)?` ",
+            "or look at it with `match try size_of(...)`\n",
+            "main.otk:18:25: error[E0401] error_not_declared: ",
+            "`passed_on` propagates `SizeError` from `size_of` but `SizeError` is not ",
+            "listed in `fails` of its @spec\n",
+            "  fix: before line 17 insert `@spec(fails: { SizeError })`\n",
+            "main.otk:22:12: error[E0218] non_exhaustive_match: ",
+            "this `match` has no arm for `Err(_: SizeError)`\n",
+            "main.otk:28:12: error[E0218] non_exhaustive_match: this `match` has no arm for `Ok`\n",
+            "main.otk:33:19: error[E0402] error_not_handled: ",
+            "`size_of` can fail with `SizeError`, and a condition cannot: look at the ",
+            "error with `match try size_of(...)`\n",
+            "main.otk:33:51: error[E0401] error_not_declared: ",
+            "a condition cannot fail: look at the error of `size_of` with `match try ",
+            "size_of(...)`\n",
+        ),
+    );
+}
+
+#[test]
+fn an_unused_error_says_nothing_about_a_condition_that_calls_its_function() {
+    assert_check(
+        "unused_error_in_conditions",
+        concat!(
+            "@spec(fails: { Str })\n",
+            "pub fn double(size: i64) -> i64 {\n    return size * 2\n}\n\n",
+            "@spec(requires: { double(size) > 0, double(size)? > 0 })\n",
+            "pub fn in_conditions(size: i64) -> i64 {\n    return size\n}\n",
+        ),
+        concat!(
+            "main.otk:1:16: error[E0403] unused_error: ",
+            "`double` never fails with `Str`: remove it from `fails`\n",
+            "  fix: delete line 1 `@spec(fails: { Str })`\n",
+        ),
+    );
+}
+
+#[test]
+fn a_function_between_that_lacks_an_error_does_not_hide_it_from_its_callers() {
+    assert_check(
+        "error_raised_deeper",
+        concat!(
+            "@spec(fails: { Str })\n",
+            "pub fn deepest(size: i64) -> i64 {\n    if size == 0 {\n",
+            "        fail \"none\"\n    }\n    return size\n}\n\n",
+            "pub fn between(size: i64) -> i64 {\n    return deepest(size)?\n}\n\n",
+            "@spec(fails: { Str })\n",
+            "pub fn above(size: i64) -> i64 {\n    return between(size)\n}\n\n",
+            "pub fn top(size: i64) -> i64 {\n    return above(size)\n}\n\n",
+            "@spec(fails: { Str })\n",
+            "pub fn bare(size: i64) -> i64 {\n    return deepest(size)\n}\n\n",
+            "pub fn over_the_bare_call(size: i64) -> i64 {\n    return bare(size)?\n}\n",
+        ),
+        concat!(
+            "main.otk:10:25: error[E0401] error_not_declared: ",
+            "`between` propagates `Str` from `deepest` but `Str` is not listed in ",
+            "`fails` of its @spec\n",
+            "  fix: before line 9 insert `@spec(fails: { Str })`\n",
+            "main.otk:19:12: error[E0402] error_not_handled: ",
+            "`above` can fail with `Str`: pass the error on with `above(...)?` or look ",
+            "at it with `match try above(...)`\n",
+            "main.otk:24:12: error[E0402] error_not_handled: ",
+            "`deepest` can fail with `Str`: pass the error on with `deepest(...)?` or ",
+            "look at it with `match try deepest(...)`\n",
+            "main.otk:28:22: error[E0401] error_not_declared: ",
+            "`over_the_bare_call` propagates `Str` from `bare` but `Str` is not listed ",
+            "in `fails` of its @spec\n",
+            "  fix: before line 27 insert `@spec(fails: { Str })`\n",
+        ),
+    );
+}
+
+#[test]
+fn the_errors_of_a_function_with_something_unknown_are_taken_as_listed() {
+    assert_check(
+        "errors_of_wrong_functions",
+        concat!(
+            "pub struct Holder {\n    cause: SizeEror,\n}\n\n",
+            "@spec(fails: { Str })\n",
+            "pub fn broken() -> i64 {\n    return \"one\"\n}\n\n",
+            "pub fn over_a_wrong_function() -> i64 {\n    return broken()\n}\n\n",
+            "@spec(fails: { Str })\n",
+            "pub fn middle() -> i64 {\n    return broken()?\n}\n\n",
+            "pub fn over_a_middle_function() -> i64 {\n    return match try middle() {\n",
+            "        Ok(size) => size,\n    }\n}\n\n",
+            "@spec(fails: { SizeEror, Str })\n",
+            "pub fn with_an_unknown_error(size: i64) -> i64 {\n    return size\n}\n\n",
+            "pub fn over_an_unknown_error() -> i64 {\n",
+            "    return with_an_unknown_error(1)\n}\n\n",
+            "@spec(fails: { Str })\n",
+            "pub fn with_an_unknown_call(holder: Holder) -> i64 {\n",
+            "    return holder.cause.size()\n}\n\n",
+            "pub fn over_an_unknown_call(holder: Holder) -> i64 {\n",
+            "    return with_an_unknown_call(holder)\n}\n\n",
+            "@spec(fails: { Str })\n",
+            "pub fn with_an_unknown_fail(holder: Holder) -> i64 {\n",
+            "    fail holder.cause\n}\n\n",
+            "pub fn over_an_unknown_fail(holder: Holder) -> i64 {\n",
+            "    return with_an_unknown_fail(holder)\n}\n",
+        ),
+        concat!(
+            "main.otk:2:12: error[E0206] unknown_type: there is no type `SizeEror`\n",
+            "main.otk:7:12: error[E0209] type_mismatch: expected `i64`, found `Str`\n",
+            "main.otk:11:12: error[E0402] error_not_handled: ",
+            "`broken` can fail with `Str`: pass the error on with `broken(...)?` or look ",
+            "at it with `match try broken(...)`\n",
+            "main.otk:20:12: error[E0218] non_exhaustive_match: ",
+            "this `match` has no arm for `Err(_: Str)`\n",
+            "main.otk:25:16: error[E0206] unknown_type: there is no type `SizeEror`\n",
+            "main.otk:31:12: error[E0402] error_not_handled: ",
+            "`with_an_unknown_error` can fail: pass the error on with ",
+            "`with_an_unknown_error(...)?` or look at it with `match try ",
+            "with_an_unknown_error(...)`\n",
+            "main.otk:40:12: error[E0402] error_not_handled: ",
+            "`with_an_unknown_call` can fail with `Str`: pass the error on with ",
+            "`with_an_unknown_call(...)?` or look at it with `match try ",
+            "with_an_unknown_call(...)`\n",
+            "main.otk:49:12: error[E0402] error_not_handled: ",
+            "`with_an_unknown_fail` can fail with `Str`: pass the error on with ",
+            "`with_an_unknown_fail(...)?` or look at it with `match try ",
+            "with_an_unknown_fail(...)`\n",
+        ),
+    );
+}
+
+#[test]
+fn the_names_of_a_function_with_a_needless_mark_are_taken_as_listed() {
+    assert_check(
+        "names_of_a_function_with_a_needless_mark",
+        concat!(
+            "@spec(fails: { Str })\n",
+            "pub fn first_size(mut texts: Vec<Str>) -> i64 {\n",
+            "    let first = texts.pop()?\n    return first.len()\n}\n\n",
+            "@spec(needs: { time })\n",
+            "pub fn second_size(mut texts: Vec<Str>) -> i64 {\n",
+            "    let second = texts.pop()?\n    return second.len()\n}\n\n",
+            "pub fn total(mut texts: Vec<Str>) -> i64 {\n",
+            "    return first_size(texts) + second_size(texts)\n}\n",
+        ),
+        concat!(
+            "main.otk:3:28: error[E0404] call_cannot_fail: ",
+            "`texts.pop` cannot fail: remove the `?` and look at its `Option` with ",
+            "`match`, `is_some()` or `unwrap()`\n",
+            "main.otk:9:29: error[E0404] call_cannot_fail: ",
+            "`texts.pop` cannot fail: remove the `?` and look at its `Option` with ",
+            "`match`, `is_some()` or `unwrap()`\n",
+            "main.otk:14:12: error[E0402] error_not_handled: ",
+            "`first_size` can fail with `Str`: pass the error on with `first_size(...)?` ",
+            "or look at it with `match try first_size(...)`\n",
+            "main.otk:14:32: error[E0301] effect_not_declared: ",
+            "`total` calls `second_size` but `time` is not listed in `needs` of its @spec\n",
+            "  fix: before line 13 insert `@spec(needs: { time })`\n",
+        ),
+    );
+}
+
+#[test]
+fn a_missing_arm_is_silent_when_one_call_of_the_outcome_has_the_unused_error() {
+    assert_check(
+        "calls_with_one_outcome_type",
+        concat!(
+            "pub enum SizeError {\n    Empty,\n}\n\n",
+            "@spec(fails: { Str })\n",
+            "pub fn double(size: i64) -> i64 {\n    return size * 2\n}\n\n",
+            "@spec(fails: { Str })\n",
+            "pub fn half(size: i64) -> i64 {\n    if size == 1 {\n        fail \"one\"\n",
+            "    }\n    return size / 2\n}\n\n",
+            "@spec(fails: { Str })\n",
+            "pub fn is_even(size: i64) -> bool {\n    return size % 2 == 0\n}\n\n",
+            "pub fn beside_the_same_outcome(size: i64) -> i64 {\n",
+            "    let first = try double(size)\n    if first.is_err() {\n",
+            "        return 0\n    }\n    return match try half(size) {\n",
+            "        Ok(found) => found,\n    }\n}\n\n",
+            "pub fn beside_another_outcome(size: i64) -> i64 {\n",
+            "    let first = try is_even(size)\n    if first.is_err() {\n",
+            "        return 0\n    }\n    return match try half(size) {\n",
+            "        Ok(found) => found,\n    }\n}\n\n",
+            "pub fn beside_a_bare_call(size: i64) -> i64 {\n",
+            "    let first = double(size)\n    return match try half(size) {\n",
+            "        Ok(found) => found + first,\n    }\n}\n",
+        ),
+        concat!(
+            "main.otk:5:16: error[E0403] unused_error: ",
+            "`double` never fails with `Str`: remove it from `fails`\n",
+            "  fix: delete line 5 `@spec(fails: { Str })`\n",
+            "main.otk:18:16: error[E0403] unused_error: ",
+            "`is_even` never fails with `Str`: remove it from `fails`\n",
+            "  fix: delete line 18 `@spec(fails: { Str })`\n",
+            "main.otk:38:12: error[E0218] non_exhaustive_match: ",
+            "this `match` has no arm for `Err(_: Str)`\n",
+            "main.otk:45:12: error[E0218] non_exhaustive_match: ",
+            "this `match` has no arm for `Err(_: Str)`\n",
+        ),
+    );
+}
+
+#[test]
+fn an_unused_error_that_waits_says_nothing_about_the_callers() {
+    assert_check(
+        "unused_error_that_waits",
+        concat!(
+            "pub enum SizeError {\n    Empty,\n}\n\n",
+            "@spec(fails: { Str })\n",
+            "pub fn half(size: i64) -> i64 {\n    if size == 1 {\n        fail \"one\"\n",
+            "    }\n    return size / 2\n}\n\n",
+            "@spec(fails: { SizeError })\n",
+            "pub fn middle(size: i64) -> i64 {\n    return match try half(size) {\n",
+            "        Ok(found) => found,\n    }\n}\n\n",
+            "pub fn bare(size: i64) -> i64 {\n    return middle(size)\n}\n\n",
+            "pub fn with_a_wrong_arm(size: i64) -> i64 {\n",
+            "    return match try middle(size) {\n        Ok(found) => found,\n",
+            "        Err(_: SizeError) => 0,\n        Err(_: Str) => 1,\n    }\n}\n",
+        ),
+        concat!(
+            "main.otk:15:12: error[E0218] non_exhaustive_match: ",
+            "this `match` has no arm for `Err(_: Str)`\n",
+        ),
+    );
+}
+
+#[test]
+fn a_call_in_a_condition_says_nothing_about_its_unused_effect() {
+    assert_check(
+        "unused_effect_beside_a_raised_error",
+        concat!(
+            "@spec(\n    needs: { fs },\n    fails: { Str },\n",
+            ")\n",
+            "pub fn load(path: Str) -> i64 {\n    if path.len() == 0 {\n",
+            "        fail \"empty\"\n    }\n    return path.len()\n}\n\n",
+            "@spec(requires: { load(path) > 0, load(path)? > 0 })\n",
+            "pub fn first(path: Str) -> i64 {\n    return path.len()\n}\n",
+        ),
+        concat!(
+            "main.otk:2:14: error[E0303] unused_effect: ",
+            "`load` never uses `fs`: remove it from `needs`\n",
+            "  fix: delete line 2 `    needs: { fs },`\n",
+            "main.otk:12:19: error[E0402] error_not_handled: ",
+            "`load` can fail with `Str`, and a condition cannot: look at the error with ",
+            "`match try load(...)`\n",
+            "main.otk:12:45: error[E0401] error_not_declared: ",
+            "a condition cannot fail: look at the error of `load` with `match try load(...)`\n",
+        ),
+    );
+}
+
+#[test]
+fn errors_of_tries_and_conditions_do_not_reach_the_callers() {
+    assert_check(
+        "errors_that_stay_inside",
+        concat!(
+            "import std.fs\nimport std.fs.FsError\n\npub enum SizeError {\n    Empty,\n",
+            "}\n\n",
+            "@spec(\n    needs: { fs },\n    fails: { FsError, SizeError, Str },\n",
+            "    requires: {\n        fs.read_text(path)? == \"\",\n",
+            "        if path == \"\" { fail \"a\" } else { true },\n",
+            "        size_of(path)? > 0,\n    },\n",
+            ")\n",
+            "pub fn tried(path: Str) -> i64 {\n    let text = try fs.read_text(path)\n",
+            "    let size = try size_of(path)\n    if text.is_ok() && size.is_ok() {\n",
+            "        return 1\n    }\n    return 0\n}\n\n",
+            "@spec(fails: { SizeError })\n",
+            "fn size_of(path: Str) -> i64 {\n    if path.len() == 0 {\n",
+            "        fail SizeError.Empty\n    }\n    return path.len()\n}\n\n",
+            "@spec(needs: { fs })\n",
+            "pub fn bare(path: Str) -> i64 {\n    return tried(path)\n}\n\n",
+            "@spec(needs: { fs }, fails: { FsError })\n",
+            "pub fn text_in(path: Str) -> Str {\n    return fs.read_text(path)?\n}\n\n",
+            "@spec(needs: { fs })\n",
+            "pub fn over_the_library(path: Str) -> Str {\n    return text_in(path)\n}\n",
+        ),
+        concat!(
+            "main.otk:12:12: error[E0304] effect_in_condition: ",
+            "`fs.read_text` needs `fs`, and a condition calls only pure functions: move ",
+            "this call into a body\n",
+            "main.otk:13:25: error[E0401] error_not_declared: ",
+            "a condition cannot fail: give `false` in place of the `fail`\n",
+            "main.otk:14:22: error[E0401] error_not_declared: ",
+            "a condition cannot fail: look at the error of `size_of` with `match try ",
+            "size_of(...)`\n",
+            "main.otk:46:12: error[E0402] error_not_handled: ",
+            "`text_in` can fail with `FsError`: pass the error on with `text_in(...)?` ",
+            "or look at it with `match try text_in(...)`\n",
+        ),
+    );
+}
+
+#[test]
+fn the_errors_of_a_group_with_a_wrong_type_are_asked_of_its_callers() {
+    assert_check(
+        "errors_of_a_wrong_group",
+        concat!(
+            "@spec(fails: { Str })\n",
+            "pub fn first(size: i64) -> i64 {\n",
+            "    return if size == 0 { \"none\" } else { second(size - 1)? }\n}\n\n",
+            "pub fn second(size: i64) -> i64 {\n    return first(size)?\n}\n\n",
+            "pub fn outside(size: i64) -> i64 {\n    return first(size)?\n}\n",
+        ),
+        concat!(
+            "main.otk:3:27: error[E0209] type_mismatch: expected `i64`, found `Str`\n",
+            "main.otk:11:23: error[E0401] error_not_declared: ",
+            "`outside` propagates `Str` from `first` but `Str` is not listed in `fails` ",
+            "of its @spec\n",
+            "  fix: before line 10 insert `@spec(fails: { Str })`\n",
+        ),
+    );
+}
+
+#[test]
+fn the_errors_of_a_function_that_lists_an_unknown_imported_error_are_taken_as_listed() {
+    assert_check(
+        "unknown_imported_error",
+        concat!(
+            "import std.fs.FileError\n\n@spec(fails: { FileError, Str })\n",
+            "pub fn size_of(text: Str) -> i64 {\n    return text.len()\n}\n\n",
+            "pub fn bare(text: Str) -> i64 {\n    return size_of(text)\n}\n\n",
+            "pub fn matched(text: Str) -> i64 {\n    return match try size_of(text) {\n",
+            "        Ok(size) => size,\n        Err(_: FileError) => 0,\n    }\n}\n",
+        ),
+        concat!(
+            "main.otk:1:15: error[E0202] unknown_imported_type: ",
+            "module `std.fs` has no type `FileError`\n",
+            "main.otk:9:12: error[E0402] error_not_handled: ",
+            "`size_of` can fail: pass the error on with `size_of(...)?` or look at it ",
+            "with `match try size_of(...)`\n",
+        ),
+    );
+}
+
+#[test]
+fn a_variable_of_a_silent_bare_call_has_the_type_of_the_result() {
+    assert_check(
+        "variable_of_a_silent_bare_call",
+        concat!(
+            "pub struct Token {\n    rows: Vec<i64>,\n}\n\n",
+            "@spec(fails: { Str })\n",
+            "pub fn merged(token: Token) -> Token {\n    return token\n}\n\n",
+            "@spec(fails: { Str })\n",
+            "pub fn total(token: Token) -> i64 {\n    let letter = merged(token)\n",
+            "    return letter.rows.len()\n}\n\n",
+            "pub fn outside(token: Token) -> i64 {\n    return total(token)\n}\n",
+        ),
+        concat!(
+            "main.otk:5:16: error[E0403] unused_error: ",
+            "`merged` never fails with `Str`: remove it from `fails`\n",
+            "  fix: delete line 5 `@spec(fails: { Str })`\n",
+            "main.otk:10:16: error[E0403] unused_error: ",
+            "`total` never fails with `Str`: remove it from `fails`\n",
+            "  fix: delete line 10 `@spec(fails: { Str })`\n",
+        ),
+    );
+}
+
+#[test]
+fn a_variable_of_a_silent_call_of_the_function_itself_has_the_type_of_the_result() {
+    assert_check(
+        "variable_of_a_silent_call_of_itself",
+        concat!(
+            "pub struct Token {\n    rows: Vec<i64>,\n}\n\n",
+            "@spec(fails: { Str })\n",
+            "pub fn merged(token: Token, size: i64) -> Token {\n    if size == 0 {\n",
+            "        return token\n    }\n",
+            "    let letter = merged(token.clone(), size - 1)\n",
+            "    debug(letter.rows.len())\n    return token\n}\n",
+        ),
+        concat!(
+            "main.otk:5:16: error[E0403] unused_error: ",
+            "`merged` never fails with `Str`: remove it from `fails`\n",
+            "  fix: delete line 5 `@spec(fails: { Str })`\n",
+        ),
+    );
+}
+
+#[test]
+fn a_needed_mark_after_a_silent_bare_call_is_no_error() {
+    assert_check(
+        "needed_mark_after_a_silent_bare_call",
+        concat!(
+            "pub struct Token {\n    rows: Vec<i64>,\n}\n\n",
+            "@spec(fails: { Str })\n",
+            "pub fn size(self: Token) -> i64 {\n    if self.rows.len() == 0 {\n",
+            "        fail \"empty\"\n    }\n    return self.rows.len()\n}\n\n",
+            "@spec(fails: { Str })\n",
+            "pub fn same(token: Token) -> Token {\n    return token\n}\n\n",
+            "@spec(fails: { Str })\n",
+            "pub fn total(token: Token) -> i64 {\n    let letter = same(token)\n",
+            "    return letter.size()?\n}\n",
+        ),
+        concat!(
+            "main.otk:13:16: error[E0403] unused_error: ",
+            "`same` never fails with `Str`: remove it from `fails`\n",
+            "  fix: delete line 13 `@spec(fails: { Str })`\n",
+        ),
+    );
+}
+
+#[test]
+fn a_mark_on_a_member_that_a_misused_bare_call_hides_waits() {
+    assert_check(
+        "mark_after_a_misused_bare_call",
+        concat!(
+            "pub struct Token {\n    rows: Vec<i64>,\n}\n\n",
+            "@spec(fails: { Str })\n",
+            "pub fn size(self: Token) -> i64 {\n    if self.rows.len() == 0 {\n",
+            "        fail \"empty\"\n    }\n    return self.rows.len()\n}\n\n",
+            "@spec(fails: { Str })\n",
+            "pub fn same(token: Token) -> Token {\n    return token\n}\n\n",
+            "@spec(fails: { Str })\n",
+            "pub fn total(token: Token) -> i64 {\n    let letter = same(token)\n",
+            "    debug(letter.width())\n    return letter.size()?\n}\n",
+        ),
+        concat!(
+            "main.otk:13:16: error[E0403] unused_error: ",
+            "`same` never fails with `Str`: remove it from `fails`\n",
+            "  fix: delete line 13 `@spec(fails: { Str })`\n",
+        ),
+    );
+}
+
+#[test]
+fn a_needless_mark_does_not_make_a_misused_bare_call_known() {
+    assert_check(
+        "needless_mark_beside_a_misused_bare_call",
+        concat!(
+            "pub struct Token {\n    rows: Vec<i64>,\n}\n\n",
+            "@spec(fails: { Str })\n",
+            "pub fn size(self: Token) -> i64 {\n    if self.rows.len() == 0 {\n",
+            "        fail \"empty\"\n    }\n    return self.rows.len()\n}\n\n",
+            "@spec(fails: { Str })\n",
+            "pub fn same(token: Token) -> Token {\n    return token\n}\n\n",
+            "@spec(fails: { Str })\n",
+            "pub fn total(token: Token, mut names: Vec<Str>) -> i64 {\n",
+            "    let name = names.pop()?\n    let letter = same(token)\n    debug(name)\n",
+            "    debug(letter.width())\n    return letter.size()?\n}\n",
+        ),
+        concat!(
+            "main.otk:13:16: error[E0403] unused_error: ",
+            "`same` never fails with `Str`: remove it from `fails`\n",
+            "  fix: delete line 13 `@spec(fails: { Str })`\n",
+        ),
+    );
+}
+
+#[test]
+fn a_misused_bare_call_of_the_function_itself_is_reported() {
+    assert_check(
+        "misused_bare_call_of_the_function_itself",
+        concat!(
+            "@spec(fails: { Str })\n",
+            "pub fn count_down(size: i64) -> i64 {\n    if size == 0 {\n",
+            "        return 0\n    }\n    let rest = count_down(size - 1)\n",
+            "    let text: Str = rest\n    return text.len()\n}\n",
+        ),
+        concat!(
+            "main.otk:6:16: error[E0402] error_not_handled: ",
+            "`count_down` can fail with `Str`: pass the error on with `count_down(...)?` ",
+            "or look at it with `match try count_down(...)`\n",
+        ),
+    );
+}
+
+#[test]
+fn a_bare_call_hides_no_effect_of_its_variable_unless_it_is_misused() {
+    assert_check(
+        "effects_after_bare_calls",
+        concat!(
+            "import std.io\n\npub struct Token {\n    rows: Vec<i64>,\n}\n\n",
+            "@spec(needs: { io })\n",
+            "pub fn show(self: Token) -> i64 {\n    io.print(\"token\")\n",
+            "    return self.rows.len()\n}\n\n",
+            "@spec(fails: { Str })\n",
+            "pub fn same(token: Token) -> Token {\n    if token.rows.len() == 0 {\n",
+            "        fail \"empty\"\n    }\n    return token\n}\n\n",
+            "@spec(fails: { Str })\n",
+            "pub fn total(token: Token) -> i64 {\n    let letter = same(token)\n",
+            "    return letter.show()\n}\n\n",
+            "pub fn is_right(token: Token) -> bool {\n    let letter = same(token)\n",
+            "    return letter.is_ok()\n}\n",
+        ),
+        concat!(
+            "main.otk:23:18: error[E0402] error_not_handled: ",
+            "`same` can fail with `Str`: pass the error on with `same(...)?` or look at ",
+            "it with `match try same(...)`\n",
+            "main.otk:24:19: error[E0301] effect_not_declared: ",
+            "`total` calls `letter.show` but `io` is not listed in `needs` of its @spec\n",
+            "  fix: on line 21 replace `@spec(fails: { Str })` with `@spec(\\n    needs: ",
+            "{ io },\\n    fails: { Str },\\n)`\n",
+            "main.otk:28:18: error[E0402] error_not_handled: ",
+            "`same` can fail with `Str`: pass the error on with `same(...)?` or look at ",
+            "it with `match try same(...)`\n",
+        ),
+    );
+}
+
+#[test]
+fn a_silent_bare_call_does_not_make_an_unknown_type_known() {
+    assert_check(
+        "silent_bare_call_beside_an_unknown_type",
+        concat!(
+            "pub struct Holder {\n    cause: SizeEror,\n}\n\n",
+            "@spec(fails: { Str })\n",
+            "pub fn double(size: i64) -> i64 {\n    return size * 2\n}\n\n",
+            "@spec(fails: { Str })\n",
+            "pub fn total(holder: Holder, size: i64) -> i64 {\n",
+            "    let doubled = double(size)\n    return holder.cause.size()? + doubled\n",
+            "}\n",
+        ),
+        concat!(
+            "main.otk:2:12: error[E0206] unknown_type: there is no type `SizeEror`\n",
+            "main.otk:5:16: error[E0403] unused_error: ",
+            "`double` never fails with `Str`: remove it from `fails`\n",
+            "  fix: delete line 5 `@spec(fails: { Str })`\n",
+        ),
+    );
+}
+
+#[test]
+fn a_mark_on_the_variable_of_a_bare_call_is_no_second_error() {
+    assert_check(
+        "mark_on_the_variable_of_a_bare_call",
+        concat!(
+            "@spec(fails: { Str })\n",
+            "pub fn half(size: i64) -> i64 {\n    if size == 1 {\n        fail \"one\"\n",
+            "    }\n    return size / 2\n}\n\n",
+            "@spec(fails: { Str })\n",
+            "pub fn marked_later(size: i64) -> i64 {\n    let found = half(size)\n",
+            "    return found?\n}\n\n",
+            "pub fn tried_later(size: i64) -> i64 {\n    let found = half(size)\n",
+            "    return match try found {\n        Ok(right) => right,\n",
+            "        Err(_: Str) => 0,\n    }\n}\n",
+        ),
+        concat!(
+            "main.otk:11:17: error[E0402] error_not_handled: ",
+            "`half` can fail with `Str`: pass the error on with `half(...)?` or look at ",
+            "it with `match try half(...)`\n",
+            "main.otk:16:17: error[E0402] error_not_handled: ",
+            "`half` can fail with `Str`: pass the error on with `half(...)?` or look at ",
+            "it with `match try half(...)`\n",
+        ),
+    );
+}
+
+#[test]
+fn the_names_of_a_function_with_a_needless_try_are_taken_as_listed() {
+    assert_check(
+        "names_of_a_function_with_a_needless_try",
+        concat!(
+            "pub struct Token {\n    size: i64,\n}\n\n",
+            "fn made(size: i64) -> Token {\n    return Token { size: size }\n}\n\n",
+            "@spec(needs: { time }, fails: { Str })\n",
+            "pub fn size_of(size: i64) -> i64 {\n    let first = try made(size)\n",
+            "    let second = first.size\n    return second.wrapping_add(1)\n}\n\n",
+            "pub fn total() -> i64 {\n    return size_of(1)\n}\n",
+        ),
+        concat!(
+            "main.otk:11:17: error[E0404] call_cannot_fail: `made` cannot fail: remove the `try`\n",
+            "main.otk:17:12: error[E0301] effect_not_declared: ",
+            "`total` calls `size_of` but `time` is not listed in `needs` of its @spec\n",
+            "  fix: before line 16 insert `@spec(needs: { time })`\n",
+            "main.otk:17:12: error[E0402] error_not_handled: ",
+            "`size_of` can fail with `Str`: pass the error on with `size_of(...)?` or ",
+            "look at it with `match try size_of(...)`\n",
         ),
     );
 }

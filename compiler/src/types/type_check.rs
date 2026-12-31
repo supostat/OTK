@@ -23,6 +23,8 @@ pub struct TypeCheck {
     pub is_in_ensures: bool,
     pub is_in_condition: bool,
     pub is_under_a_misplaced_mark: bool,
+    pub knows_types_of_bare_calls: bool,
+    pub keeps_a_bare_call: bool,
     pub called_functions: BTreeSet<usize>,
     pub facts: BodyFacts,
     pub errors: Vec<Diagnostic>,
@@ -38,6 +40,8 @@ impl TypeCheck {
             is_in_ensures: false,
             is_in_condition: false,
             is_under_a_misplaced_mark: false,
+            knows_types_of_bare_calls: false,
+            keeps_a_bare_call: false,
             called_functions: BTreeSet::new(),
             facts: BodyFacts::default(),
             errors: Vec::new(),
@@ -52,6 +56,10 @@ impl TypeCheck {
             checked_type
         };
         self.locals.declare(name, local_type);
+    }
+
+    pub fn count_of_mistakes(&self) -> usize {
+        self.errors.len() + self.facts.misplaced_marks.len()
     }
 
     pub fn add_call_of(&mut self, function: DeclarationId) {

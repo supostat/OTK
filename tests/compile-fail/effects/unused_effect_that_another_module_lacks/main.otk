@@ -1,0 +1,8 @@
+import shapes
+
+@spec(needs: { io })
+pub fn show_all(sizes: Vec<i64>) {
+    for size in sizes {
+        shapes.show(size)
+    }
+}

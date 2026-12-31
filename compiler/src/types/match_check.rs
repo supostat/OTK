@@ -1,4 +1,6 @@
 use crate::diagnostic_code::DiagnosticCode;
+use crate::effects::missing_value::MissingValue;
+use crate::effects::waiting_match::WaitingMatch;
 use crate::names::program_names::ProgramNames;
 use crate::parsed_source::ParsedSource;
 use crate::syntax::expression_id::ExpressionId;
@@ -40,16 +42,47 @@ pub fn check_patterns_of_match(
         check.control_flow.add_complete_match(id);
         return;
     }
-    if let Some(message) = incomplete_message(types, names, subject, &listed, &covered) {
-        check.report(
-            &parsed.source,
-            DiagnosticCode::NonExhaustiveMatch,
-            parsed.tree.expression(id).span.start,
-            message,
+    if has_unlisted_values(types, subject, &listed) {
+        let subject = type_text(&types.declared.arena, names, subject);
+        let message = format!(
+            "this `match` needs an arm `_`: its arms do not name every value of `{subject}`"
         );
-    } else if !has_unknown_values(types, subject) {
-        check.control_flow.add_complete_match(id);
+        report_incomplete(check, parsed, id, message);
+        return;
     }
+    let missing = missing_values(types, names, subject, &listed, &covered);
+    if missing.is_empty() {
+        if !has_unknown_values(types, subject) {
+            check.control_flow.add_complete_match(id);
+        }
+    } else if is_outcome(types, subject) {
+        check.facts.waiting_matches.push(WaitingMatch {
+            offset: parsed.tree.expression(id).span.start,
+            outcome: subject,
+            missing,
+        });
+    } else {
+        let texts = Vec::from_iter(missing.iter().map(|value| value.text.as_str()));
+        report_incomplete(check, parsed, id, message_about_missing_arms(&texts));
+    }
+}
+
+pub fn message_about_missing_arms(values: &[&str]) -> String {
+    format!("this `match` has no arm for {}", values.join(", "))
+}
+
+fn report_incomplete(
+    check: &mut TypeCheck,
+    parsed: &ParsedSource,
+    id: ExpressionId,
+    message: String,
+) {
+    check.report(
+        &parsed.source,
+        DiagnosticCode::NonExhaustiveMatch,
+        parsed.tree.expression(id).span.start,
+        message,
+    );
 }
 
 fn check_order_of_patterns<'a>(
@@ -118,12 +151,16 @@ fn may_match_a_missing_error(
     pattern: &CheckedPattern,
     covered: &CoveredValues,
 ) -> bool {
-    let arena = &types.declared.arena;
-    matches!(arena.checked_type(subject), CheckedType::Outcome { .. })
+    is_outcome(types, subject)
         && pattern.matched == MatchedValues::Everything
         && covered
             .first_pattern_with(&MatchedValues::Everything)
             .is_none()
+}
+
+fn is_outcome(types: &ProgramTypes, subject: CheckedTypeId) -> bool {
+    let arena = &types.declared.arena;
+    matches!(arena.checked_type(subject), CheckedType::Outcome { .. })
 }
 
 fn unreachable_message(pattern: &CheckedPattern, reason: &str) -> String {
@@ -174,36 +211,36 @@ fn listed_values(types: &ProgramTypes, subject: CheckedTypeId) -> Vec<MatchedVal
     }
 }
 
-fn incomplete_message(
+fn has_unlisted_values(
+    types: &ProgramTypes,
+    subject: CheckedTypeId,
+    listed: &[MatchedValues],
+) -> bool {
+    let checked_type = types.declared.arena.checked_type(subject);
+    listed.is_empty() && !matches!(checked_type, CheckedType::Unknown | CheckedType::Never)
+}
+
+fn missing_values(
     types: &ProgramTypes,
     names: &ProgramNames,
     subject: CheckedTypeId,
     listed: &[MatchedValues],
     covered: &CoveredValues,
-) -> Option<String> {
-    let arena = &types.declared.arena;
-    let subject_text = type_text(arena, names, subject);
-    if listed.is_empty() {
-        return match arena.checked_type(subject) {
-            CheckedType::Unknown | CheckedType::Never => None,
-            _ => Some(format!(
-                "this `match` needs an arm `_`: its arms do not name every value of `{subject_text}`"
-            )),
-        };
-    }
+) -> Vec<MissingValue> {
     let mut missing = Vec::new();
     for values in listed {
         if *values != UNKNOWN_ERROR && covered.lacks(values) {
-            missing.push(missing_text(types, names, subject, values));
+            let error = match values {
+                MatchedValues::ErrorOfType(error) => Some(*error),
+                _ => None,
+            };
+            missing.push(MissingValue {
+                text: missing_text(types, names, subject, values),
+                error,
+            });
         }
     }
-    if missing.is_empty() {
-        return None;
-    }
-    Some(format!(
-        "this `match` has no arm for {}",
-        missing.join(", ")
-    ))
+    missing
 }
 
 fn missing_text(

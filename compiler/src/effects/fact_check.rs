@@ -1,9 +1,13 @@
 use crate::diagnostic::Diagnostic;
 use crate::effects::declaration_facts::DeclarationFacts;
 use crate::effects::declared_effects::DeclaredEffects;
-use crate::effects::doubtful_declarations::{doubtful_declarations, functions_among};
+use crate::effects::doubtful_declarations::{
+    declarations_with_unknown_facts, doubtful_declarations, functions_among,
+};
 use crate::effects::effect_check::wrong_effects;
+use crate::effects::incomplete_matches::incomplete_matches;
 use crate::effects::mark_check::{needless_marks, wrong_marks};
+use crate::effects::reaching_names::ReachingNames;
 use crate::effects::undeclared_errors::undeclared_errors;
 use crate::effects::unused_effects::{groups_by_effects, unused_effects};
 use crate::effects::unused_errors::{groups_by_errors, unused_errors};
@@ -24,6 +28,10 @@ pub fn check_facts(
     let effects = DeclaredEffects::of(graph, facts);
     let by_effects = groups_by_effects(&effects, facts);
     let by_errors = groups_by_errors(types, facts);
+    let has_unknown_facts = declarations_with_unknown_facts(types, facts, reports);
+    let reaching_effects = ReachingNames::among_effects(&effects, facts, &has_unknown_facts);
+    let reaching_errors = ReachingNames::among_errors(types, facts, &has_unknown_facts);
+    let effects = effects.that_may_come(&reaching_effects);
     for (node, declaration) in facts.iter().enumerate() {
         add_errors_in(graph, reports, declaration, |parsed| {
             let group = by_effects.with(node);
@@ -32,6 +40,7 @@ pub fn check_facts(
                 names,
                 types,
                 &effects,
+                &reaching_errors,
                 parsed,
                 &declaration.body,
             ));
@@ -39,9 +48,16 @@ pub fn check_facts(
                 names,
                 types,
                 &effects,
+                &reaching_errors,
                 by_errors.with(node),
                 parsed,
                 declaration,
+            ));
+            errors.extend(incomplete_matches(
+                types,
+                &reaching_errors,
+                parsed,
+                &declaration.body,
             ));
             errors
         });

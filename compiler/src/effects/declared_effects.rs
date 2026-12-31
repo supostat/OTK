@@ -3,6 +3,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::effects::body_facts::BodyFacts;
 use crate::effects::declaration_facts::DeclarationFacts;
 use crate::effects::effect::Effect;
+use crate::effects::reaching_names::ReachingNames;
 use crate::effects::recorded_call::RecordedCall;
 use crate::effects::used_effect::UsedEffect;
 use crate::effects::written_effect::WrittenEffect;
@@ -25,6 +26,15 @@ impl DeclaredEffects {
                 let effects = written.iter().map(|written| written.effect);
                 of_functions.insert(id, effects.collect());
             }
+        }
+        DeclaredEffects { of_functions }
+    }
+
+    pub fn that_may_come(&self, reaching: &ReachingNames<Effect>) -> DeclaredEffects {
+        let mut of_functions = self.of_functions.clone();
+        for (function, effects) in &mut of_functions {
+            let callee = Callee::Declared(*function);
+            effects.retain(|effect| reaching.may_come_from(callee, *effect));
         }
         DeclaredEffects { of_functions }
     }

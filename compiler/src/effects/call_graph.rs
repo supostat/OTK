@@ -12,6 +12,14 @@ pub fn declarations_called_without_try(facts: &[DeclarationFacts]) -> Vec<Vec<us
     declarations_called_by(facts, |call| !call.is_tried())
 }
 
+pub fn declarations_that_give_effects(facts: &[DeclarationFacts]) -> Vec<Vec<usize>> {
+    declarations_called_by(facts, |call| !call.is_in_condition)
+}
+
+pub fn declarations_that_give_errors(facts: &[DeclarationFacts]) -> Vec<Vec<usize>> {
+    declarations_called_by(facts, |call| !call.is_in_condition && !call.is_tried())
+}
+
 fn declarations_called_by(
     facts: &[DeclarationFacts],
     is_included: impl Fn(&RecordedCall) -> bool,

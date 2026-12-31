@@ -1,0 +1,6 @@
+import std.io
+
+@spec(needs: { io, time }) // expect-error: E0303
+pub fn show(size: i64) {
+    io.print("{size}")
+}

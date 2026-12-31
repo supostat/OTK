@@ -156,7 +156,8 @@ fn an_unknown_effect_may_be_the_missing_one() {
         concat!(
             "import std.fs\nimport std.io\n\n",
             "@spec(needs: { file, io, stdio })\n",
-            "pub fn first(path: Str) -> bool {\n    return fs.exists(path)\n}\n\n",
+            "pub fn first(path: Str) -> bool {\n",
+            "    io.print(path)\n    return fs.exists(path)\n}\n\n",
             "@spec(needs: { fs })\n",
             "pub fn second(path: Str) -> bool {\n    return first(path)\n}\n\n",
             "pub fn third(path: Str) {\n    io.print(path)\n}\n",
@@ -166,12 +167,12 @@ fn an_unknown_effect_may_be_the_missing_one() {
             "the effects are `env`, `fs`, `io`, `net`, `proc`, `rand`, `time`\n",
             "main.otk:4:26: error[E0302] unknown_effect: there is no effect `stdio`; ",
             "the effects are `env`, `fs`, `io`, `net`, `proc`, `rand`, `time`\n",
-            "main.otk:11:12: error[E0301] effect_not_declared: ",
+            "main.otk:12:12: error[E0301] effect_not_declared: ",
             "`second` calls `first` but `io` is not listed in `needs` of its @spec\n",
-            "  fix: on line 9 replace `{ fs }` with `{ fs, io }`\n",
-            "main.otk:15:8: error[E0301] effect_not_declared: ",
+            "  fix: on line 10 replace `{ fs }` with `{ fs, io }`\n",
+            "main.otk:16:8: error[E0301] effect_not_declared: ",
             "`third` calls `io.print` but `io` is not listed in `needs` of its @spec\n",
-            "  fix: before line 14 insert `@spec(needs: { io })`\n",
+            "  fix: before line 15 insert `@spec(needs: { io })`\n",
         ),
     );
 }
@@ -485,9 +486,122 @@ fn a_function_is_asked_for_an_effect_that_its_group_uses_or_that_comes_from_outs
             "`first` calls `second` but `io` is not listed in `needs` of its @spec\n",
             "  fix: before line 3 insert `@spec(needs: { io })`\n",
             "main.otk:19:12: error[E0301] effect_not_declared: ",
-            "`outside` calls `third` but `fs` is not listed in `needs` of its @spec; ",
-            "`needs` also lacks `io`\n",
-            "  fix: before line 18 insert `@spec(needs: { fs, io })`\n",
+            "`outside` calls `third` but `io` is not listed in `needs` of its @spec\n",
+            "  fix: before line 18 insert `@spec(needs: { io })`\n",
+        ),
+    );
+}
+
+#[test]
+fn an_unused_effect_is_named_only_at_the_function_that_lists_it() {
+    assert_check(
+        "unused_effect_beside_a_used_one",
+        concat!(
+            "import std.io\n\n@spec(needs: { io, time })\n",
+            "pub fn show(text: Str) -> bool {\n    io.print(text)\n    return true\n}\n\n",
+            "pub fn first() -> bool {\n    return show(\"first\")\n}\n\n",
+            "@spec(requires: { show(text) })\n",
+            "pub fn second(text: Str) -> i64 {\n    return text.len()\n}\n",
+        ),
+        concat!(
+            "main.otk:3:20: error[E0303] unused_effect: ",
+            "`show` never uses `time`: remove it from `needs`\n",
+            "  fix: on line 3 replace `{ io, time }` with `{ io }`\n",
+            "main.otk:10:12: error[E0301] effect_not_declared: ",
+            "`first` calls `show` but `io` is not listed in `needs` of its @spec\n",
+            "  fix: before line 9 insert `@spec(needs: { io })`\n",
+            "main.otk:13:19: error[E0304] effect_in_condition: ",
+            "`show` needs `io`, and a condition calls only pure functions: move this ",
+            "call into a body\n",
+        ),
+    );
+}
+
+#[test]
+fn a_function_between_that_lacks_an_effect_does_not_hide_it_from_its_callers() {
+    assert_check(
+        "effect_used_deeper",
+        concat!(
+            "import std.io\n\n@spec(needs: { io })\npub fn deepest() {\n",
+            "    io.print(\"deepest\")\n}\n\n",
+            "pub fn between() {\n    deepest()\n}\n\n",
+            "@spec(needs: { io })\n",
+            "pub fn above() {\n    between()\n}\n\n",
+            "pub fn top() {\n    above()\n}\n",
+        ),
+        concat!(
+            "main.otk:9:5: error[E0301] effect_not_declared: ",
+            "`between` calls `deepest` but `io` is not listed in `needs` of its @spec\n",
+            "  fix: before line 8 insert `@spec(needs: { io })`\n",
+            "main.otk:18:5: error[E0301] effect_not_declared: ",
+            "`top` calls `above` but `io` is not listed in `needs` of its @spec\n",
+            "  fix: before line 17 insert `@spec(needs: { io })`\n",
+        ),
+    );
+}
+
+#[test]
+fn the_effects_of_a_function_with_a_wrong_type_are_taken_as_listed() {
+    assert_check(
+        "effects_of_a_wrong_function",
+        concat!(
+            "@spec(needs: { time })\n",
+            "pub fn broken() -> i64 {\n    return \"one\"\n}\n\n",
+            "@spec(needs: { time })\n",
+            "pub fn middle() -> i64 {\n    return broken()\n}\n\n",
+            "pub fn outer() -> i64 {\n    return middle()\n}\n",
+        ),
+        concat!(
+            "main.otk:3:12: error[E0209] type_mismatch: expected `i64`, found `Str`\n",
+            "main.otk:12:12: error[E0301] effect_not_declared: ",
+            "`outer` calls `middle` but `time` is not listed in `needs` of its @spec\n",
+            "  fix: before line 11 insert `@spec(needs: { time })`\n",
+        ),
+    );
+}
+
+#[test]
+fn the_effects_of_a_group_with_a_wrong_type_are_asked_of_its_callers() {
+    assert_check(
+        "effects_of_a_wrong_group",
+        concat!(
+            "@spec(needs: { time })\n",
+            "pub fn first(size: i64) -> i64 {\n",
+            "    return if size == 0 { \"none\" } else { second(size - 1) }\n}\n\n",
+            "pub fn second(size: i64) -> i64 {\n    return first(size)\n}\n\n",
+            "pub fn outside(size: i64) -> i64 {\n    return second(first(size))\n}\n",
+        ),
+        concat!(
+            "main.otk:3:27: error[E0209] type_mismatch: expected `i64`, found `Str`\n",
+            "main.otk:11:19: error[E0301] effect_not_declared: ",
+            "`outside` calls `first` but `time` is not listed in `needs` of its @spec\n",
+            "  fix: before line 10 insert `@spec(needs: { time })`\n",
+        ),
+    );
+}
+
+#[test]
+fn an_effect_of_a_condition_does_not_reach_the_callers() {
+    assert_check(
+        "effects_that_stay_in_conditions",
+        concat!(
+            "import std.fs\nimport std.time\n\n@spec(\n    needs: { fs },\n",
+            "    requires: { fs.exists(path) },\n",
+            ")\n",
+            "pub fn size_of(path: Str) -> i64 {\n    return path.len()\n}\n\n",
+            "@spec(needs: { time }, requires: { is_late(size) })\n",
+            "pub fn wait(size: i64) -> i64 {\n    return size\n}\n\n",
+            "@spec(needs: { time })\n",
+            "fn is_late(size: i64) -> bool {\n    return time.now_ms() > size\n}\n\n",
+            "pub fn total(path: Str) -> i64 {\n    return wait(size_of(path))\n}\n",
+        ),
+        concat!(
+            "main.otk:6:20: error[E0304] effect_in_condition: ",
+            "`fs.exists` needs `fs`, and a condition calls only pure functions: move ",
+            "this call into a body\n",
+            "main.otk:12:36: error[E0304] effect_in_condition: ",
+            "`is_late` needs `time`, and a condition calls only pure functions: move ",
+            "this call into a body\n",
         ),
     );
 }

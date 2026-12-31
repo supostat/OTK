@@ -93,13 +93,18 @@ fn type_of_value(
     value: ExpressionId,
 ) -> CheckedTypeId {
     let found = check_value(check, types, names, parsed, value);
-    if waits_for_the_right_mark(check, types, parsed, value, found) {
-        check.facts.has_a_value_without_a_type = true;
-        if !types.declared.arena.is_result_of_a_needless_try(found) {
-            return TypeArena::UNKNOWN;
-        }
+    if !waits_for_the_right_mark(check, types, parsed, value, found) {
+        return found;
     }
-    found
+    if types.declared.arena.is_result_of_a_needless_try(found) {
+        check.facts.has_a_value_without_a_type = true;
+        return found;
+    }
+    if check.knows_types_of_bare_calls {
+        return found;
+    }
+    check.keeps_a_bare_call = true;
+    TypeArena::UNKNOWN
 }
 
 fn type_of_place(

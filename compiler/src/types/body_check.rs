@@ -10,6 +10,7 @@ use crate::names::program_names::ProgramNames;
 use crate::parsed_source::ParsedSource;
 use crate::syntax::condition_set::ConditionSet;
 use crate::syntax::constant::Constant;
+use crate::syntax::declaration::Declaration;
 use crate::syntax::declaration_kind::DeclarationKind;
 use crate::syntax::function::Function;
 use crate::syntax::refinement::Refinement;
@@ -42,24 +43,9 @@ pub fn check_bodies(
     let mut facts = Vec::new();
     let mut next_named = 0;
     for (index, declaration) in parsed.tree.declarations.iter().enumerate() {
-        match &declaration.kind {
-            DeclarationKind::Structure(_) | DeclarationKind::Enumeration(_) => {}
-            DeclarationKind::Constant(constant) => {
-                check_constant(&mut check, types, names, parsed, constant);
-            }
-            DeclarationKind::Refinement(refinement) => {
-                check_predicate(&mut check, types, names, parsed, refinement);
-            }
-            DeclarationKind::Function(function) => {
-                check_function(&mut check, types, names, parsed, function);
-            }
-            DeclarationKind::Test(test) => {
-                let specification = test.specification.as_ref();
-                check.returned_type = TypeArena::NOTHING;
-                check_specification(&mut check, types, names, parsed, specification);
-                let expected = Expected::Discarded;
-                check_block(&mut check, types, names, parsed, &test.body, expected);
-            }
+        check_declaration(&mut check, types, names, parsed, declaration);
+        if mem::take(&mut check.keeps_a_bare_call) {
+            check_with_types_of_bare_calls(&mut check, types, names, parsed, declaration);
         }
         report.add_errors_in(index, mem::take(&mut check.errors));
         let called = mem::take(&mut check.called_functions);
@@ -86,6 +72,56 @@ pub fn check_bodies(
     let unused = calls.unused_functions(names.module(module), &parsed.source);
     report.add_unused_names_of_module(unused);
     facts
+}
+
+fn check_declaration(
+    check: &mut TypeCheck,
+    types: &mut ProgramTypes,
+    names: &ProgramNames,
+    parsed: &ParsedSource,
+    declaration: &Declaration,
+) {
+    match &declaration.kind {
+        DeclarationKind::Structure(_) | DeclarationKind::Enumeration(_) => {}
+        DeclarationKind::Constant(constant) => {
+            check_constant(check, types, names, parsed, constant);
+        }
+        DeclarationKind::Refinement(refinement) => {
+            check_predicate(check, types, names, parsed, refinement);
+        }
+        DeclarationKind::Function(function) => {
+            check_function(check, types, names, parsed, function);
+        }
+        DeclarationKind::Test(test) => {
+            let specification = test.specification.as_ref();
+            check.returned_type = TypeArena::NOTHING;
+            check_specification(check, types, names, parsed, specification);
+            let expected = Expected::Discarded;
+            check_block(check, types, names, parsed, &test.body, expected);
+        }
+    }
+}
+
+fn check_with_types_of_bare_calls(
+    check: &mut TypeCheck,
+    types: &mut ProgramTypes,
+    names: &ProgramNames,
+    parsed: &ParsedSource,
+    declaration: &Declaration,
+) {
+    let mistakes = check.count_of_mistakes();
+    let errors = mem::take(&mut check.errors);
+    let facts = mem::take(&mut check.facts);
+    let called_functions = mem::take(&mut check.called_functions);
+    check.knows_types_of_bare_calls = true;
+    check_declaration(check, types, names, parsed, declaration);
+    check.knows_types_of_bare_calls = false;
+    if check.count_of_mistakes() > mistakes {
+        check.errors = errors;
+        check.facts = facts;
+        check.facts.has_a_misused_bare_call = true;
+        check.called_functions = called_functions;
+    }
 }
 
 fn check_constant(

@@ -1,0 +1,8 @@
+@spec(needs: { io }) // expect-error: E0303
+fn double(size: i64) -> i64 {
+    return size * 2
+}
+
+pub fn double_of_one() -> i64 {
+    return double(1)
+}
