@@ -1,0 +1,3 @@
+pub fn label(words: Vec<Str>) -> Str {
+    return "first: ${words[0]}" // expect-error: E0005
+}

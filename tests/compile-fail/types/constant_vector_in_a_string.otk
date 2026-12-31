@@ -1,0 +1,5 @@
+const WORDS: Vec<Str> = ["one", "two"]
+
+pub fn label() -> Str {
+    return "words: ${WORDS}" // expect-error: E0213
+}

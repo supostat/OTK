@@ -1,0 +1,6 @@
+fn f(is_open: bool) {
+    match is_open {
+        true(_) => {}, // expect-error: E0101
+        false => {},
+    }
+}

@@ -1,0 +1,5 @@
+pub fn show(ratio: f64) {
+    for step in 0..ratio { // expect-error: E0213
+        debug(step)
+    }
+}

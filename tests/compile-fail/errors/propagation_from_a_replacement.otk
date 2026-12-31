@@ -1,0 +1,5 @@
+import std.mem
+
+pub fn taken(mut size: i64) -> i64 {
+    return mem.replace(mut size, 0)? // expect-error: E0404
+}

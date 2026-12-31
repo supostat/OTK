@@ -1,0 +1,8 @@
+fn scaled(size: i64, is_double: bool) -> i64 {
+    return if is_double { size * 2 } else { size }
+}
+
+pub fn double(size: i64) -> i64 {
+    debug(size)
+    return scaled(true) // expect-error: E0216
+}

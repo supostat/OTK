@@ -1,0 +1,7 @@
+import std.fs
+import std.fs.FsError
+
+@spec(needs: { fs })
+pub fn text_of(path: Str) -> Str {
+    return fs.read_text(path)? // expect-error: E0401
+}

@@ -1,0 +1,6 @@
+pub fn countDown(size: i64) -> i64 { // expect-error: E0701
+    if size <= 0 {
+        return 0
+    }
+    return countDown(size - 1)
+}

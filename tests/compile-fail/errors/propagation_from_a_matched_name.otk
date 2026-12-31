@@ -1,0 +1,6 @@
+pub fn is_empty(size: i64) -> bool {
+    return match size? { // expect-error: E0405
+        0 => true,
+        _ => false,
+    }
+}

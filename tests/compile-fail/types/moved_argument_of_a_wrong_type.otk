@@ -1,0 +1,7 @@
+fn count(move words: Vec<Str>) -> i64 {
+    return words.len()
+}
+
+pub fn count_of(move text: Str) -> i64 {
+    return count(move text) // expect-error: E0209
+}

@@ -1,0 +1,6 @@
+fn f(size: Option<i64>) {
+    match size {
+        Some(self) => {}, // expect-error: E0101
+        None => {},
+    }
+}

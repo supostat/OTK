@@ -1,0 +1,3 @@
+pub fn width(size: Option<i64>) -> i64 {
+    return size[0] // expect-error: E0213
+}

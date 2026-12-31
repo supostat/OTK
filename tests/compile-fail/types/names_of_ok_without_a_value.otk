@@ -1,0 +1,13 @@
+@spec(fails: { Str })
+pub fn check_size(size: i64) {
+    if size < 0 {
+        fail "negative"
+    }
+}
+
+pub fn is_right(size: i64) -> bool {
+    return match try check_size(size) {
+        Ok(_, _) => true, // expect-error: E0216
+        Err(_: Str) => false,
+    }
+}

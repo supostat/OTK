@@ -1,0 +1,7 @@
+pub fn count(is_open: bool) -> i64 {
+    let names = match is_open {
+        true => [], // expect-error: E0212
+        false => [],
+    }
+    return names.len()
+}

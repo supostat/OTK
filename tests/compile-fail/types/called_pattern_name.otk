@@ -1,0 +1,6 @@
+pub fn width(size: Option<i64>) -> i64 {
+    return match size {
+        Some(found) => found(), // expect-error: E0214
+        None => 0,
+    }
+}

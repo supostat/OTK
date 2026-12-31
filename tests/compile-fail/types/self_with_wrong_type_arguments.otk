@@ -1,0 +1,12 @@
+pub struct Token {
+    width: i64,
+}
+
+fn width(self: Token<Str>) -> i64 { // expect-error: E0210
+    debug(self)
+    return 1
+}
+
+pub fn double(token: Token) -> i64 {
+    return token.width() * 2
+}

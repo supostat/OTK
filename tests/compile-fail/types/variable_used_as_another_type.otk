@@ -1,0 +1,7 @@
+pub fn width_of(size: i64) -> i64 {
+    let width = "wide"
+    if size == 0 {
+        return width // expect-error: E0209
+    }
+    return size
+}

@@ -1,0 +1,6 @@
+pub fn size_of(words: Option<Vec<Str>>) -> i64 {
+    return match move word { // expect-error: E0205
+        Some(found) => found.len(),
+        None => 0,
+    }
+}

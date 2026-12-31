@@ -1,0 +1,5 @@
+import std.mem // expect-error: E0703
+
+pub fn double(size: i64) -> i64 {
+    return size * 2
+}

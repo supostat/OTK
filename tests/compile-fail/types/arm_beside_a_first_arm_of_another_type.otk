@@ -1,0 +1,7 @@
+pub fn show(size: Option<i64>) {
+    let label = match size {
+        None => "nothing",
+        Some(found) => found, // expect-error: E0209
+    }
+    debug(label)
+}

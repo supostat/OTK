@@ -1,0 +1,14 @@
+@spec(fails: { Str })
+pub fn checked(size: i64) -> i64 {
+    if size < 0 {
+        fail "negative"
+    }
+    return size
+}
+
+pub fn size_or_zero(size: i64) -> i64 {
+    return match try checked(size) {
+        Ok(found) => found,
+        Err(problem: Str) => 0, // expect-error: E0703
+    }
+}

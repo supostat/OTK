@@ -1,0 +1,3 @@
+pub fn label(text: Str) -> Str {
+    return text() // expect-error: E0214
+}

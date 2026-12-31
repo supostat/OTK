@@ -128,6 +128,28 @@ fn a_missing_effect_does_not_wait_for_other_errors() {
 }
 
 #[test]
+fn a_call_without_its_effect_and_its_error_gives_both_diagnostics() {
+    assert_check(
+        "missing_effect_and_missing_error_of_a_call",
+        concat!(
+            "import std.fs\n",
+            "import std.fs.FsError\n\n",
+            "pub fn first(path: Str) -> Str {\n    return fs.read_text(path)?\n}\n\n",
+            "@spec(needs: { fs }, fails: { FsError })\n",
+            "pub fn second(path: Str) -> Str {\n    return fs.read_text(path)?\n}\n",
+        ),
+        concat!(
+            "main.otk:5:15: error[E0301] effect_not_declared: ",
+            "`first` calls `fs.read_text` but `fs` is not listed in `needs` of its @spec\n",
+            "  fix: before line 4 insert `@spec(needs: { fs })`\n",
+            "main.otk:5:30: error[E0401] error_not_declared: ",
+            "`first` propagates `FsError` from `fs.read_text` ",
+            "but `FsError` is not listed in `fails` of its @spec\n",
+        ),
+    );
+}
+
+#[test]
 fn an_unknown_effect_may_be_the_missing_one() {
     assert_check(
         "missing_effects_beside_unknown_ones",

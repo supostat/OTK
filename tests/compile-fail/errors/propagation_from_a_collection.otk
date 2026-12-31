@@ -1,0 +1,5 @@
+pub fn show(sizes: Vec<i64>) {
+    for size in sizes? { // expect-error: E0405
+        debug(size)
+    }
+}

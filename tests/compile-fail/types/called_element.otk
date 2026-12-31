@@ -1,0 +1,3 @@
+pub fn width_at(sizes: Vec<i64>, place: i64) -> i64 {
+    return sizes[place]() // expect-error: E0214
+}

@@ -1,0 +1,6 @@
+pub fn label(size: Option<i64>) -> Str {
+    return match size {
+        Some(found) => found, // expect-error: E0209
+        None => "nothing",
+    }
+}

@@ -1,0 +1,4 @@
+pub fn count(move text: Str) -> i64 {
+    let words: Vec<Str> = text // expect-error: E0209
+    return words.len()
+}

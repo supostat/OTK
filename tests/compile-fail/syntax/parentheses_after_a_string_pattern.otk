@@ -1,0 +1,6 @@
+fn f(text: Str) {
+    match text {
+        "a"(_) => {}, // expect-error: E0101
+        _ => {},
+    }
+}

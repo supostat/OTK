@@ -1,0 +1,12 @@
+pub enum Shape {
+    Circle(i64),
+    Square(i64),
+    Dot,
+}
+
+pub fn has_a_size(shape: Shape) -> bool {
+    return match shape {
+        Shape.Circle(size) | Shape.Square(size) => true, // expect-error: E0703
+        Shape.Dot => false,
+    }
+}

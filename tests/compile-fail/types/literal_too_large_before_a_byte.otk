@@ -1,0 +1,4 @@
+pub fn count(byte: u8) -> i64 {
+    let bytes = [1000, byte] // expect-error: E0224
+    return bytes.len()
+}

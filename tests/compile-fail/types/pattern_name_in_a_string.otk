@@ -1,0 +1,6 @@
+pub fn label(sizes: Option<Vec<i64>>) -> Str {
+    return match sizes {
+        Some(found) => "sizes: ${found}", // expect-error: E0213
+        None => "nothing",
+    }
+}

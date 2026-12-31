@@ -1,0 +1,7 @@
+fn clear(mut words: Vec<Str>) {
+    words = []
+}
+
+pub fn clear_sizes(mut sizes: Vec<i64>) {
+    clear(mut sizes) // expect-error: E0209
+}

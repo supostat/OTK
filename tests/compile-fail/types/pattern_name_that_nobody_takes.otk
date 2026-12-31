@@ -1,0 +1,9 @@
+pub fn show(found: Option<i64>) {
+    match found {
+        Some(size) => {
+            size // expect-error: E0704
+            debug(1)
+        },
+        None => {},
+    }
+}

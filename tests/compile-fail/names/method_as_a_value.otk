@@ -1,0 +1,13 @@
+pub struct Token {
+    start: i64,
+    end: i64,
+}
+
+fn width(self: Token) -> i64 {
+    return self.end - self.start
+}
+
+pub fn show(token: Token) {
+    debug(token.width())
+    debug(width) // expect-error: E0205
+}

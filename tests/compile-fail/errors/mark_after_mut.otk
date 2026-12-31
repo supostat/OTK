@@ -1,0 +1,7 @@
+fn clear(mut words: Vec<Str>) {
+    words = []
+}
+
+pub fn clear_names(mut names: Vec<Str>) {
+    clear(mut names?) // expect-error: E0405
+}

@@ -1,0 +1,6 @@
+pub fn label(is_open: bool) -> Str {
+    return match is_open {
+        true => "open",
+        "closed" => "closed", // expect-error: E0209
+    }
+}

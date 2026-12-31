@@ -1,0 +1,5 @@
+pub fn show(last: u8) {
+    for step in 1000..last { // expect-error: E0224
+        debug(step)
+    }
+}

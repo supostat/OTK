@@ -1,0 +1,3 @@
+pub fn known(width: i64, height: i64) -> Option<i64> {
+    return Some(width, height) // expect-error: E0216
+}

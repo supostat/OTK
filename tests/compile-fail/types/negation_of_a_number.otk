@@ -1,0 +1,4 @@
+pub fn show(size: i64) {
+    let other = !size // expect-error: E0209
+    debug(other)
+}

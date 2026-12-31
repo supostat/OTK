@@ -1,0 +1,4 @@
+@spec(ensures: { result >= old(is_wide) }) // expect-error: E0209
+pub fn width(size: i64, is_wide: bool) -> i64 {
+    return if is_wide { size * 2 } else { size }
+}

@@ -1,0 +1,3 @@
+pub fn add_width(mut sizes: Map<Str, i64>) {
+    sizes.insert("width") // expect-error: E0216
+}
