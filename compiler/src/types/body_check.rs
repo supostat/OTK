@@ -81,6 +81,7 @@ fn check_declaration(
     parsed: &ParsedSource,
     declaration: &Declaration,
 ) {
+    check.has_a_value_that_never_exists = false;
     match &declaration.kind {
         DeclarationKind::Structure(_) | DeclarationKind::Enumeration(_) => {}
         DeclarationKind::Constant(constant) => {

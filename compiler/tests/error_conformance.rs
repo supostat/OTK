@@ -1793,3 +1793,56 @@ fn the_names_of_a_function_with_a_needless_try_are_taken_as_listed() {
         ),
     );
 }
+
+#[test]
+fn an_unknown_answer_does_not_hide_a_needless_mark() {
+    assert_check(
+        "needless_marks_in_comparisons",
+        concat!(
+            "fn size_of(name: Str) -> i64 {\n    return name.len()\n}\n\n",
+            "pub fn first(mut names: Vec<Str>, name: Str) -> bool {\n",
+            "    let is_same = names.pop()? == name\n    return !is_same\n}\n\n",
+            "pub fn second(mut names: Vec<Str>, name: Str) -> i64 {\n",
+            "    let is_same = name == names.pop()?\n    return is_same.size()\n}\n\n",
+            "pub fn third(name: Str) -> bool {\n    let size = try size_of(name)\n",
+            "    let is_one = 1 == size\n    return is_one && size > 1\n}\n\n",
+            "pub fn fourth(name: Str) -> i64 {\n    let size = try size_of(name)\n",
+            "    let is_one = !(size == 1)\n    return is_one.size()\n}\n",
+        ),
+        concat!(
+            "main.otk:6:30: error[E0404] call_cannot_fail: ",
+            "`names.pop` cannot fail: remove the `?` and look at its `Option` with ",
+            "`match`, `is_some()` or `unwrap()`\n",
+            "main.otk:12:20: error[E0208] unknown_member: the type `bool` has no method `size`\n",
+            "main.otk:16:16: error[E0404] call_cannot_fail: ",
+            "`size_of` cannot fail: remove the `try`\n",
+            "main.otk:22:16: error[E0404] call_cannot_fail: ",
+            "`size_of` cannot fail: remove the `try`\n",
+        ),
+    );
+}
+
+#[test]
+fn a_waiting_missing_arm_may_give_the_type_too() {
+    assert_check(
+        "waiting_arms_that_give_the_type",
+        concat!(
+            "@spec(fails: { Str })\n",
+            "fn size_of(name: Str) -> i64 {\n    return name.len()\n}\n\n",
+            "@spec(fails: { Str })\n",
+            "fn half_of(size: i64) -> i64 {\n    if size == 1 {\n        fail \"one\"\n",
+            "    }\n    return size / 2\n}\n\n",
+            "pub fn first(name: Str) {\n    let first = match try size_of(name) {\n",
+            "        Ok(_) => [],\n    }\n    debug(first)\n}\n\n",
+            "pub fn second(size: i64) {\n    let second = match try half_of(size) {\n",
+            "        Ok(_) => None,\n    }\n    debug(second)\n}\n",
+        ),
+        concat!(
+            "main.otk:1:16: error[E0403] unused_error: ",
+            "`size_of` never fails with `Str`: remove it from `fails`\n",
+            "  fix: delete line 1 `@spec(fails: { Str })`\n",
+            "main.otk:22:18: error[E0218] non_exhaustive_match: ",
+            "this `match` has no arm for `Err(_: Str)`\n",
+        ),
+    );
+}

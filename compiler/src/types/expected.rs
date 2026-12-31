@@ -29,17 +29,13 @@ impl Expected {
 
     pub fn beside(self, arena: &TypeArena, found: CheckedTypeId) -> Expected {
         match self {
-            Expected::Value if arena.is_result_of_a_needless_try(found) => Expected::ANYTHING,
-            Expected::Value => Expected::Type(value_type(found)),
+            Expected::Value
+                if found == TypeArena::NEVER || arena.is_result_of_a_needless_try(found) =>
+            {
+                Expected::ANYTHING
+            }
+            Expected::Value => Expected::Type(found),
             Expected::Discarded | Expected::Type(_) => self,
         }
-    }
-}
-
-pub fn value_type(found: CheckedTypeId) -> CheckedTypeId {
-    if found == TypeArena::NEVER {
-        TypeArena::UNKNOWN
-    } else {
-        found
     }
 }

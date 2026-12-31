@@ -1,0 +1,3 @@
+pub fn same(size: i64, name: Str) -> i64 {
+    return size == name // expect-error: E0209
+}

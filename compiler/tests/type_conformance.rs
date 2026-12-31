@@ -1479,3 +1479,232 @@ fn an_incomplete_match_does_not_ask_for_a_return_after_it() {
         );
     }
 }
+
+#[test]
+fn a_call_of_a_method_with_an_unknown_self_is_no_second_error() {
+    assert_check(
+        "methods_with_an_unknown_self",
+        concat!(
+            "pub struct Token {\n    width: i64,\n}\n\n",
+            "fn half(self: Tokn, size: i64) -> i64 {\n    debug(self)\n    return size\n",
+            "}\n\n",
+            "fn width(self: Tokn) -> i64 {\n    debug(self)\n    return 1\n}\n\n",
+            "pub struct Name {\n    text: Str,\n}\n\n",
+            "pub fn depth(self: Name) -> i64 {\n    return self.text.len()\n}\n\n",
+            "pub fn sizes(token: Token, text: Str) -> Str {\n",
+            "    let half = token.half()\n    let width = token.width()\n",
+            "    debug(token.width.len())\n    debug(token.half)\n",
+            "    debug(token.third())\n    debug(token.depth())\n    debug(text.half())\n",
+            "    return half + width\n}\n",
+        ),
+        concat!(
+            "main.otk:5:15: error[E0206] unknown_type: there is no type `Tokn`\n",
+            "main.otk:10:16: error[E0206] unknown_type: there is no type `Tokn`\n",
+            "main.otk:26:23: error[E0208] unknown_member: the type `i64` has no method `len`\n",
+            "main.otk:27:17: error[E0208] unknown_member: the type `Token` has no field `half`\n",
+            "main.otk:28:17: error[E0208] unknown_member: the type `Token` has no method `third`\n",
+            "main.otk:29:17: error[E0208] unknown_member: the type `Token` has no method `depth`\n",
+            "main.otk:30:16: error[E0208] unknown_member: the type `Str` has no method `half`\n",
+        ),
+    );
+}
+
+#[test]
+fn a_method_with_an_unknown_self_is_known_in_other_modules_and_counts_as_called() {
+    let two_methods = concat!(
+        "pub struct Shape {\n    sides: i64,\n}\n\n",
+        "pub fn width(self: Shpe) -> i64 {\n    debug(self)\n    return 1\n}\n\n",
+        "fn height(self: Shpe) -> i64 {\n    debug(self)\n    return 1\n}\n",
+    );
+    assert_check_of(
+        "method_with_an_unknown_self_of_another_module",
+        &[
+            (
+                "main.otk",
+                concat!(
+                    "import shapes\n\n",
+                    "pub fn size(shape: shapes.Shape) -> Str {\n",
+                    "    return [shape.width(), shape.height(2), shape.depth()]\n}\n",
+                ),
+            ),
+            ("shapes.otk", two_methods),
+        ],
+        concat!(
+            "main.otk:4:51: error[E0208] unknown_member: the type `Shape` has no method `depth`\n",
+            "shapes.otk:5:20: error[E0206] unknown_type: there is no type `Shpe`\n",
+            "shapes.otk:10:17: error[E0206] unknown_type: there is no type `Shpe`\n",
+        ),
+    );
+    assert_check_of(
+        "called_method_with_an_unknown_self",
+        &[
+            (
+                "main.otk",
+                concat!(
+                    "import shapes\n\n",
+                    "pub struct Token {\n    width: i64,\n}\n\n",
+                    "fn half(self: shapes.Token) -> i64 {\n    debug(self)\n    return 1\n}\n\n",
+                    "fn third(self: shapes.Token) -> i64 {\n    debug(self)\n    return 1\n}\n\n",
+                    "pub fn double(token: Token) -> i64 {\n",
+                    "    return token.half() + token.width\n}\n",
+                ),
+            ),
+            ("shapes.otk", "pub fn first( {\n}\n"),
+        ],
+        concat!(
+            "main.otk:12:4: error[E0703] unused_name: the method `third` is never called; ",
+            "one that other modules call is declared with `pub`\n",
+            "shapes.otk:1:15: error[E0101] unexpected_token: expected a parameter name, found `{`\n",
+        ),
+    );
+}
+
+#[test]
+fn an_operator_with_a_wrong_operand_has_no_known_type() {
+    assert_check(
+        "operators_with_a_wrong_operand",
+        concat!(
+            "pub struct Token {\n    width: i64,\n}\n\n",
+            "pub fn answers(size: i64, name: Str, is_open: bool, token: Token) -> i64 {\n",
+            "    let first: i64 = !size\n    let second: i64 = is_open || size\n",
+            "    let third: i64 = size && is_open\n    let fourth: i64 = size == name\n",
+            "    let fifth: i64 = 1 != name\n    let sixth: i64 = token < token\n",
+            "    let seventh: i64 = missing > 1\n    let eighth: i64 = !missing\n",
+            "    let ninth: Str = 1 - name\n    let tenth: i64 = 300 == 300 && is_open\n",
+            "    for step in 1..name {\n        debug(step.len())\n    }\n",
+            "    debug([first, second, third, fourth, fifth, sixth, seventh, eighth, tenth])\n",
+            "    debug(ninth)\n    return !!size + 1\n}\n",
+        ),
+        concat!(
+            "main.otk:6:23: error[E0209] type_mismatch: expected `bool`, found `i64`\n",
+            "main.otk:7:34: error[E0209] type_mismatch: expected `bool`, found `i64`\n",
+            "main.otk:8:22: error[E0209] type_mismatch: expected `bool`, found `i64`\n",
+            "main.otk:9:31: error[E0209] type_mismatch: expected `i64`, found `Str`\n",
+            "main.otk:10:27: error[E0209] type_mismatch: expected `i64`, found `Str`\n",
+            "main.otk:11:22: error[E0213] undefined_operation: `<` is not defined for `Token`\n",
+            "main.otk:12:24: error[E0205] unknown_name: there is no name `missing` here\n",
+            "main.otk:13:24: error[E0205] unknown_name: there is no name `missing` here\n",
+            "main.otk:14:26: error[E0209] type_mismatch: expected `i64`, found `Str`\n",
+            "main.otk:15:22: error[E0209] type_mismatch: expected `i64`, found `bool`\n",
+            "main.otk:16:20: error[E0209] type_mismatch: expected `i64`, found `Str`\n",
+            "main.otk:21:14: error[E0209] type_mismatch: expected `bool`, found `i64`\n",
+        ),
+    );
+}
+
+#[test]
+fn an_answer_about_a_value_that_never_exists_keeps_its_type() {
+    assert_check(
+        "answers_about_values_that_never_exist",
+        concat!(
+            "pub fn first() -> i64 {\n    let answer = panic(\"a\") == panic(\"b\")\n",
+            "    return answer\n}\n\n",
+            "pub fn second() -> i64 {\n    let value = [panic(\"a\")]\n",
+            "    return value[0] == 1\n}\n\n",
+            "pub fn third() -> i64 {\n    return panic(\"a\").size() && true\n}\n\n",
+            "pub fn fourth() -> i64 {\n    return Some(panic(\"a\")).unwrap() == 1\n}\n\n",
+            "pub fn fifth() -> i64 {\n    return -panic(\"a\") == 1\n}\n\n",
+            "pub fn sixth(size: i64) -> i64 {\n    return !size\n}\n",
+        ),
+        concat!(
+            "main.otk:3:12: error[E0209] type_mismatch: expected `i64`, found `bool`\n",
+            "main.otk:8:12: error[E0209] type_mismatch: expected `i64`, found `bool`\n",
+            "main.otk:12:12: error[E0209] type_mismatch: expected `i64`, found `bool`\n",
+            "main.otk:16:12: error[E0209] type_mismatch: expected `i64`, found `bool`\n",
+            "main.otk:20:12: error[E0209] type_mismatch: expected `i64`, found `bool`\n",
+            "main.otk:24:13: error[E0209] type_mismatch: expected `bool`, found `i64`\n",
+        ),
+    );
+}
+
+#[test]
+fn a_missing_arm_may_give_the_type_that_no_other_arm_gives() {
+    assert_check(
+        "missing_arms_that_give_the_type",
+        concat!(
+            "import std.fs\nimport std.fs.FsError\n\npub enum Shape {\n    Circle(i64),\n",
+            "    Dot,\n}\n\n",
+            "@spec(needs: { fs })\n",
+            "pub fn show(name: Str, size: Option<i64>, path: Str) {\n",
+            "    let first = match name {\n        \"a\" => [],\n        \"b\" => [],\n",
+            "    }\n    let second = match size {\n        Some(_) => Some([]),\n    }\n",
+            "    let third = match size {\n        Some(_) => {\n",
+            "            let inner = []\n            debug(inner)\n            None\n",
+            "        },\n    }\n    let fourth = match try fs.read_text(path) {\n",
+            "        Err(_: FsError) => [],\n    }\n    let fifth = match size {\n",
+            "        Some(_) => 1,\n    }\n    debug(first)\n    debug(second)\n",
+            "    debug(third)\n    debug(fourth)\n    debug(fifth + \"a\")\n}\n",
+        ),
+        concat!(
+            "main.otk:11:17: error[E0218] non_exhaustive_match: ",
+            "this `match` needs an arm `_`: its arms do not name every value of `Str`\n",
+            "main.otk:15:18: error[E0218] non_exhaustive_match: ",
+            "this `match` has no arm for `None`\n",
+            "main.otk:18:17: error[E0218] non_exhaustive_match: ",
+            "this `match` has no arm for `None`\n",
+            "main.otk:20:25: error[E0212] type_not_inferred: ",
+            "nothing gives the type of this empty vector: write it, as in `let names: ",
+            "Vec<Str> = []`\n",
+            "main.otk:25:18: error[E0218] non_exhaustive_match: this `match` has no arm for `Ok`\n",
+            "main.otk:28:17: error[E0218] non_exhaustive_match: ",
+            "this `match` has no arm for `None`\n",
+            "main.otk:35:19: error[E0209] type_mismatch: expected `i64`, found `Str`\n",
+        ),
+    );
+}
+
+#[test]
+fn only_a_missing_arm_lifts_the_question_for_a_type() {
+    assert_check(
+        "wrong_and_missing_arms_without_a_type",
+        concat!(
+            "pub enum Shape {\n    Circle(i64),\n    Dot,\n}\n\n",
+            "pub fn show(shape: Shape, size: Option<i64>, other: Option<i64>) {\n",
+            "    let first = match shape {\n        Shape.Circel(_) => [],\n",
+            "        Shape.Dot => [],\n    }\n    let second = match size {\n",
+            "        Some(_) => match other {\n            None => [],\n        },\n",
+            "        None => [],\n    }\n    let third = match size {\n",
+            "        Some(_) => match other {\n            Some(_) => None,\n",
+            "            None => None,\n        },\n        None => None,\n    }\n",
+            "    let fourth = match missing {\n        0 => [],\n    }\n",
+            "    debug(first)\n    debug(second)\n    debug(third)\n    debug(fourth)\n}\n",
+        ),
+        concat!(
+            "main.otk:8:15: error[E0208] unknown_member: the type `Shape` has no variant `Circel`\n",
+            "main.otk:8:28: error[E0212] type_not_inferred: ",
+            "nothing gives the type of this empty vector: write it, as in `let names: ",
+            "Vec<Str> = []`\n",
+            "main.otk:12:20: error[E0218] non_exhaustive_match: ",
+            "this `match` has no arm for `Some`\n",
+            "main.otk:19:24: error[E0212] type_not_inferred: ",
+            "nothing gives the type of this `None`: write it, as in `let size: ",
+            "Option<i64> = None`\n",
+            "main.otk:24:24: error[E0205] unknown_name: there is no name `missing` here\n",
+            "main.otk:25:14: error[E0212] type_not_inferred: ",
+            "nothing gives the type of this empty vector: write it, as in `let names: ",
+            "Vec<Str> = []`\n",
+        ),
+    );
+}
+
+#[test]
+fn a_missing_arm_lifts_the_question_only_in_its_own_match() {
+    assert_check(
+        "missing_arm_in_another_match",
+        concat!(
+            "pub fn show(size: Option<i64>, other: Option<i64>, is_open: bool) {\n",
+            "    let first = match size {\n        None => [],\n",
+            "        Some(_) => match other {\n            None => [],\n        },\n",
+            "    }\n    let second = if is_open {\n        match other {\n",
+            "            None => [],\n        }\n    } else {\n        []\n    }\n",
+            "    debug(first)\n    debug(second)\n}\n",
+        ),
+        concat!(
+            "main.otk:3:17: error[E0212] type_not_inferred: ",
+            "nothing gives the type of this empty vector: write it, as in `let names: ",
+            "Vec<Str> = []`\n",
+            "main.otk:4:20: error[E0218] non_exhaustive_match: this `match` has no arm for `Some`\n",
+            "main.otk:9:9: error[E0218] non_exhaustive_match: this `match` has no arm for `Some`\n",
+        ),
+    );
+}

@@ -116,13 +116,18 @@ pub fn type_of_match(
     for arm in arms {
         patterns.push(check_patterns(check, types, names, parsed, subject, arm));
     }
-    check_patterns_of_match(check, types, names, parsed, id, subject, &patterns);
+    let lacks_an_arm = check_patterns_of_match(check, types, names, parsed, id, subject, &patterns);
     let mut strengths = Vec::new();
     for arm in arms {
         strengths.push(strength_of_arm(parsed, &check.control_flow, arm));
     }
     let Some(strongest) = strongest_of(&strengths) else {
         return TypeArena::UNKNOWN;
+    };
+    let gives_no_type = strengths[strongest] <= TypeStrength::NeedsContext;
+    let expected = match expected {
+        Expected::Value if lacks_an_arm && gives_no_type => Expected::ANYTHING,
+        _ => expected,
     };
     let first = &arms[strongest];
     let patterns_of_arm = &patterns[strongest];

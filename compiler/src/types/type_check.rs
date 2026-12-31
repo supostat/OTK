@@ -25,6 +25,7 @@ pub struct TypeCheck {
     pub is_under_a_misplaced_mark: bool,
     pub knows_types_of_bare_calls: bool,
     pub keeps_a_bare_call: bool,
+    pub has_a_value_that_never_exists: bool,
     pub called_functions: BTreeSet<usize>,
     pub facts: BodyFacts,
     pub errors: Vec<Diagnostic>,
@@ -42,6 +43,7 @@ impl TypeCheck {
             is_under_a_misplaced_mark: false,
             knows_types_of_bare_calls: false,
             keeps_a_bare_call: false,
+            has_a_value_that_never_exists: false,
             called_functions: BTreeSet::new(),
             facts: BodyFacts::default(),
             errors: Vec::new(),
@@ -58,6 +60,14 @@ impl TypeCheck {
         self.locals.declare(name, local_type);
     }
 
+    pub fn value_type(&mut self, found: CheckedTypeId) -> CheckedTypeId {
+        if found == TypeArena::NEVER {
+            self.has_a_value_that_never_exists = true;
+            return TypeArena::UNKNOWN;
+        }
+        found
+    }
+
     pub fn count_of_mistakes(&self) -> usize {
         self.errors.len() + self.facts.misplaced_marks.len()
     }
@@ -69,8 +79,8 @@ impl TypeCheck {
     }
 
     pub fn add_call_on_an_unknown_type(&mut self, names: &ProgramNames, method: &str) {
-        if let Some(receivers) = names.module(self.module).methods.get(method) {
-            self.called_functions.extend(receivers.values());
+        for method in names.methods_named(self.module, method) {
+            self.add_call_of(method);
         }
     }
 

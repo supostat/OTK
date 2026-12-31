@@ -1,4 +1,5 @@
 use crate::diagnostic_code::DiagnosticCode;
+use crate::modules::module_id::ModuleId;
 use crate::names::declaration_id::DeclarationId;
 use crate::names::program_names::ProgramNames;
 use crate::parsed_source::ParsedSource;
@@ -23,6 +24,7 @@ use crate::types::program_types::ProgramTypes;
 use crate::types::signature::Signature;
 use crate::types::signature_kind::SignatureKind;
 use crate::types::signature_parameter::SignatureParameter;
+use crate::types::type_arena::TypeArena;
 use crate::types::type_check::TypeCheck;
 use crate::types::type_text::type_text;
 
@@ -168,6 +170,17 @@ fn denotation_of_member_of_value(
     if let Some(method) = method {
         return method;
     }
+    if access.member_use == MemberUse::Called
+        && let CheckedType::Declared(owner) = checked_type
+    {
+        let methods = methods_with_an_unknown_receiver(types, names, owner.module, name);
+        if !methods.is_empty() {
+            for method in methods {
+                check.add_call_of(method);
+            }
+            return Denotation::Unknown;
+        }
+    }
     if let Some(field_type) = field {
         return Denotation::Value(field_type);
     }
@@ -183,6 +196,22 @@ fn denotation_of_member_of_value(
         format!("the type `{owner}` has no {member} `{name}`"),
     );
     Denotation::Unknown
+}
+
+fn methods_with_an_unknown_receiver(
+    types: &ProgramTypes,
+    names: &ProgramNames,
+    module: ModuleId,
+    name: &str,
+) -> Vec<DeclarationId> {
+    let mut methods = names.methods_named(module, name);
+    methods.retain(|method| match types.declared.declaration(*method) {
+        DeclarationTypes::Function(function) => {
+            function.parameters[0].declared_type == TypeArena::UNKNOWN
+        }
+        _ => false,
+    });
+    methods
 }
 
 fn method_of_value(

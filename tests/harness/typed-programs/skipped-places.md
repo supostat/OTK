@@ -101,9 +101,10 @@ has decided whether it stays.
 ## tests/harness/typed-programs/functions.awk: `if (parameter == 0)`
 
 - Not planted: `E0206` and `E0210` at the type of `self`.
-- Answer of check: one `E0210` for wrong type arguments. An unknown type gives an `E0206`, and every call of the method
-  an `E0208` as well.
-- Pinned by: `tests/compile-fail/types/self_with_wrong_type_arguments.otk`; the `E0208` is a question for the owner.
+- Answer of check: one `E0210` for wrong type arguments, one `E0206` for an unknown type. A call of the method on a
+  value of a declared type gives no `E0208`, and the method counts as called.
+- Pinned by: `tests/compile-fail/types/self_with_wrong_type_arguments.otk`,
+  `tests/compile-fail/types/call_of_a_method_of_an_unknown_type.otk`
 
 ## tests/harness/typed-programs/constants.awk: `} else if (is_generic(type, "Vec"))`
 
@@ -259,8 +260,9 @@ has decided whether it stays.
 ## tests/harness/typed-programs/operators.awk: `if (operator == "!")`
 
 - Not planted: a `!` in the place of a `-` before a number.
-- Answer of check: one `E0209` at the number. Where a number is expected, a second `E0209` at the `!`.
-- Pinned by: `tests/compile-fail/types/negation_of_a_number.otk`; the second `E0209` is a question for the owner.
+- Answer of check: one `E0209` at the number, also where a number is expected.
+- Pinned by: `tests/compile-fail/types/negation_of_a_number.otk`,
+  `tests/compile-fail/types/returned_negation_of_a_number.otk`
 
 ## tests/harness/typed-programs/operations.awk: `if (is_outcome(type))`
 
@@ -326,10 +328,19 @@ has decided whether it stays.
 ## tests/harness/typed-programs/matches.awk: `if (is_needed && line_count == arm_line && (position > 1 || purpose != "value"))`
 
 - Not planted: `E0218`, when the arm takes several lines or is the first one of a `match` that gives a value.
-- Answer of check: one `E0218` at the `match`. When only that arm gave the type of a `[]` or a `None`, an `E0212` as
-  well.
+- Answer of check: one `E0218` at the `match`, also when only that arm gave the type of a `[]` or a `None`.
 - Pinned by: `tests/compile-fail/types/match_without_a_variant.otk`,
-  `tests/compile-fail/types/match_on_try_without_ok.otk`; the `E0212` is a question for the owner.
+  `tests/compile-fail/types/match_on_try_without_ok.otk`,
+  `tests/compile-fail/types/missing_arm_that_gives_the_type.otk`
+
+## tests/harness/typed-programs/matches.awk: `if (!is_first_to_raise_its_error(subject, arms[position], raised_before))`
+
+- Not planted: `E0218`, when a function matches on a call of itself, or of a function after it, and the arm for an error
+  of this call is the first place that raises the same error.
+- Answer of check: one `E0403` at the function, when nothing else raises the error, and no `E0218`. Otherwise one `E0218`
+  at the `match`.
+- Pinned by: `tests/compile-fail/errors/unused_error_without_an_arm_that_raised_it.otk`,
+  `tests/compile-fail/errors/missing_arm_for_an_error_of_the_function_itself.otk`
 
 ## tests/harness/typed-programs/matches.awk: `is_needed = arms[count] != "_" || position == count`
 

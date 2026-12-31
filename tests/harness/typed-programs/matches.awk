@@ -1,4 +1,4 @@
-function put_match(type, is_known, purpose,    is_anchored, subject, arms, count, position, first_line, arm_line, is_needed, frozen, moment, continuing) {
+function put_match(type, is_known, purpose,    is_anchored, subject, arms, count, position, first_line, arm_line, is_needed, frozen, moment, continuing, raised_before) {
     first_line = line_count
     moment = use_count
     put("match ")
@@ -11,13 +11,16 @@ function put_match(type, is_known, purpose,    is_anchored, subject, arms, count
     for (position = 1; position <= count; position++) {
         start_line()
         arm_line = line_count
+        raised_before = settled_names["fails"]
         put_arm(subject, arms[position], type, position == 1, position == continuing ? "nothing" : purpose, is_known || is_anchored)
         if (position == 1) {
             is_anchored = first_arm_is_anchored
         }
         is_needed = arms[count] != "_" || position == count
         if (is_needed && line_count == arm_line && (position > 1 || purpose != "value")) {
-            offer_removed_line(position == continuing ? "E0218 only arm that continues" : "E0218 arm", arm_line, first_line)
+            if (!is_first_to_raise_its_error(subject, arms[position], raised_before)) {
+                offer_removed_line(position == continuing ? "E0218 only arm that continues" : "E0218 arm", arm_line, first_line)
+            }
         }
     }
     offer_added_line("E0706 arm", "_ => panic(\"never\"),")
@@ -25,6 +28,14 @@ function put_match(type, is_known, purpose,    is_anchored, subject, arms, count
     start_line()
     put("}")
     release_locals(frozen)
+}
+
+function is_first_to_raise_its_error(subject, word, raised_before,    error) {
+    if (word !~ /^Err:/ || called_by(subject) in is_written) {
+        return 0
+    }
+    error = substr(word, 5)
+    return !has_word(raised_before, error) && has_word(settled_names["fails"], error)
 }
 
 function is_matchable(type) {

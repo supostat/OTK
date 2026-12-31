@@ -1,0 +1,7 @@
+pub struct Token {
+    width: i64,
+}
+
+pub fn ordered(left: Token, right: Token) -> i64 {
+    return left < right // expect-error: E0213
+}

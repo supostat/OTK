@@ -3,7 +3,7 @@ use crate::names::program_names::ProgramNames;
 use crate::parsed_source::ParsedSource;
 use crate::types::checked_type::CheckedType;
 use crate::types::checked_type_id::CheckedTypeId;
-use crate::types::expected::{Expected, value_type};
+use crate::types::expected::Expected;
 use crate::types::program_types::ProgramTypes;
 use crate::types::type_check::TypeCheck;
 use crate::types::type_mismatch::settled_type;
@@ -16,7 +16,7 @@ pub fn type_after_a_number(
     offset: usize,
     found: CheckedTypeId,
 ) -> CheckedTypeId {
-    let found = value_type(found);
+    let found = check.value_type(found);
     if types.declared.without_refinement(found).has_arithmetic() {
         return found;
     }

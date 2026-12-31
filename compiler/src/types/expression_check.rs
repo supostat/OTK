@@ -16,7 +16,7 @@ use crate::types::checked_type::CheckedType;
 use crate::types::checked_type_id::CheckedTypeId;
 use crate::types::denoted_value::value_of_denotation;
 use crate::types::element_use::ElementUse;
-use crate::types::expected::{Expected, value_type};
+use crate::types::expected::Expected;
 use crate::types::literal_check::type_of_literal;
 use crate::types::member_use::MemberUse;
 use crate::types::name_denotation::{denotation_of, object_name};
@@ -56,7 +56,7 @@ pub fn check_value(
     id: ExpressionId,
 ) -> CheckedTypeId {
     let found = check_expression(check, types, names, parsed, id, Expected::Value);
-    value_type(found)
+    check.value_type(found)
 }
 
 pub fn check_condition(
@@ -65,10 +65,10 @@ pub fn check_condition(
     names: &ProgramNames,
     parsed: &ParsedSource,
     id: ExpressionId,
-) {
+) -> CheckedTypeId {
     let boolean = types.declared.arena.add(CheckedType::Boolean);
     let expected = Expected::Type(boolean);
-    check_expression(check, types, names, parsed, id, expected);
+    check_expression(check, types, names, parsed, id, expected)
 }
 
 fn type_of_expression(
@@ -217,7 +217,7 @@ fn type_of_vector(
             check_expression(check, types, names, parsed, *other, expected_beside);
         }
     }
-    let element = value_type(element);
+    let element = check.value_type(element);
     types.declared.arena.add(CheckedType::Vector(element))
 }
 

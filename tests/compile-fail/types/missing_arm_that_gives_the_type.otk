@@ -1,0 +1,13 @@
+pub enum Kind {
+    Word,
+    Number,
+    Mark,
+}
+
+pub fn show(kind: Kind) {
+    let names = match kind { // expect-error: E0218
+        Kind.Word => [],
+        Kind.Number => [],
+    }
+    debug(names)
+}

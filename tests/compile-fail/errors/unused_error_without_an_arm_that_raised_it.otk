@@ -1,0 +1,9 @@
+@spec(fails: { Str }) // expect-error: E0403
+pub fn count_down(size: i64) -> i64 {
+    if size < 1 {
+        return 0
+    }
+    match try count_down(size - 1) {
+        Ok(rest) => return rest + 1,
+    }
+}

@@ -27,7 +27,7 @@ pub fn check_patterns_of_match(
     id: ExpressionId,
     subject: CheckedTypeId,
     arms: &[Vec<CheckedPattern>],
-) {
+) -> bool {
     let listed = listed_values(types, subject);
     let mut covered = CoveredValues::none_of(&listed);
     check_order_of_patterns(check, types, names, parsed, subject, arms, &mut covered);
@@ -36,11 +36,11 @@ pub fn check_patterns_of_match(
         .flatten()
         .any(|pattern| pattern.matched == MatchedValues::Unknown);
     if has_a_wrong_pattern {
-        return;
+        return false;
     }
     if covered.are_complete() {
         check.control_flow.add_complete_match(id);
-        return;
+        return false;
     }
     if has_unlisted_values(types, subject, &listed) {
         let subject = type_text(&types.declared.arena, names, subject);
@@ -48,14 +48,16 @@ pub fn check_patterns_of_match(
             "this `match` needs an arm `_`: its arms do not name every value of `{subject}`"
         );
         report_incomplete(check, parsed, id, message);
-        return;
+        return true;
     }
     let missing = missing_values(types, names, subject, &listed, &covered);
     if missing.is_empty() {
         if !has_unknown_values(types, subject) {
             check.control_flow.add_complete_match(id);
         }
-    } else if is_outcome(types, subject) {
+        return false;
+    }
+    if is_outcome(types, subject) {
         check.facts.waiting_matches.push(WaitingMatch {
             offset: parsed.tree.expression(id).span.start,
             outcome: subject,
@@ -65,6 +67,7 @@ pub fn check_patterns_of_match(
         let texts = Vec::from_iter(missing.iter().map(|value| value.text.as_str()));
         report_incomplete(check, parsed, id, message_about_missing_arms(&texts));
     }
+    true
 }
 
 pub fn message_about_missing_arms(values: &[&str]) -> String {

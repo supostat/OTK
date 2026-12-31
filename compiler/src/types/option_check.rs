@@ -12,7 +12,7 @@ use crate::types::callee::Callee;
 use crate::types::checked_type::CheckedType;
 use crate::types::checked_type_id::CheckedTypeId;
 use crate::types::denoted_value::wrong_count_message;
-use crate::types::expected::{Expected, value_type};
+use crate::types::expected::Expected;
 use crate::types::expression_check::check_expression;
 use crate::types::program_types::ProgramTypes;
 use crate::types::signature::Signature;
@@ -78,7 +78,7 @@ pub fn type_of_option(
         check_argument_without_a_name(check, parsed, &given[0]);
         let value = given[0].value;
         let found = check_expression(check, types, names, parsed, value, expected_element);
-        element = value_type(found);
+        element = check.value_type(found);
     } else if expected == Expected::Value {
         check.report(
             &parsed.source,

@@ -86,6 +86,19 @@ impl ProgramNames {
         })
     }
 
+    pub fn methods_named(&self, module: ModuleId, name: &str) -> Vec<DeclarationId> {
+        let mut methods = Vec::new();
+        if let Some(receivers) = self.module(module).methods.get(name) {
+            for index in receivers.values() {
+                methods.push(DeclarationId {
+                    module,
+                    index: *index,
+                });
+            }
+        }
+        methods
+    }
+
     pub fn type_named(&self, module: ModuleId, name: &str) -> Option<TypeName> {
         let candidates = [
             self.declared_type(module, name),

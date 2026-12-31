@@ -1,0 +1,3 @@
+pub fn negated(size: i64) -> i64 {
+    return !size // expect-error: E0209
+}

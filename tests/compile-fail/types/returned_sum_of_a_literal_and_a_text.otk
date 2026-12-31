@@ -1,0 +1,3 @@
+pub fn sum(name: Str) -> Str {
+    return 1 + name // expect-error: E0209
+}

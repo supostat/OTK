@@ -9,7 +9,7 @@ use crate::syntax::literal::Literal;
 use crate::syntax::unary_operator::UnaryOperator;
 use crate::types::checked_type::CheckedType;
 use crate::types::checked_type_id::CheckedTypeId;
-use crate::types::expected::{Expected, value_type};
+use crate::types::expected::Expected;
 use crate::types::expression_check::{check_condition, check_expression};
 use crate::types::literal_check::type_of_integer;
 use crate::types::operand_pair::OperandPair;
@@ -28,8 +28,21 @@ pub fn type_of_logical_operator(
     parsed: &ParsedSource,
     operands: &[ExpressionId],
 ) -> CheckedTypeId {
+    let mut has_an_unknown_operand = false;
     for operand in operands {
-        check_condition(check, types, names, parsed, *operand);
+        let found = check_condition(check, types, names, parsed, *operand);
+        has_an_unknown_operand |= found == TypeArena::UNKNOWN;
+    }
+    type_of_answer(check, types, has_an_unknown_operand)
+}
+
+fn type_of_answer(
+    check: &TypeCheck,
+    types: &mut ProgramTypes,
+    has_an_unknown_operand: bool,
+) -> CheckedTypeId {
+    if has_an_unknown_operand && !check.has_a_value_that_never_exists {
+        return TypeArena::UNKNOWN;
     }
     types.declared.arena.add(CheckedType::Boolean)
 }
@@ -46,8 +59,8 @@ pub fn type_of_operator(
     if operator.is_arithmetic() {
         return type_of_operands(check, types, names, parsed, pair, expected);
     }
-    type_of_operands(check, types, names, parsed, pair, Expected::Value);
-    types.declared.arena.add(CheckedType::Boolean)
+    let found = type_of_operands(check, types, names, parsed, pair, Expected::Value);
+    type_of_answer(check, types, found == TypeArena::UNKNOWN)
 }
 
 pub fn type_of_operands(
@@ -68,7 +81,8 @@ pub fn type_of_operands(
     }
     let context = operand_context(types, expected, left_strength.max(right_strength));
     let found = check_expression(check, types, names, parsed, first, context);
-    let mut operand_type = value_type(found);
+    let found = check.value_type(found);
+    let mut operand_type = found;
     if first == pair.right && left_strength == TypeStrength::Number {
         let start = parsed.tree.expression(first).span.start;
         operand_type = type_after_a_number(check, types, names, parsed, start, found);
@@ -77,8 +91,8 @@ pub fn type_of_operands(
     let Some(message) = problem else {
         let expected_beside = Expected::Type(operand_type);
         let other = check_expression(check, types, names, parsed, second, expected_beside);
-        return if other == TypeArena::UNKNOWN {
-            other
+        return if other == TypeArena::UNKNOWN || operand_type != found {
+            TypeArena::UNKNOWN
         } else {
             operand_type
         };
@@ -167,7 +181,7 @@ pub fn type_of_unary_operator(
     let strength = strength_of_expression(parsed, &check.control_flow, operand);
     let context = operand_context(types, expected, strength);
     let found = check_expression(check, types, names, parsed, operand, context);
-    let operand_type = value_type(found);
+    let operand_type = check.value_type(found);
     let arena = &types.declared.arena;
     if arena.checked_type(operand_type).has_arithmetic() {
         return operand_type;
