@@ -74,15 +74,15 @@ fn report_missing_value(
     block: &Block,
     expected: Expected,
 ) {
-    let wanted = match expected {
-        Expected::ANYTHING => return,
-        Expected::Type(wanted) => {
+    let wanted = match expected.expected_type() {
+        Some(TypeArena::UNKNOWN) => return,
+        Some(wanted) => {
             format!(
                 "a value of `{}`",
                 type_text(&types.declared.arena, names, wanted)
             )
         }
-        Expected::Value | Expected::Discarded => String::from("a value"),
+        None => String::from("a value"),
     };
     check.report(
         &parsed.source,

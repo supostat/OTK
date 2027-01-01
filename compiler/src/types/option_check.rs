@@ -70,10 +70,9 @@ pub fn type_of_option(
         return TypeArena::UNKNOWN;
     }
     let expected_element = expected.of_first_argument(&types.declared.arena, BuiltInType::Option);
-    let mut element = match expected_element {
-        Expected::Type(element) => element,
-        Expected::Value | Expected::Discarded => TypeArena::UNKNOWN,
-    };
+    let mut element = expected_element
+        .expected_type()
+        .unwrap_or(TypeArena::UNKNOWN);
     if has_value {
         check_argument_without_a_name(check, parsed, &given[0]);
         let value = given[0].value;

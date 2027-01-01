@@ -1,0 +1,4 @@
+pub fn count() -> i64 {
+    let sizes = [1, "one", "two"] // expect-error: E0209
+    return sizes.len()
+}

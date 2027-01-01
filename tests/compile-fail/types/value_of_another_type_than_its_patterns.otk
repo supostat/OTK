@@ -1,0 +1,7 @@
+pub fn show(size: i64) {
+    match size {
+        "one" => debug(1), // expect-error: E0209
+        "two" => debug(2),
+        _ => debug(3),
+    }
+}

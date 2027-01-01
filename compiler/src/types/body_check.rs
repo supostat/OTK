@@ -27,6 +27,7 @@ use crate::types::program_types::ProgramTypes;
 use crate::types::refinement_base::base_of_refinement;
 use crate::types::type_arena::TypeArena;
 use crate::types::type_check::TypeCheck;
+use crate::types::type_givers::TypeGivers;
 use crate::types::type_references::type_of_reference;
 use crate::types::type_text::type_text;
 
@@ -82,6 +83,7 @@ fn check_declaration(
     declaration: &Declaration,
 ) {
     check.has_a_value_that_never_exists = false;
+    check.givers = TypeGivers::default();
     match &declaration.kind {
         DeclarationKind::Structure(_) | DeclarationKind::Enumeration(_) => {}
         DeclarationKind::Constant(constant) => {

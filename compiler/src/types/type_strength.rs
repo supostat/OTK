@@ -85,8 +85,10 @@ pub fn strongest_of(strengths: &[TypeStrength]) -> Option<usize> {
     strongest
 }
 
-pub fn follows_a_number(strengths: &[TypeStrength], index: usize) -> bool {
-    strengths[..index].contains(&TypeStrength::Number)
+pub fn first_number_before(strengths: &[TypeStrength], index: usize) -> Option<usize> {
+    strengths[..index]
+        .iter()
+        .position(|strength| *strength == TypeStrength::Number)
 }
 
 fn strength_of_container(

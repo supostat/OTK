@@ -153,12 +153,9 @@ pub fn type_of_propagated_call(
 }
 
 fn is_option(arena: &TypeArena, expected: Expected) -> bool {
-    match expected {
-        Expected::Type(expected) => {
-            matches!(arena.checked_type(expected), CheckedType::Option(_))
-        }
-        Expected::Value | Expected::Discarded => false,
-    }
+    expected
+        .expected_type()
+        .is_some_and(|expected| matches!(arena.checked_type(expected), CheckedType::Option(_)))
 }
 
 pub fn type_of_attempt(
@@ -174,8 +171,9 @@ pub fn type_of_attempt(
         return TypeArena::UNKNOWN;
     };
     let has_a_needless_mark = call.fails.is_empty();
-    let is_result_expected =
-        matches!(expected, Expected::Type(_)) && expected != Expected::ANYTHING;
+    let is_result_expected = expected
+        .expected_type()
+        .is_some_and(|expected| expected != TypeArena::UNKNOWN);
     if call.result == TypeArena::UNKNOWN || has_a_needless_mark && is_result_expected {
         return call.result;
     }

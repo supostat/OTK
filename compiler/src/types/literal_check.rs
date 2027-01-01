@@ -63,7 +63,7 @@ fn type_with_refinement(
     literal_type: CheckedType,
     expected: Expected,
 ) -> CheckedTypeId {
-    if let Expected::Type(expected) = expected
+    if let Some(expected) = expected.expected_type()
         && types.declared.without_refinement(expected) == literal_type
     {
         return expected;
@@ -82,10 +82,7 @@ pub fn type_of_integer(
         .declared
         .arena
         .add(CheckedType::Integer(IntegerType::I64));
-    let literal_type = match expected {
-        Expected::Type(expected) => expected,
-        Expected::Value | Expected::Discarded => default_type,
-    };
+    let literal_type = expected.expected_type().unwrap_or(default_type);
     let integer_type = match types.declared.without_refinement(literal_type) {
         CheckedType::Integer(integer_type) => integer_type,
         CheckedType::Unknown => return TypeArena::UNKNOWN,

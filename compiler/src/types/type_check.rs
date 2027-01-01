@@ -12,13 +12,17 @@ use crate::source_file::SourceFile;
 use crate::syntax::statement_id::StatementId;
 use crate::types::checked_type_id::CheckedTypeId;
 use crate::types::control_flow::ControlFlow;
+use crate::types::held_mismatch::HeldMismatch;
 use crate::types::local_types::LocalTypes;
 use crate::types::type_arena::TypeArena;
+use crate::types::type_giver_id::TypeGiverId;
+use crate::types::type_givers::TypeGivers;
 
 pub struct TypeCheck {
     pub module: ModuleId,
     pub locals: LocalTypes,
     pub control_flow: ControlFlow,
+    pub givers: TypeGivers,
     pub returned_type: CheckedTypeId,
     pub is_in_ensures: bool,
     pub is_in_condition: bool,
@@ -37,6 +41,7 @@ impl TypeCheck {
             module,
             locals: LocalTypes::default(),
             control_flow: ControlFlow::with_loops(loops_with_break),
+            givers: TypeGivers::default(),
             returned_type: TypeArena::UNKNOWN,
             is_in_ensures: false,
             is_in_condition: false,
@@ -69,7 +74,13 @@ impl TypeCheck {
     }
 
     pub fn count_of_mistakes(&self) -> usize {
-        self.errors.len() + self.facts.misplaced_marks.len()
+        self.errors.len()
+            + self.givers.count_of_silent_mismatches()
+            + self.facts.misplaced_marks.len()
+    }
+
+    pub fn close_giver(&mut self, giver: TypeGiverId) {
+        self.errors.extend(self.givers.close(giver));
     }
 
     pub fn add_call_of(&mut self, function: DeclarationId) {
@@ -96,6 +107,22 @@ impl TypeCheck {
             outcome,
             diagnostic: Diagnostic::at(source, code, offset, message),
         });
+    }
+
+    pub fn report_beside(
+        &mut self,
+        source: &SourceFile,
+        giver: TypeGiverId,
+        offset: usize,
+        message: String,
+        message_with_the_giver: String,
+    ) {
+        let diagnostic = Diagnostic::at(source, DiagnosticCode::TypeMismatch, offset, message);
+        let mismatch = HeldMismatch {
+            diagnostic,
+            message_with_the_giver,
+        };
+        self.givers.hold(giver, mismatch);
     }
 
     pub fn report(

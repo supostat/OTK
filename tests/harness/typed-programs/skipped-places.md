@@ -139,29 +139,35 @@ has decided whether it stays.
 ## tests/harness/typed-programs/values.awk: `if (is_anchored)`
 
 - Not planted: `E0209` in a value beside a bare literal, whose type the value may decide.
-- Answer of check: one `E0209` at a value that is no number. None, when the literal takes the type of the value. An
-  `E0224` at the literal, when it does not fit that type. Beside an `f64` an `E0209` at every integer literal.
+- Answer of check: one `E0209` at a value that is no number, with the place of the literal. None, when the literal
+  takes the type of the value. An `E0224` at the literal, when it does not fit that type. Beside an `f64` an `E0209` at
+  every integer literal, as decided on 2026-12-31.
 - Pinned by: `an_integer_literal_takes_the_type_of_a_number_beside_it_and_of_nothing_else` in
-  `compiler/tests/type_conformance.rs`, `tests/check-pass/types/literals_beside_values.otk`,
-  `tests/compile-fail/types/literal_too_large_before_a_byte.otk`; the second `E0209` in `[1, 2, ratio]` is a question
-  for the owner.
+  `compiler/tests/type_conformance.rs`, `an_integer_literal_beside_a_fraction_is_reported_at_every_place` in the same
+  file, `tests/check-pass/types/literals_beside_values.otk`,
+  `tests/compile-fail/types/literal_too_large_before_a_byte.otk`
 
 ## tests/harness/typed-programs/values.awk: `if (is_known || position > 1)`
 
 - Not planted: `E0209` in the first element of a vector without an expected type.
-- Answer of check: an `E0209` at every other element that differs from the first one, so one wrong element gives
-  several.
-- Pinned by: `tests/compile-fail/types/element_beside_a_first_element_of_another_type.otk`; the second `E0209` in
-  `["one", size, size]` is a question for the owner.
+- Answer of check: the first element gives the type. One `E0209` at the first element that differs from it, with the
+  place of the first one. When another element has the type of the first one, an `E0209` at every element that differs.
+  A variable that holds the vector has the wrong type too, and gives an `E0209` at every place that needs the right one.
+- Pinned by: `tests/compile-fail/types/element_beside_a_first_element_of_another_type.otk`,
+  `tests/compile-fail/types/element_before_two_of_another_type.otk`,
+  `one_value_that_shares_the_type_brings_every_wrong_place_back` in `compiler/tests/type_conformance.rs`,
+  `tests/compile-fail/types/variable_used_as_another_type.otk`
 
 ## tests/harness/typed-programs/values.awk: `if (is_known)`
 
 - Not planted: `E0209` in the value of a `Some` and in the first branch of an `if`, both without an expected type.
-- Answer of check: an `E0209` at every other branch that differs from the first one. A `Some` gives none, and the place
-  that uses its value gives one.
+- Answer of check: the first branch gives the type. One `E0209` at the first branch that differs from it, with the place
+  of the first one. When another branch has the type of the first one, an `E0209` at every branch that differs. A `Some`
+  gives none, and the place that uses its value gives one.
 - Pinned by: `tests/compile-fail/types/branch_of_another_type.otk`,
-  `tests/compile-fail/types/variable_used_as_another_type.otk`; the second `E0209` of an `if` with an `else if` is a
-  question for the owner.
+  `tests/compile-fail/types/branch_before_two_of_another_type.otk`,
+  `one_value_that_shares_the_type_brings_every_wrong_place_back` in `compiler/tests/type_conformance.rs`,
+  `tests/compile-fail/types/variable_used_as_another_type.otk`
 
 ## tests/harness/typed-programs/values.awk: `} else if (is_known)`
 
@@ -407,9 +413,11 @@ has decided whether it stays.
 ## tests/harness/typed-programs/matches.awk: `if (is_first && !is_anchored)`
 
 - Not planted: `E0209` in the first arm of a `match` without an expected type.
-- Answer of check: an `E0209` at every other arm that differs from the first one, so one wrong arm gives several.
-- Pinned by: `tests/compile-fail/types/arm_beside_a_first_arm_of_another_type.otk`; the second `E0209` of a `match` with
-  three arms is a question for the owner.
+- Answer of check: the first arm gives the type. One `E0209` at the first arm that differs from it, with the place of
+  the first one. When another arm has the type of the first one, an `E0209` at every arm that differs.
+- Pinned by: `tests/compile-fail/types/arm_beside_a_first_arm_of_another_type.otk`,
+  `tests/compile-fail/types/arm_before_two_of_another_type.otk`,
+  `one_value_that_shares_the_type_brings_every_wrong_place_back` in `compiler/tests/type_conformance.rs`
 
 ## tests/harness/typed-programs/statements.awk: `if (place > 0)`
 
@@ -579,9 +587,11 @@ have found, and it may lack some.
   `tests/compile-fail/names/code_after_return.otk`.
 - The call that a function makes for an effect it lists: a `try` before a call that cannot fail (`E0404`). Pinned by
   `tests/compile-fail/errors/try_of_a_call_without_errors.otk`.
-- The value after `match`: a value of another type (`E0209`). The answer is an `E0209` at every pattern, so one wrong
-  value gives several. Pinned by `tests/compile-fail/types/option_pattern_on_a_number.otk`; the second `E0209` is a
-  question for the owner.
+- The value after `match`: a value of another type (`E0209`). The answer is one `E0209` at the first pattern that has
+  another type. When some pattern has the type of the value, an `E0209` at every pattern that has another one. Pinned by
+  `tests/compile-fail/types/option_pattern_on_a_number.otk`,
+  `tests/compile-fail/types/value_of_another_type_than_its_patterns.otk` and
+  `the_value_after_match_gives_the_type_of_its_patterns` in `compiler/tests/type_conformance.rs`.
 - The argument of `.from`: a value that is no integer (`E0209`). Pinned by
   `tests/compile-fail/types/argument_of_a_wrong_type.otk`.
 - A literal in a pattern: one that does not fit the type (`E0224`). Pinned by

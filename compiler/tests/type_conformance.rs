@@ -485,9 +485,12 @@ fn an_integer_literal_takes_the_type_of_a_number_beside_it_and_of_nothing_else()
             "main.otk:3:36: error[E0209] type_mismatch: expected `f64`, found `i64`\n",
             "main.otk:7:15: error[E0209] type_mismatch: expected `i64`, found `Str`\n",
             "main.otk:8:18: error[E0209] type_mismatch: expected `i64`, found `Str`\n",
-            "main.otk:9:36: error[E0209] type_mismatch: expected `i64`, found `Str`\n",
-            "main.otk:12:14: error[E0209] type_mismatch: expected `i64`, found `Str`\n",
-            "main.otk:14:18: error[E0209] type_mismatch: expected `Str`, found `i64`\n",
+            "main.otk:9:36: error[E0209] type_mismatch: expected `i64`, found `Str`",
+            "; the type comes from the value at 9:25\n",
+            "main.otk:12:14: error[E0209] type_mismatch: expected `i64`, found `Str`",
+            "; the type comes from the value at 11:14\n",
+            "main.otk:14:18: error[E0209] type_mismatch: expected `Str`, found `i64`",
+            "; the type comes from the value at 14:12\n",
         ),
     );
 }
@@ -1705,6 +1708,391 @@ fn a_missing_arm_lifts_the_question_only_in_its_own_match() {
             "Vec<Str> = []`\n",
             "main.otk:4:20: error[E0218] non_exhaustive_match: this `match` has no arm for `Some`\n",
             "main.otk:9:9: error[E0218] non_exhaustive_match: this `match` has no arm for `Some`\n",
+        ),
+    );
+}
+
+#[test]
+fn a_type_that_no_other_value_shares_is_reported_once_with_its_place() {
+    assert_check(
+        "type_that_nobody_shares",
+        concat!(
+            "pub fn show(size: i64) {\n    debug([\"one\", size, size])\n",
+            "    debug(if size > 1 { \"one\" } else if size > 0 { size } else { size })\n",
+            "    debug(match size {\n        0 => \"one\",\n        1 => size,\n",
+            "        _ => size,\n    })\n    debug([1, \"one\", \"two\"])\n",
+            "    debug([1, [2], \"one\"])\n    match size {\n",
+            "        \"one\" => debug(1),\n        \"two\" => debug(2),\n",
+            "        _ => debug(3),\n    }\n}\n",
+        ),
+        concat!(
+            "main.otk:2:19: error[E0209] type_mismatch: ",
+            "expected `Str`, found `i64`; the type comes from the value at 2:12\n",
+            "main.otk:3:52: error[E0209] type_mismatch: ",
+            "expected `Str`, found `i64`; the type comes from the value at 3:25\n",
+            "main.otk:6:14: error[E0209] type_mismatch: ",
+            "expected `Str`, found `i64`; the type comes from the value at 5:14\n",
+            "main.otk:9:15: error[E0209] type_mismatch: ",
+            "expected `i64`, found `Str`; the type comes from the value at 9:12\n",
+            "main.otk:10:15: error[E0209] type_mismatch: ",
+            "expected `i64`, found `Vec<i64>`; the type comes from the value at 10:12\n",
+            "main.otk:12:9: error[E0209] type_mismatch: ",
+            "expected `i64`, found `Str`; the type comes from the value at 11:11\n",
+        ),
+    );
+}
+
+#[test]
+fn two_values_of_different_types_are_reported_with_the_place_of_the_first() {
+    assert_check(
+        "two_values_of_different_types",
+        concat!(
+            "pub fn show(size: i64) {\n    debug([\"one\", size])\n",
+            "    debug([1, \"one\"])\n    debug(if size > 1 { \"one\" } else { size })\n",
+            "    debug(match size {\n        0 => \"one\",\n        _ => {\n",
+            "            size\n        }\n    })\n    match size {\n",
+            "        \"one\" => debug(1),\n        _ => debug(3),\n    }\n}\n",
+        ),
+        concat!(
+            "main.otk:2:19: error[E0209] type_mismatch: ",
+            "expected `Str`, found `i64`; the type comes from the value at 2:12\n",
+            "main.otk:3:15: error[E0209] type_mismatch: ",
+            "expected `i64`, found `Str`; the type comes from the value at 3:12\n",
+            "main.otk:4:40: error[E0209] type_mismatch: ",
+            "expected `Str`, found `i64`; the type comes from the value at 4:25\n",
+            "main.otk:8:13: error[E0209] type_mismatch: ",
+            "expected `Str`, found `i64`; the type comes from the value at 6:14\n",
+            "main.otk:12:9: error[E0209] type_mismatch: ",
+            "expected `i64`, found `Str`; the type comes from the value at 11:11\n",
+        ),
+    );
+}
+
+#[test]
+fn one_value_that_shares_the_type_brings_every_wrong_place_back() {
+    assert_check(
+        "shared_type",
+        concat!(
+            "pub fn show(size: i64, name: Str) {\n",
+            "    debug([\"one\", size, name, size])\n",
+            "    debug(if size > 1 { size } else if size > 2 { name } else if size > 3 { name } else { size })\n",
+            "    debug(if size > 1 { 1 } else if size > 2 { name } else if size > 3 { name } else { 2 })\n",
+            "    debug(match size {\n        0 => \"one\",\n        1 => size,\n",
+            "        2 => size,\n        _ => \"two\",\n    })\n",
+            "    debug([1, \"one\", 2, \"two\"])\n    match size {\n",
+            "        \"one\" => debug(1),\n        \"two\" => debug(2),\n",
+            "        1 => debug(3),\n        _ => debug(4),\n    }\n    match size {\n",
+            "        \"one\" => debug(1),\n        \"two\" => debug(2),\n",
+            "        -1 => debug(3),\n        _ => debug(4),\n    }\n}\n",
+        ),
+        concat!(
+            "main.otk:2:19: error[E0209] type_mismatch: expected `Str`, found `i64`\n",
+            "main.otk:2:31: error[E0209] type_mismatch: expected `Str`, found `i64`\n",
+            "main.otk:3:51: error[E0209] type_mismatch: expected `i64`, found `Str`\n",
+            "main.otk:3:77: error[E0209] type_mismatch: expected `i64`, found `Str`\n",
+            "main.otk:4:48: error[E0209] type_mismatch: expected `i64`, found `Str`\n",
+            "main.otk:4:74: error[E0209] type_mismatch: expected `i64`, found `Str`\n",
+            "main.otk:7:14: error[E0209] type_mismatch: expected `Str`, found `i64`\n",
+            "main.otk:8:14: error[E0209] type_mismatch: expected `Str`, found `i64`\n",
+            "main.otk:11:15: error[E0209] type_mismatch: expected `i64`, found `Str`\n",
+            "main.otk:11:25: error[E0209] type_mismatch: expected `i64`, found `Str`\n",
+            "main.otk:13:9: error[E0209] type_mismatch: expected `i64`, found `Str`\n",
+            "main.otk:14:9: error[E0209] type_mismatch: expected `i64`, found `Str`\n",
+            "main.otk:19:9: error[E0209] type_mismatch: expected `i64`, found `Str`\n",
+            "main.otk:20:9: error[E0209] type_mismatch: expected `i64`, found `Str`\n",
+        ),
+    );
+}
+
+#[test]
+fn a_type_goes_down_into_vectors_and_options_with_the_place_of_its_giver() {
+    assert_check(
+        "type_inside_vectors_and_options",
+        concat!(
+            "pub fn show(size: i64, names: Vec<Str>) {\n",
+            "    debug([[\"one\"], [size], [size]])\n",
+            "    debug([Some(\"one\"), Some(size), Some(size)])\n",
+            "    debug([[1], [2], [\"one\"]])\n",
+            "    debug([[[size]], [[\"one\", \"two\"]], [[\"three\"]]])\n",
+            "    debug([[\"one\"], [size, size]])\n",
+            "    debug([[\"one\"], [size], [size], names])\n",
+            "    debug([Some(\"one\"), Some(size), Some(\"two\"), Some(size)])\n",
+            "    debug([[\"one\"], [size, \"two\", size]])\n}\n",
+        ),
+        concat!(
+            "main.otk:2:22: error[E0209] type_mismatch: ",
+            "expected `Str`, found `i64`; the type comes from the value at 2:12\n",
+            "main.otk:3:30: error[E0209] type_mismatch: ",
+            "expected `Str`, found `i64`; the type comes from the value at 3:12\n",
+            "main.otk:4:13: error[E0209] type_mismatch: ",
+            "expected `Str`, found `i64`; the type comes from the value at 4:22\n",
+            "main.otk:5:24: error[E0209] type_mismatch: ",
+            "expected `i64`, found `Str`; the type comes from the value at 5:12\n",
+            "main.otk:6:22: error[E0209] type_mismatch: ",
+            "expected `Str`, found `i64`; the type comes from the value at 6:12\n",
+            "main.otk:7:22: error[E0209] type_mismatch: expected `Str`, found `i64`\n",
+            "main.otk:7:30: error[E0209] type_mismatch: expected `Str`, found `i64`\n",
+            "main.otk:8:30: error[E0209] type_mismatch: expected `Str`, found `i64`\n",
+            "main.otk:8:55: error[E0209] type_mismatch: expected `Str`, found `i64`\n",
+            "main.otk:9:22: error[E0209] type_mismatch: expected `Str`, found `i64`\n",
+            "main.otk:9:35: error[E0209] type_mismatch: expected `Str`, found `i64`\n",
+        ),
+    );
+}
+
+#[test]
+fn a_value_without_a_type_of_its_own_shares_nothing() {
+    assert_check(
+        "values_without_a_type_of_their_own",
+        concat!(
+            "pub fn show(size: i64, wide: bool) -> i64 {\n",
+            "    debug([Some(\"one\"), None, Some(size), None, Some(size)])\n",
+            "    debug([[\"one\"], [], ([]), [size], [size]])\n",
+            "    debug([Some([\"one\"]), Some([]), Some([size]), Some([size])])\n",
+            "    debug([[\"one\"], if wide { [] } else { [] }, match size { _ => [] }, [size], [size]])\n",
+            "    debug(match size {\n        0 => \"one\",\n        1 => return 1,\n",
+            "        2 => size,\n        3 => panic(\"three\"),\n        _ => size,\n",
+            "    })\n    return 2\n}\n\n",
+            "pub fn unknown_values(size: i64) {\n    let nobody = [missing]\n",
+            "    debug([\"one\", nobody[0], size, size])\n",
+            "    debug([[\"one\"], nobody, [size], [size]])\n    match size {\n",
+            "        \"one\" | \"two\" => debug(1),\n        _ => debug(2),\n    }\n}\n",
+        ),
+        concat!(
+            "main.otk:2:36: error[E0209] type_mismatch: ",
+            "expected `Str`, found `i64`; the type comes from the value at 2:12\n",
+            "main.otk:3:32: error[E0209] type_mismatch: ",
+            "expected `Str`, found `i64`; the type comes from the value at 3:12\n",
+            "main.otk:4:43: error[E0209] type_mismatch: ",
+            "expected `Str`, found `i64`; the type comes from the value at 4:12\n",
+            "main.otk:5:74: error[E0209] type_mismatch: ",
+            "expected `Str`, found `i64`; the type comes from the value at 5:12\n",
+            "main.otk:9:14: error[E0209] type_mismatch: ",
+            "expected `Str`, found `i64`; the type comes from the value at 7:14\n",
+            "main.otk:17:19: error[E0205] unknown_name: there is no name `missing` here\n",
+            "main.otk:18:30: error[E0209] type_mismatch: ",
+            "expected `Str`, found `i64`; the type comes from the value at 18:12\n",
+            "main.otk:19:30: error[E0209] type_mismatch: ",
+            "expected `Str`, found `i64`; the type comes from the value at 19:12\n",
+            "main.otk:21:9: error[E0209] type_mismatch: ",
+            "expected `i64`, found `Str`; the type comes from the value at 20:11\n",
+        ),
+    );
+}
+
+#[test]
+fn an_integer_literal_beside_a_fraction_is_reported_at_every_place() {
+    assert_check(
+        "integer_literals_beside_a_fraction",
+        concat!(
+            "pub fn show(ratio: f64, size: i64) {\n    debug([1, 2, ratio])\n",
+            "    debug([ratio, -1, (2), 1 + 2])\n",
+            "    debug([ratio, if size > 1 { 1 } else { 2 }])\n",
+            "    debug([Some(ratio), Some(1), Some(2)])\n",
+            "    debug([ratio, 1, 2, size, size])\n",
+            "    debug([ratio, 1, 2.5, size, size])\n    match ratio {\n",
+            "        1 => debug(1),\n        2 => debug(2),\n        _ => debug(3),\n",
+            "    }\n}\n",
+        ),
+        concat!(
+            "main.otk:2:12: error[E0209] type_mismatch: expected `f64`, found `i64`\n",
+            "main.otk:2:15: error[E0209] type_mismatch: expected `f64`, found `i64`\n",
+            "main.otk:3:19: error[E0209] type_mismatch: expected `f64`, found `i64`\n",
+            "main.otk:3:24: error[E0209] type_mismatch: expected `f64`, found `i64`\n",
+            "main.otk:3:28: error[E0209] type_mismatch: expected `f64`, found `i64`\n",
+            "main.otk:4:33: error[E0209] type_mismatch: expected `f64`, found `i64`\n",
+            "main.otk:4:44: error[E0209] type_mismatch: expected `f64`, found `i64`\n",
+            "main.otk:5:30: error[E0209] type_mismatch: expected `f64`, found `i64`\n",
+            "main.otk:5:39: error[E0209] type_mismatch: expected `f64`, found `i64`\n",
+            "main.otk:6:19: error[E0209] type_mismatch: expected `f64`, found `i64`\n",
+            "main.otk:6:22: error[E0209] type_mismatch: expected `f64`, found `i64`\n",
+            "main.otk:6:25: error[E0209] type_mismatch: ",
+            "expected `f64`, found `i64`; the type comes from the value at 6:12\n",
+            "main.otk:7:19: error[E0209] type_mismatch: expected `f64`, found `i64`\n",
+            "main.otk:7:27: error[E0209] type_mismatch: expected `f64`, found `i64`\n",
+            "main.otk:7:33: error[E0209] type_mismatch: expected `f64`, found `i64`\n",
+            "main.otk:9:9: error[E0209] type_mismatch: ",
+            "expected `f64`, found `i64`; the type comes from the value at 8:11\n",
+        ),
+    );
+}
+
+#[test]
+fn a_written_type_is_reported_at_every_wrong_place() {
+    assert_check(
+        "written_type_of_several_values",
+        concat!(
+            "struct Names {\n    names: Vec<Str>,\n}\n\n",
+            "fn take(names: Vec<Str>) -> Vec<Str> {\n    return names\n}\n\n",
+            "pub fn show(size: i64) -> Vec<Str> {\n",
+            "    let names: Vec<Str> = [size, size]\n",
+            "    let label: Str = if size > 1 { size } else { size }\n",
+            "    let word: Str = match size {\n        0 => size,\n        _ => size,\n",
+            "    }\n    let words: Vec<Str> = [1, \"one\", 2]\n",
+            "    debug(take([size, size]))\n    debug(Names { names: [size, size] })\n",
+            "    debug([names, words, [label, word]])\n    return [size, size]\n}\n",
+        ),
+        concat!(
+            "main.otk:10:28: error[E0209] type_mismatch: expected `Str`, found `i64`\n",
+            "main.otk:10:34: error[E0209] type_mismatch: expected `Str`, found `i64`\n",
+            "main.otk:11:36: error[E0209] type_mismatch: expected `Str`, found `i64`\n",
+            "main.otk:11:50: error[E0209] type_mismatch: expected `Str`, found `i64`\n",
+            "main.otk:13:14: error[E0209] type_mismatch: expected `Str`, found `i64`\n",
+            "main.otk:14:14: error[E0209] type_mismatch: expected `Str`, found `i64`\n",
+            "main.otk:16:28: error[E0209] type_mismatch: expected `Str`, found `i64`\n",
+            "main.otk:16:38: error[E0209] type_mismatch: expected `Str`, found `i64`\n",
+            "main.otk:17:17: error[E0209] type_mismatch: expected `Str`, found `i64`\n",
+            "main.otk:17:23: error[E0209] type_mismatch: expected `Str`, found `i64`\n",
+            "main.otk:18:27: error[E0209] type_mismatch: expected `Str`, found `i64`\n",
+            "main.otk:18:33: error[E0209] type_mismatch: expected `Str`, found `i64`\n",
+            "main.otk:20:13: error[E0209] type_mismatch: expected `Str`, found `i64`\n",
+            "main.otk:20:19: error[E0209] type_mismatch: expected `Str`, found `i64`\n",
+        ),
+    );
+}
+
+#[test]
+fn the_value_after_match_gives_the_type_of_its_patterns() {
+    assert_check(
+        "type_of_the_value_after_match",
+        concat!(
+            "enum Shade {\n    Dark,\n    Light,\n}\n\nenum Tone {\n    Warm,\n",
+            "    Named(Str),\n}\n\n",
+            "pub fn show(shade: Shade, size: i64, name: Option<i64>) {\n",
+            "    match shade {\n        Tone.Warm => debug(1),\n",
+            "        Tone.Named(tone: Str) => debug(tone),\n    }\n    match shade {\n",
+            "        Shade.Grey => debug(1),\n        Tone.Warm => debug(2),\n",
+            "        Tone.Named(tone) => debug(tone),\n    }\n    match size {\n",
+            "        Some(found) => debug(found),\n        None => debug(2),\n    }\n",
+            "    match size {\n        \"one\" => debug(1),\n",
+            "        Ok(found) => debug(found),\n        Err(error) => debug(error),\n",
+            "    }\n    match name {\n        1 => debug(1),\n        2 => debug(1),\n",
+            "        Some(found) => debug(found),\n        None => debug(2),\n    }\n}\n",
+        ),
+        concat!(
+            "main.otk:13:9: error[E0209] type_mismatch: ",
+            "expected `Shade`, found `Tone`; the type comes from the value at 12:11\n",
+            "main.otk:17:15: error[E0208] unknown_member: the type `Shade` has no variant `Grey`\n",
+            "main.otk:18:9: error[E0209] type_mismatch: expected `Shade`, found `Tone`\n",
+            "main.otk:19:9: error[E0209] type_mismatch: expected `Shade`, found `Tone`\n",
+            "main.otk:22:9: error[E0209] type_mismatch: ",
+            "`Some` is a variant of an `Option`, and the matched value is `i64`\n",
+            "main.otk:26:9: error[E0209] type_mismatch: ",
+            "expected `i64`, found `Str`; the type comes from the value at 25:11\n",
+            "main.otk:31:9: error[E0209] type_mismatch: expected `Option<i64>`, found `i64`\n",
+            "main.otk:32:9: error[E0209] type_mismatch: expected `Option<i64>`, found `i64`\n",
+        ),
+    );
+}
+
+#[test]
+fn a_pattern_without_a_report_of_its_own_is_still_wrong() {
+    assert_check(
+        "pattern_without_a_report",
+        concat!(
+            "pub fn show(size: i64, flag: bool) {\n    match size {\n",
+            "        \"one\" => debug(1),\n        \"two\" => debug(2),\n    }\n",
+            "    match size {\n        \"one\" => debug(1),\n",
+            "        \"one\" => debug(2),\n        _ => debug(3),\n    }\n",
+            "    match flag {\n        None => debug(1),\n        None => debug(2),\n",
+            "        true => debug(3),\n        true => debug(4),\n    }\n}\n",
+        ),
+        concat!(
+            "main.otk:3:9: error[E0209] type_mismatch: ",
+            "expected `i64`, found `Str`; the type comes from the value at 2:11\n",
+            "main.otk:7:9: error[E0209] type_mismatch: ",
+            "expected `i64`, found `Str`; the type comes from the value at 6:11\n",
+            "main.otk:12:9: error[E0209] type_mismatch: ",
+            "`None` is a variant of an `Option`, and the matched value is `bool`\n",
+            "main.otk:13:9: error[E0209] type_mismatch: ",
+            "`None` is a variant of an `Option`, and the matched value is `bool`\n",
+            "main.otk:15:9: error[E0706] unreachable_code: ",
+            "the pattern `true` is never reached: a pattern on line 14 matches the same values\n",
+        ),
+    );
+}
+
+#[test]
+fn a_place_without_a_value_is_reported_by_itself() {
+    assert_check(
+        "places_without_a_value",
+        concat!(
+            "pub fn show(size: i64) {\n    debug([\"one\", debug(1), debug(2)])\n",
+            "    debug([\"one\", size, debug(1), size])\n    let label = if size > 1 {\n",
+            "        \"one\"\n    } else if size > 2 {\n        let other = 1\n",
+            "    } else {\n        size\n    }\n    let word = if size > 1 {\n",
+            "        \"one\"\n    } else if size > 2 {\n        size\n    }\n",
+            "    debug(label)\n    debug(word)\n}\n",
+        ),
+        concat!(
+            "main.otk:2:19: error[E0209] type_mismatch: expected `Str`, found no value\n",
+            "main.otk:2:29: error[E0209] type_mismatch: expected `Str`, found no value\n",
+            "main.otk:3:19: error[E0209] type_mismatch: ",
+            "expected `Str`, found `i64`; the type comes from the value at 3:12\n",
+            "main.otk:3:25: error[E0209] type_mismatch: expected `Str`, found no value\n",
+            "main.otk:8:5: error[E0209] type_mismatch: ",
+            "expected a value of `Str` at the end of this block, found none\n",
+            "main.otk:9:9: error[E0209] type_mismatch: ",
+            "expected `Str`, found `i64`; the type comes from the value at 5:9\n",
+            "main.otk:13:12: error[E0209] type_mismatch: ",
+            "expected a value, and an `if` without `else` has none\n",
+        ),
+    );
+}
+
+#[test]
+fn a_bare_call_whose_result_shares_the_type_keeps_its_own_report() {
+    assert_check(
+        "shared_type_of_a_bare_call",
+        concat!(
+            "enum Shade {\n    Dark,\n}\n\n",
+            "@spec(\n    fails: {Shade},\n",
+            ")\n",
+            "fn read(size: i64) -> Str {\n    if size > 1 {\n        fail Shade.Dark\n",
+            "    }\n    return \"one\"\n}\n\n",
+            "pub fn show(size: i64) {\n    let name = read(size)\n",
+            "    debug([\"one\", size, size, name])\n}\n",
+        ),
+        concat!(
+            "main.otk:16:16: error[E0402] error_not_handled: ",
+            "`read` can fail with `Shade`: pass the error on with `read(...)?` or look ",
+            "at it with `match try read(...)`\n",
+            "main.otk:17:19: error[E0209] type_mismatch: expected `Str`, found `i64`\n",
+            "main.otk:17:25: error[E0209] type_mismatch: expected `Str`, found `i64`\n",
+        ),
+    );
+}
+
+#[test]
+fn a_value_of_an_unknown_type_asks_nothing_of_the_others() {
+    assert_check(
+        "values_beside_an_unknown_type",
+        concat!(
+            "fn count() -> i64 {\n    return 1\n}\n\n",
+            "pub fn unknown(size: i64) {\n    debug([missing, if size > 1 { size }])\n",
+            "    debug([missing, \"one\", size])\n}\n\n",
+            "pub fn marked(size: i64) {\n    debug([try count(), size])\n}\n",
+        ),
+        concat!(
+            "main.otk:6:12: error[E0205] unknown_name: there is no name `missing` here\n",
+            "main.otk:7:12: error[E0205] unknown_name: there is no name `missing` here\n",
+            "main.otk:11:12: error[E0404] call_cannot_fail: `count` cannot fail: remove the `try`\n",
+        ),
+    );
+}
+
+#[test]
+fn every_condition_of_a_chain_is_checked() {
+    assert_check(
+        "conditions_of_a_chain",
+        concat!(
+            "pub fn chain(size: i64) {\n",
+            "    debug(if size > 1 { 1 } else if size { 2 } else if \"one\" { 3 } else { 4 })\n",
+            "}\n",
+        ),
+        concat!(
+            "main.otk:2:37: error[E0209] type_mismatch: expected `bool`, found `i64`\n",
+            "main.otk:2:56: error[E0209] type_mismatch: expected `bool`, found `Str`\n",
         ),
     );
 }

@@ -111,10 +111,8 @@ fn operand_context(types: &ProgramTypes, expected: Expected, strength: TypeStren
     if strength == TypeStrength::Known {
         return Expected::Value;
     }
-    match expected {
-        Expected::Type(context) if types.declared.arena.checked_type(context).is_integer() => {
-            expected
-        }
+    match expected.expected_type() {
+        Some(context) if types.declared.arena.checked_type(context).is_integer() => expected,
         _ => Expected::Value,
     }
 }

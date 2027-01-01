@@ -14,6 +14,7 @@ use crate::types::branch_check::{type_of_if, type_of_match};
 use crate::types::call_check::{type_of_attempt, type_of_bare_call, type_of_propagated_call};
 use crate::types::checked_type::CheckedType;
 use crate::types::checked_type_id::CheckedTypeId;
+use crate::types::compared_value::ComparedValue;
 use crate::types::denoted_value::value_of_denotation;
 use crate::types::element_use::ElementUse;
 use crate::types::expected::Expected;
@@ -27,12 +28,12 @@ use crate::types::operator_check::{
 };
 use crate::types::option_check::{is_name_of_option_variant, type_of_option};
 use crate::types::program_types::ProgramTypes;
+use crate::types::shared_type::type_shared_by;
 use crate::types::struct_literal_check::type_of_struct_literal;
-use crate::types::type_after_number::type_after_a_number;
 use crate::types::type_arena::TypeArena;
 use crate::types::type_check::TypeCheck;
-use crate::types::type_mismatch::settled_type;
-use crate::types::type_strength::{follows_a_number, strength_of_expression, strongest_of};
+use crate::types::type_mismatch::{settled_type, settled_type_of_its_own};
+use crate::types::type_strength::{TypeStrength, strength_of_expression};
 use crate::types::type_text::type_text;
 
 pub fn check_expression(
@@ -43,9 +44,47 @@ pub fn check_expression(
     id: ExpressionId,
     expected: Expected,
 ) -> CheckedTypeId {
+    let expected = if is_an_integer_beside_a_fraction(check, types, parsed, id, expected) {
+        expected.without_giver()
+    } else {
+        expected
+    };
     let found = type_of_expression(check, types, names, parsed, id, expected);
     let offset = parsed.tree.expression(id).span.start;
-    settled_type(check, types, names, parsed, offset, found, expected)
+    if takes_its_type_from_its_parts(check, parsed, id) {
+        settled_type(check, types, names, parsed, offset, found, expected)
+    } else {
+        settled_type_of_its_own(check, types, names, parsed, offset, found, expected)
+    }
+}
+
+fn is_an_integer_beside_a_fraction(
+    check: &TypeCheck,
+    types: &ProgramTypes,
+    parsed: &ParsedSource,
+    id: ExpressionId,
+    expected: Expected,
+) -> bool {
+    let Expected::TypeOfAValue { given, .. } = expected else {
+        return false;
+    };
+    types.declared.arena.checked_type(given) == CheckedType::Float
+        && strength_of_expression(parsed, &check.control_flow, id) == TypeStrength::Number
+}
+
+fn takes_its_type_from_its_parts(
+    check: &TypeCheck,
+    parsed: &ParsedSource,
+    id: ExpressionId,
+) -> bool {
+    match parsed.tree.expression(id).kind {
+        ExpressionKind::Vector(_)
+        | ExpressionKind::Parenthesized(_)
+        | ExpressionKind::If { .. }
+        | ExpressionKind::Match { .. } => true,
+        ExpressionKind::Call { callee, .. } => is_name_of_option_variant(check, parsed, callee),
+        _ => is_name_of_option_variant(check, parsed, id),
+    }
 }
 
 pub fn check_value(
@@ -180,15 +219,7 @@ fn type_of_vector(
     expected: Expected,
 ) -> CheckedTypeId {
     let expected_element = expected.of_first_argument(&types.declared.arena, BuiltInType::Vector);
-    let mut strengths = Vec::new();
-    for element in elements {
-        strengths.push(strength_of_expression(
-            parsed,
-            &check.control_flow,
-            *element,
-        ));
-    }
-    let Some(strongest) = strongest_of(&strengths) else {
+    if elements.is_empty() {
         if expected == Expected::Value {
             check.report(
                 &parsed.source,
@@ -199,24 +230,13 @@ fn type_of_vector(
                 ),
             );
         }
-        let element = match expected_element {
-            Expected::Type(element) => element,
-            Expected::Value | Expected::Discarded => TypeArena::UNKNOWN,
-        };
+        let element = expected_element
+            .expected_type()
+            .unwrap_or(TypeArena::UNKNOWN);
         return types.declared.arena.add(CheckedType::Vector(element));
-    };
-    let first = elements[strongest];
-    let mut element = check_expression(check, types, names, parsed, first, expected_element);
-    if expected_element == Expected::Value && follows_a_number(&strengths, strongest) {
-        let start = parsed.tree.expression(first).span.start;
-        element = type_after_a_number(check, types, names, parsed, start, element);
     }
-    let expected_beside = expected_element.beside(&types.declared.arena, element);
-    for (index, other) in elements.iter().enumerate() {
-        if index != strongest {
-            check_expression(check, types, names, parsed, *other, expected_beside);
-        }
-    }
+    let values = Vec::from_iter(elements.iter().copied().map(ComparedValue::Expression));
+    let element = type_shared_by(check, types, names, parsed, &values, expected_element);
     let element = check.value_type(element);
     types.declared.arena.add(CheckedType::Vector(element))
 }

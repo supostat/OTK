@@ -1,0 +1,10 @@
+pub fn show(size: i64) {
+    let label = if size > 1 {
+        "many"
+    } else if size > 0 {
+        size // expect-error: E0209
+    } else {
+        size
+    }
+    debug(label)
+}

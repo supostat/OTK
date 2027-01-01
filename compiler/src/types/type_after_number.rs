@@ -8,6 +8,10 @@ use crate::types::program_types::ProgramTypes;
 use crate::types::type_check::TypeCheck;
 use crate::types::type_mismatch::settled_type;
 
+pub fn is_type_of_numbers(types: &ProgramTypes, found: CheckedTypeId) -> bool {
+    types.declared.without_refinement(found).has_arithmetic()
+}
+
 pub fn type_after_a_number(
     check: &mut TypeCheck,
     types: &mut ProgramTypes,
@@ -17,7 +21,7 @@ pub fn type_after_a_number(
     found: CheckedTypeId,
 ) -> CheckedTypeId {
     let found = check.value_type(found);
-    if types.declared.without_refinement(found).has_arithmetic() {
+    if is_type_of_numbers(types, found) {
         return found;
     }
     let integer = CheckedType::Integer(IntegerType::I64);

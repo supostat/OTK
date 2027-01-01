@@ -15,9 +15,9 @@ use crate::types::checked_type::CheckedType;
 use crate::types::checked_type_id::CheckedTypeId;
 use crate::types::declaration_check::check_type_reference;
 use crate::types::denoted_value::wrong_count_message;
-use crate::types::expected::Expected;
 use crate::types::literal_check::{type_of_integer, type_of_literal};
 use crate::types::literal_value::{value_of_integer, value_of_literal};
+use crate::types::matched_subject::MatchedSubject;
 use crate::types::matched_values::MatchedValues;
 use crate::types::option_check::VARIANT_WITH_A_VALUE;
 use crate::types::program_types::ProgramTypes;
@@ -26,7 +26,7 @@ use crate::types::signature_kind::SignatureKind;
 use crate::types::signature_parameter::SignatureParameter;
 use crate::types::type_arena::TypeArena;
 use crate::types::type_check::TypeCheck;
-use crate::types::type_mismatch::settled_type;
+use crate::types::type_mismatch::settled_type_of_its_own;
 use crate::types::type_text::type_text;
 
 const VARIANT_WITH_AN_ERROR: &str = "Err";
@@ -36,13 +36,13 @@ pub fn check_pattern(
     types: &mut ProgramTypes,
     names: &ProgramNames,
     parsed: &ParsedSource,
-    subject: CheckedTypeId,
+    subject: MatchedSubject,
     pattern: &Pattern,
 ) -> CheckedPattern {
-    let expected = Expected::Type(subject);
+    let expected = subject.expected();
     let source = &parsed.source;
     let span = pattern.span;
-    let error_count = check.errors.len();
+    let mistakes = check.count_of_mistakes();
     let mut checked = CheckedPattern {
         offset: span.start,
         text: String::from(source.text_of(span)),
@@ -53,7 +53,7 @@ pub fn check_pattern(
         PatternKind::Anything => {}
         PatternKind::Literal(literal) => {
             let found = type_of_literal(check, types, names, parsed, literal, span, expected);
-            settled_type(check, types, names, parsed, span.start, found, expected);
+            settled_type_of_its_own(check, types, names, parsed, span.start, found, expected);
             checked.matched = value_of_literal(literal, source.text_of(span));
         }
         PatternKind::NegativeInteger { integer } => {
@@ -63,14 +63,14 @@ pub fn check_pattern(
                 offset: span.start,
             };
             let found = type_of_integer(check, types, source, literal, expected);
-            settled_type(check, types, names, parsed, span.start, found, expected);
+            settled_type_of_its_own(check, types, names, parsed, span.start, found, expected);
             checked.matched = value_of_integer(source.text_of(*integer), true);
         }
         PatternKind::Variant { path, bindings } => {
             checked = check_variant(check, types, names, parsed, subject, path, bindings);
         }
     }
-    if check.errors.len() > error_count {
+    if check.count_of_mistakes() > mistakes {
         checked.matched = MatchedValues::Unknown;
     }
     checked
@@ -81,11 +81,11 @@ fn check_variant(
     types: &mut ProgramTypes,
     names: &ProgramNames,
     parsed: &ParsedSource,
-    subject: CheckedTypeId,
+    subject: MatchedSubject,
     path: &[Span],
     bindings: &[Binding],
 ) -> CheckedPattern {
-    let error_count = check.errors.len();
+    let mistakes = check.count_of_mistakes();
     let last = path[path.len() - 1];
     let variant = if path.len() == 1 {
         built_in_variant(check, types, names, parsed, subject, last)
@@ -93,7 +93,7 @@ fn check_variant(
         variant_of_enumeration(check, types, names, parsed, subject, path)
     };
     check_count(check, parsed, variant.as_ref(), last, bindings);
-    let is_fitting = variant.is_some() && check.errors.len() == error_count;
+    let is_fitting = variant.is_some() && check.count_of_mistakes() == mistakes;
     let name = parsed.source.text_of(last);
     let is_error = is_pattern_of_an_error(parsed, path);
     let mut matched = MatchedValues::Unknown;
@@ -111,8 +111,9 @@ fn check_variant(
             bound_type = declared;
         }
         if is_fitting && is_error {
+            let outcome = subject.subject_type;
             let is_right =
-                check_type_of_error(check, types, names, parsed, subject, binding, declared);
+                check_type_of_error(check, types, names, parsed, outcome, binding, declared);
             if is_right && declared != TypeArena::UNKNOWN {
                 matched = MatchedValues::ErrorOfType(declared);
             }
@@ -162,13 +163,13 @@ fn built_in_variant(
     types: &ProgramTypes,
     names: &ProgramNames,
     parsed: &ParsedSource,
-    subject: CheckedTypeId,
+    subject: MatchedSubject,
     span: Span,
 ) -> Option<Signature> {
     let name = parsed.source.text_of(span);
     let arena = &types.declared.arena;
     let mut payload = Vec::new();
-    let is_fitting = match arena.checked_type(subject) {
+    let is_fitting = match arena.checked_type(subject.subject_type) {
         CheckedType::Unknown => return None,
         CheckedType::Option(element) => {
             if name == VARIANT_WITH_A_VALUE {
@@ -187,12 +188,13 @@ fn built_in_variant(
         _ => false,
     };
     if is_fitting {
+        check.givers.share_type_of(subject.giver);
         return Some(Signature {
             kind: SignatureKind::Variant,
             callee: Callee::WithoutBody,
             name: String::from(name),
             parameters: SignatureParameter::without_names(payload),
-            result: subject,
+            result: subject.subject_type,
             fails: Vec::new(),
         });
     }
@@ -203,15 +205,12 @@ fn built_in_variant(
     } else {
         return None;
     };
-    check.report(
-        &parsed.source,
-        DiagnosticCode::TypeMismatch,
-        span.start,
-        format!(
-            "`{name}` is a variant of {owner}, and the matched value is `{}`",
-            type_text(arena, names, subject)
-        ),
+    let message = format!(
+        "`{name}` is a variant of {owner}, and the matched value is `{}`",
+        type_text(arena, names, subject.subject_type)
     );
+    let source = &parsed.source;
+    check.report_beside(source, subject.giver, span.start, message.clone(), message);
     None
 }
 
@@ -220,15 +219,15 @@ fn variant_of_enumeration(
     types: &mut ProgramTypes,
     names: &ProgramNames,
     parsed: &ParsedSource,
-    subject: CheckedTypeId,
+    subject: MatchedSubject,
     path: &[Span],
 ) -> Option<Signature> {
     let last = path.len() - 1;
     let type_name = names.type_at_path(check.module, parsed, &path[..last]);
     let owner = types.declared.arena.add_named(type_name, &[]);
-    let expected = Expected::Type(subject);
+    let expected = subject.expected();
     let start = path[0].start;
-    settled_type(check, types, names, parsed, start, owner, expected);
+    settled_type_of_its_own(check, types, names, parsed, start, owner, expected);
     let variant = parsed.source.text_of(path[last]);
     let owner_type = types.declared.arena.checked_type(owner);
     let payload = types.declared.payload_of_variant(owner_type, variant)?;
