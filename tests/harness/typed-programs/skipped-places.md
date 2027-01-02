@@ -24,35 +24,6 @@ has decided whether it stays.
 - Answer of check: one `E0401` at the call. The import is not reported as unused.
 - Pinned by: `tests/compile-fail/errors/propagation_beside_the_import_of_its_error.otk`
 
-## tests/harness/typed-programs/wrong-sets.awk: `if (!has_callers_outside(position))`
-
-- Not planted: `E0303`, an unused effect of a function that others call.
-- Answer of check: one `E0303` at the function, whether its callers list the effect or not. A caller that calls it in a
-  condition gets no `E0304`.
-- Pinned by: `tests/compile-fail/effects/unused_effect_that_a_caller_lists.otk`,
-  `tests/compile-fail/effects/unused_effect_that_a_caller_lacks.otk`,
-  `tests/compile-fail/effects/unused_effect_of_a_call_in_requires.otk`
-
-## tests/harness/typed-programs/wrong-sets.awk: `if (has_callers_outside(position) || position in has_error_arms)`
-
-- Not planted: `E0403`, an unused error of a function that others call, or whose errors a `match` names. The condition
-  stands in `can_have_other_errors`.
-- Answer of check: one `E0403` at the function, whether its callers pass the error on, call it bare or lack an arm for
-  the error, also when the functions call each other.
-- Pinned by: `tests/compile-fail/errors/unused_error_that_a_caller_passes_on.otk`,
-  `tests/compile-fail/errors/unused_error_that_a_caller_propagates.otk`,
-  `tests/compile-fail/errors/unused_error_of_a_bare_call.otk`,
-  `tests/compile-fail/errors/unused_error_without_an_arm.otk`,
-  `tests/compile-fail/errors/bare_call_between_functions_that_call_each_other.otk`
-
-## tests/harness/typed-programs/wrong-sets.awk: `return errors != "" || !((position, position) in is_called_by)`
-
-- Not planted: `E0403`, an unused error of a function that has no errors and calls itself. The condition stands in
-  `can_have_other_errors`.
-- Answer of check: one `E0403` at the function, with a bare call of itself as well as with `?` on that call.
-- Pinned by: `tests/compile-fail/errors/bare_call_of_the_function_itself.otk`,
-  `tests/compile-fail/errors/error_of_a_function_that_calls_itself.otk`
-
 ## tests/harness/typed-programs/wrong-sets.awk: `if (is_in_test && missing != "")`
 
 - Not planted: `E0301` at an added call of the library in a function. Only a test gets such a call.
@@ -97,14 +68,6 @@ has decided whether it stays.
 - Not planted: `E0701` at the name of a function that calls itself.
 - Answer of check: one `E0701` at the declaration.
 - Pinned by: `tests/compile-fail/names/function_in_camel_case_that_calls_itself.otk`
-
-## tests/harness/typed-programs/functions.awk: `if (parameter == 0)`
-
-- Not planted: `E0206` and `E0210` at the type of `self`.
-- Answer of check: one `E0210` for wrong type arguments, one `E0206` for an unknown type. A call of the method on a
-  value of a declared type gives no `E0208`, and the method counts as called.
-- Pinned by: `tests/compile-fail/types/self_with_wrong_type_arguments.otk`,
-  `tests/compile-fail/types/call_of_a_method_of_an_unknown_type.otk`
 
 ## tests/harness/typed-programs/constants.awk: `} else if (is_generic(type, "Vec"))`
 
@@ -262,13 +225,6 @@ has decided whether it stays.
   Beside an `f64` one `E0209` at the integer literal.
 - Pinned by: `an_integer_literal_takes_the_type_of_a_number_beside_it_and_of_nothing_else` in
   `compiler/tests/type_conformance.rs`
-
-## tests/harness/typed-programs/operators.awk: `if (operator == "!")`
-
-- Not planted: a `!` in the place of a `-` before a number.
-- Answer of check: one `E0209` at the number, also where a number is expected.
-- Pinned by: `tests/compile-fail/types/negation_of_a_number.otk`,
-  `tests/compile-fail/types/returned_negation_of_a_number.otk`
 
 ## tests/harness/typed-programs/operations.awk: `if (is_outcome(type))`
 
@@ -494,15 +450,6 @@ has decided whether it stays.
 - Answer of check: one `E0303` at the effect, one `E0403` at the error.
 - Pinned by: `tests/compile-fail/effects/unused_effect_beside_a_used_one.otk`,
   `tests/compile-fail/errors/unused_error_beside_a_raised_one.otk`
-
-## compiler/tests/generated_set_repairs.rs: `if !reaches_itself(&functions, position)`
-
-- Not planted: an unused error of a function that reaches itself through calls.
-- Answer of check: one `E0402` at the bare call, which has no fix and silences the `E0403`. With `?` on the calls one
-  `E0403`.
-- Pinned by: `tests/compile-fail/errors/bare_call_of_the_function_itself.otk`,
-  `tests/compile-fail/errors/bare_call_between_functions_that_call_each_other.otk`,
-  `tests/compile-fail/errors/error_of_functions_that_call_each_other.otk`
 
 ## compiler/tests/generated_set_repairs.rs: `if !is_type || others.contains(name)`
 

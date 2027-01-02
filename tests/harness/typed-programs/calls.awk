@@ -123,6 +123,9 @@ function put_mark(called, is_tried) {
         offer_change("E0402 call", piece_count, piece_count, "")
         offer_change("E0405 second mark", piece_count, piece_count, "??")
         note_uses_of_call(called, "fails", function_errors[called])
+        if (!is_in_test && called != current_function) {
+            is_passed_on[called] = 1
+        }
     }
 }
 

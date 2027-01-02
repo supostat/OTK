@@ -382,7 +382,27 @@ mkdir "$typed_programs/many"
 generate typed-programs first 3 7
 generate typed-programs again 3 7
 generate typed-programs other-seed 3 8
-generate typed-programs many 60 7
+generate typed-programs many 120 7
+
+count_changed_lines() {
+    awk '
+        NR == FNR { right[++right_count] = $0; next }
+        { wrong[++wrong_count] = $0 }
+        END {
+            shorter_count = right_count < wrong_count ? right_count : wrong_count
+            same = 0
+            while (same < shorter_count && right[same + 1] == wrong[same + 1]) {
+                same++
+            }
+            while (same < shorter_count && right[right_count] == wrong[wrong_count]) {
+                right_count--
+                wrong_count--
+                shorter_count--
+            }
+            printf "%d in the place of %d\n", wrong_count - same, right_count - same
+        }
+    ' "$1" "$2"
+}
 
 list_changed_lines() {
     for right_program in "$1"/right/*.otk; do
@@ -390,7 +410,7 @@ list_changed_lines() {
         sed 's|  *// expect-error: E[0-9][0-9][0-9][0-9]$||' "$1/wrong/$name" > "$work/unmarked.otk"
         printf '%s: %s marker, %s\n' "$name" \
             "$(grep -c '// expect-error: E[0-9][0-9][0-9][0-9]$' "$1/wrong/$name")" \
-            "$(diff "$right_program" "$work/unmarked.otk" | grep '^[0-9]' | tr '\n' ' ')"
+            "$(count_changed_lines "$right_program" "$work/unmarked.otk")"
     done
 }
 
@@ -399,7 +419,7 @@ expect 'T1 the same arguments give the same bytes' \
 expect 'T2 another seed gives other bytes in every file' \
     '' "$({ checksums "$typed_programs/first"; checksums "$typed_programs/other-seed"; } | sort | uniq -d)"
 expect 'T3 the bytes do not depend on the awk of the machine' \
-    '3492323116 832049' "$(cat "$typed_programs"/many/*/*.otk | cksum)"
+    '1974277484 1672800' "$(cat "$typed_programs"/many/*/*.otk | cksum)"
 expect_strict_arguments typed-programs T4 T5
 expect 'T6 exactly the asked number of pairs is written' \
     'right:
@@ -412,7 +432,8 @@ program_1.otk
 program_2.otk
 program_3.otk' "$(cd "$typed_programs/first" && ls -A right wrong)"
 expect 'T7 a wrong program is its twin with one other line and one marker' \
-    '' "$(list_changed_lines "$typed_programs/many" | grep -v -x 'program_[0-9]*\.otk: 1 marker, [0-9]*[acd][0-9]* ')"
+    '' "$(list_changed_lines "$typed_programs/many" | grep -E -v -x \
+        'program_[0-9]+\.otk: 1 marker, (1 in the place of [01]|0 in the place of 1)')"
 
 print_specification() {
     printf '# A specification\n\n## Appendix A: examples/lexer.otk\n\nA lexer.\n\n```\n'

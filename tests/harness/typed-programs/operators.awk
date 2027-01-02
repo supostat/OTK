@@ -95,6 +95,8 @@ function put_prefix(operator, type, depth, is_known, level,    needs_parentheses
     put(operator)
     if (operator == "!") {
         offer_change("E0213 prefix", piece_count, piece_count, "-")
+    } else {
+        offer_change("E0209 prefix", piece_count, piece_count, "!")
     }
     put_value(type, depth, 0, is_known, POSTFIX_LEVEL)
     if (needs_parentheses) {

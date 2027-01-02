@@ -264,7 +264,6 @@ function put_pattern_of_outcome(called, word) {
         put(function_result[called] == "" ? "Ok(_)" : "Ok")
     } else {
         put("Err")
-        has_error_arms[called] = 1
     }
 }
 

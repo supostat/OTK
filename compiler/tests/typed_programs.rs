@@ -1,4 +1,5 @@
 mod applied_fixes;
+mod calls_of_functions;
 mod diagnostic_value;
 mod generated_function;
 mod generated_programs;
@@ -19,7 +20,7 @@ use otk0::modules::module_check::check_modules;
 use otk0::modules::module_loader::load_modules;
 use otk0_command::{assert_output, run_in};
 
-const SEEDS: RangeInclusive<u32> = 1..=1;
+const SEEDS: RangeInclusive<u32> = 1..=3;
 const MARKER: &str = " // expect-error: ";
 const CODES_IN_EVERY_RUN: [&str; 24] = [
     "E0205", "E0206", "E0208", "E0209", "E0213", "E0216", "E0217", "E0218", "E0224", "E0301",
@@ -33,6 +34,15 @@ const USES_IN_EVERY_RUN: [&str; 6] = [
     "`needs` of a function",
     "a set of two errors",
     "two functions that call each other and share an effect",
+];
+const PLACES_IN_EVERY_RUN: [(&str, &str); 7] = [
+    ("E0206", "the type of `self`"),
+    ("E0209", "a number after `!`"),
+    ("E0210", "the type of `self`"),
+    ("E0303", "a function that another one calls"),
+    ("E0303", "one of two functions that call each other"),
+    ("E0403", "a function that another one calls"),
+    ("E0403", "one of two functions that call each other"),
 ];
 const CODES_OF_SETS: [&str; 4] = ["E0301", "E0303", "E0401", "E0403"];
 const REPAIRS_IN_EVERY_RUN: [(&str, &str); 19] = [
@@ -78,6 +88,14 @@ fn planted_errors(directory: &Path) -> BTreeMap<String, String> {
         }
     }
     planted
+}
+
+fn text_of(directory: &Path, file: &str) -> String {
+    fs::read_to_string(directory.join(file)).expect("a text in UTF-8")
+}
+
+fn twin_of(wrong_file: &str) -> String {
+    wrong_file.replace("wrong/", "right/")
 }
 
 fn diagnostics_by_file(output: &str) -> BTreeMap<String, Vec<String>> {
@@ -130,6 +148,60 @@ fn uses_in(functions: &[GeneratedFunction]) -> BTreeSet<&'static str> {
     uses
 }
 
+fn places_of_the_planted_error(right: &str, wrong: &str) -> BTreeSet<&'static str> {
+    let mut places = BTreeSet::new();
+    if first_change(right, wrong) == Some((b'-', b'!')) {
+        places.insert("a number after `!`");
+    }
+    let functions = functions_in(right);
+    for (function, planted) in functions.iter().zip(&functions_in(wrong)) {
+        if type_of_self(function) != type_of_self(planted) {
+            places.insert("the type of `self`");
+        }
+        if has_a_namesake(function, &functions) || !has_an_added_name(function, planted) {
+            continue;
+        }
+        for caller in &functions {
+            if caller.name == function.name || !caller.calls(function) {
+                continue;
+            }
+            places.insert(if function.calls(caller) {
+                "one of two functions that call each other"
+            } else {
+                "a function that another one calls"
+            });
+        }
+    }
+    places
+}
+
+fn type_of_self(function: &GeneratedFunction) -> Option<&str> {
+    let (_, signature) = function.text.split_once("self: ")?;
+    signature.split([',', ')']).next()
+}
+
+fn has_a_namesake(function: &GeneratedFunction, functions: &[GeneratedFunction]) -> bool {
+    let namesakes = functions.iter().filter(|other| other.name == function.name);
+    namesakes.count() > 1
+}
+
+fn first_change(right: &str, wrong: &str) -> Option<(u8, u8)> {
+    let mut pairs = right.bytes().zip(wrong.bytes());
+    pairs.find(|(before, after)| before != after)
+}
+
+fn has_an_added_name(function: &GeneratedFunction, planted: &GeneratedFunction) -> bool {
+    let has_an_added_effect = planted
+        .needs
+        .iter()
+        .any(|name| !function.needs.contains(name));
+    let has_an_added_error = planted
+        .fails
+        .iter()
+        .any(|name| !function.fails.contains(name));
+    has_an_added_effect || has_an_added_error
+}
+
 fn fixes_of(file: &Path) -> Vec<Fix> {
     let modules = load_modules(file, None).expect("the file is readable");
     let diagnostics = check_modules(&modules).into_iter();
@@ -141,7 +213,7 @@ fn fixes_of(file: &Path) -> Vec<Fix> {
 fn formatted_copy(directory: &Path, copy: &str, text: &str) -> String {
     fs::write(directory.join(copy), text).expect("the file is writable");
     assert_output(&run_in(directory, &["fmt", copy]), 0, "", "");
-    fs::read_to_string(directory.join(copy)).expect("a text in UTF-8")
+    text_of(directory, copy)
 }
 
 fn form_of(fix: &Fix) -> &'static str {
@@ -197,9 +269,8 @@ fn assert_planted_errors_are_repaired(
     let mut files_with_a_new_error = BTreeSet::new();
     for (file, planted) in planted_errors(directory) {
         let (_, code) = planted.split_once(": ").expect("a line and a code");
-        let wrong = fs::read_to_string(directory.join(&file)).expect("a text in UTF-8");
-        let twin = directory.join(file.replace("wrong/", "right/"));
-        let right = fs::read_to_string(twin).expect("a text in UTF-8");
+        let wrong = text_of(directory, &file);
+        let right = text_of(directory, &twin_of(&file));
         let has_a_new_error = code == "E0401" && has_an_added_line(&wrong, &right);
         let has_a_wrong_set = CODES_OF_SETS.contains(&code) && !has_a_new_error;
         let repaired = file.replace("wrong/", "repaired/");
@@ -267,6 +338,22 @@ fn planted_errors_are_varied() {
 }
 
 #[test]
+fn errors_are_planted_at_called_functions_at_self_and_after_a_negation() {
+    let mut missing = BTreeSet::from(PLACES_IN_EVERY_RUN);
+    for directory in directories_of_typed_programs("typed_programs_to_locate") {
+        for (file, planted) in planted_errors(&directory) {
+            let (_, code) = planted.split_once(": ").expect("a line and a code");
+            let wrong = text_of(&directory, &file);
+            let right = text_of(&directory, &twin_of(&file));
+            for place in places_of_the_planted_error(&right, &wrong) {
+                missing.retain(|planted| *planted != (code, place));
+            }
+        }
+    }
+    assert_eq!(missing, BTreeSet::new());
+}
+
+#[test]
 fn right_programs_use_effects_and_errors() {
     let mut missing = BTreeSet::from(USES_IN_EVERY_RUN);
     for directory in directories_of_typed_programs("typed_programs_to_read") {
@@ -298,9 +385,8 @@ fn an_error_is_taken_from_a_function_whose_caller_has_an_arm_for_it() {
             if !planted.ends_with("E0401") {
                 continue;
             }
-            let wrong = fs::read_to_string(directory.join(&file)).expect("a text in UTF-8");
-            let twin = directory.join(file.replace("wrong/", "right/"));
-            let right = fs::read_to_string(twin).expect("a text in UTF-8");
+            let wrong = text_of(&directory, &file);
+            let right = text_of(&directory, &twin_of(&file));
             if has_an_arm_for_a_taken_error(&functions_in(&right), &functions_in(&wrong)) {
                 taken_from_a_matched_function += 1;
             }

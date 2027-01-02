@@ -1,6 +1,7 @@
 function declare_functions(    position) {
     function_count = 4 + random(3)
     split("", is_called_by)
+    split("", is_passed_on)
     split("", parameter_mode)
     split("", module_of_function)
     split("", is_written)
@@ -130,12 +131,18 @@ function put_parameters(position,    parameter, local, mode) {
         }
         put(": ")
         if (parameter == 0) {
-            put(parameter_type[position, 0])
+            put_type_of_self(parameter_type[position, 0])
         } else {
             put_type(parameter_type[position, parameter])
         }
     }
     put(parameter_count[position] < first_parameter[position] ? "()" : ")")
+}
+
+function put_type_of_self(type) {
+    put(type)
+    offer_change("E0206 type of self", piece_count, piece_count, "Unknown")
+    offer_change("E0210 type of self", piece_count, piece_count, type "<Str>")
 }
 
 function put_body() {

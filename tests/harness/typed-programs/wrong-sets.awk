@@ -2,7 +2,6 @@ function forget_sets() {
     split("", line_of_first_use)
     split("", line_of_set)
     split("", line_of_block)
-    split("", has_error_arms)
 }
 
 function offer_wrong_sets(    position) {
@@ -25,10 +24,8 @@ function offer_wrong_needs(position, needs,    unused) {
     offer_unknown_effects(position, needs)
     offer_added_name("E0302 added effect", position, "needs", pick_word("network files stdin"))
     offer_repeated_name("E0303 repeated effect", position, "needs", needs)
-    if (!has_callers_outside(position)) {
-        unused = words_missing_in(needs, "env fs io net proc rand time")
-        offer_added_name("E0303 unused effect", position, "needs", pick_word(unused))
-    }
+    unused = words_missing_in(needs, "env fs io net proc rand time")
+    offer_added_name("E0303 unused effect", position, "needs", pick_word(unused))
 }
 
 function offer_unknown_effects(position, needs,    count, place, names) {
@@ -38,24 +35,12 @@ function offer_unknown_effects(position, needs,    count, place, names) {
     }
 }
 
-function offer_wrong_fails(position, errors,    unused) {
+function offer_wrong_fails(position, errors,    unused, kind) {
     offer_repeated_name("E0403 repeated error", position, "fails", errors)
     offer_taken_names("E0401", position, "fails", errors)
-    if (can_have_other_errors(position, errors)) {
-        unused = words_missing_in(errors, declared[1] " " declared[2] " Str i64")
-        offer_added_name("E0403 unused error", position, "fails", pick_word(unused))
-    }
-}
-
-function can_have_other_errors(position, errors) {
-    if (has_callers_outside(position) || position in has_error_arms) {
-        return 0
-    }
-    return errors != "" || !((position, position) in is_called_by)
-}
-
-function has_callers_outside(position) {
-    return position < 0 || has_other_callers(position)
+    unused = words_missing_in(errors, declared[1] " " declared[2] " Str i64")
+    kind = position in is_passed_on ? "E0403 unused error of a call with a mark" : "E0403 unused error"
+    offer_added_name(kind, position, "fails", pick_word(unused))
 }
 
 function offer_taken_names(code, position, key, names,    count, place, words) {

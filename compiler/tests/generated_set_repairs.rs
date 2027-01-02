@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 
 use applied_fixes::with_fixes_applied;
 use diagnostic_value::value_of;
-use generated_function::{GeneratedFunction, functions_in};
+use generated_function::functions_in;
 use generated_programs::{directory_of_programs, seeds_of_this_run};
 use otk0::fix::Fix;
 use otk0_command::{assert_output, run_in};
@@ -22,16 +22,10 @@ use reported_fixes::fixes_by_file;
 const SEEDS: RangeInclusive<u32> = 1..=3;
 const MOST_RUNS: usize = 5;
 const MOST_ROUNDS: usize = 20;
-const FEWEST_ADDED_NAMES: usize = 100;
+const FEWEST_WIDENED_FUNCTIONS: usize = 100;
 const CODES_OF_MISSING_NAMES: [&str; 2] = ["E0301", "E0401"];
 const EFFECTS: [&str; 7] = ["env", "fs", "io", "net", "proc", "rand", "time"];
 const ERRORS: [&str; 2] = ["Str", "i64"];
-
-#[derive(Default)]
-struct AddedNames {
-    effects: usize,
-    errors: usize,
-}
 
 fn directory_of_canonical_programs(name: &str, seed: u32) -> PathBuf {
     let directory = directory_of_programs("tests/typed-programs.sh", name, seed).join("right");
@@ -126,38 +120,21 @@ fn end_of_imports(text: &str) -> usize {
     end
 }
 
-fn with_unused_names(canonical_text: &str, added: &mut AddedNames) -> String {
-    let functions = functions_in(canonical_text);
+fn with_unused_names(canonical_text: &str, widened_functions: &mut usize) -> String {
     let mut text = String::from(canonical_text);
-    for (position, function) in functions.iter().enumerate() {
+    for function in functions_in(canonical_text) {
         if !function.needs.is_empty() || !function.fails.is_empty() {
             continue;
         }
-        let mut sets = format!("needs: {{ {} }}", EFFECTS[added.effects % EFFECTS.len()]);
-        added.effects += 1;
-        if !reaches_itself(&functions, position) {
-            let error = ERRORS[added.errors % ERRORS.len()];
-            sets.push_str(&format!(", fails: {{ {error} }}"));
-            added.errors += 1;
-        }
+        let effect = EFFECTS[*widened_functions % EFFECTS.len()];
+        let error = ERRORS[*widened_functions % ERRORS.len()];
+        let sets = format!("needs: {{ {effect} }}, fails: {{ {error} }}");
         let widened = with_first_keys(&function.text, &sets);
         assert_eq!(text.matches(&function.text).count(), 1, "{}", function.name);
         text = text.replace(&function.text, &widened);
+        *widened_functions += 1;
     }
     text
-}
-
-fn reaches_itself(functions: &[GeneratedFunction], position: usize) -> bool {
-    let mut reached = BTreeSet::new();
-    let mut waiting = vec![position];
-    while let Some(caller) = waiting.pop() {
-        for (called, function) in functions.iter().enumerate() {
-            if functions[caller].calls(function) && reached.insert(called) {
-                waiting.push(called);
-            }
-        }
-    }
-    reached.contains(&position)
 }
 
 fn with_first_keys(function: &str, sets: &str) -> String {
@@ -208,14 +185,14 @@ fn sets_that_say_too_little_are_repaired_by_the_fixes_alone() {
 
 #[test]
 fn sets_that_say_too_much_are_repaired_by_rounds_of_fixes_and_formatting() {
-    let mut added_in_the_run = AddedNames::default();
+    let mut widened_in_the_run = 0;
     for seed in seeds_of_this_run(SEEDS) {
-        let mut added = AddedNames::default();
+        let mut widened_functions = 0;
         let directory = directory_of_canonical_programs("sets_that_say_too_much", seed);
         let canonical_texts = texts_in(&directory);
         let mut texts = canonical_texts.clone();
         for text in texts.values_mut() {
-            *text = with_unused_names(text, &mut added);
+            *text = with_unused_names(text, &mut widened_functions);
         }
         write_texts(&directory, &texts);
         format_programs(&directory);
@@ -242,22 +219,12 @@ fn sets_that_say_too_much_are_repaired_by_rounds_of_fixes_and_formatting() {
             report = report_of(&directory);
             rounds += 1;
         }
-        println!(
-            "seed {seed}: {rounds} rounds, {} effects, {} errors",
-            added.effects, added.errors
-        );
+        println!("seed {seed}: {rounds} rounds, {widened_functions} functions");
         assert_eq!(texts_in(&directory), canonical_texts, "seed {seed}");
-        added_in_the_run.effects += added.effects;
-        added_in_the_run.errors += added.errors;
+        widened_in_the_run += widened_functions;
     }
     assert!(
-        added_in_the_run.effects >= FEWEST_ADDED_NAMES,
-        "{} effects",
-        added_in_the_run.effects
-    );
-    assert!(
-        added_in_the_run.errors >= FEWEST_ADDED_NAMES,
-        "{} errors",
-        added_in_the_run.errors
+        widened_in_the_run >= FEWEST_WIDENED_FUNCTIONS,
+        "{widened_in_the_run} functions"
     );
 }
