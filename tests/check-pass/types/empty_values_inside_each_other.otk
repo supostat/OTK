@@ -1,0 +1,23 @@
+pub struct Shelf {
+    titles: Vec<Str>,
+    place: Option<i64>,
+}
+
+pub fn empty_shelf() -> Shelf {
+    return Shelf { titles: [], place: None }
+}
+
+pub fn sizes() -> Vec<Option<Vec<i64>>> {
+    return [None, Some([]), Some([1])]
+}
+
+pub fn groups(size: i64) -> Option<Vec<Vec<i64>>> {
+    if size == 0 {
+        return None
+    }
+    return Some([[], [size]])
+}
+
+pub fn is_missing(place: Option<i64>, titles: Vec<Str>) -> bool {
+    return place == None && titles == []
+}

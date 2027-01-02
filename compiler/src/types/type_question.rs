@@ -20,7 +20,10 @@ impl TypeQuestion {
 
     pub fn answer(self, checked_type: CheckedType) -> TypeAnswer {
         match checked_type {
-            CheckedType::Unknown | CheckedType::Nothing | CheckedType::Never => TypeAnswer::Yes,
+            CheckedType::Unknown
+            | CheckedType::Nothing
+            | CheckedType::Never
+            | CheckedType::Undecided => TypeAnswer::Yes,
             CheckedType::Declared(_) | CheckedType::Standard(_) => TypeAnswer::AsItsParts,
             CheckedType::Integer(_) => TypeAnswer::Yes,
             _ => match self {

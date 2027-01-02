@@ -10,6 +10,7 @@ pub enum CheckedType {
     Unknown,
     Nothing,
     Never,
+    Undecided,
     Integer(IntegerType),
     Float,
     Boolean,
@@ -56,6 +57,7 @@ impl CheckedType {
             CheckedType::Unknown
             | CheckedType::Nothing
             | CheckedType::Never
+            | CheckedType::Undecided
             | CheckedType::Standard(_)
             | CheckedType::Declared(_)
             | CheckedType::Outcome { .. } => None,

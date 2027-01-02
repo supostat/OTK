@@ -18,6 +18,7 @@ impl TypeArena {
     pub const UNKNOWN: CheckedTypeId = CheckedTypeId(0);
     pub const NOTHING: CheckedTypeId = CheckedTypeId(1);
     pub const NEVER: CheckedTypeId = CheckedTypeId(2);
+    pub const UNDECIDED: CheckedTypeId = CheckedTypeId(3);
 
     pub fn with_types_of_no_value() -> TypeArena {
         let mut arena = TypeArena {
@@ -29,6 +30,7 @@ impl TypeArena {
         arena.add(CheckedType::Unknown);
         arena.add(CheckedType::Nothing);
         arena.add(CheckedType::Never);
+        arena.add(CheckedType::Undecided);
         arena
     }
 

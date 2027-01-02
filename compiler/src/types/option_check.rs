@@ -69,24 +69,25 @@ pub fn type_of_option(
         }
         return TypeArena::UNKNOWN;
     }
-    let expected_element = expected.of_first_argument(&types.declared.arena, BuiltInType::Option);
-    let mut element = expected_element
-        .expected_type()
-        .unwrap_or(TypeArena::UNKNOWN);
-    if has_value {
+    let arena = &types.declared.arena;
+    let element = if has_value {
+        let expected_element = expected.of_first_argument(arena, BuiltInType::Option);
         check_argument_without_a_name(check, parsed, &given[0]);
         let value = given[0].value;
         let found = check_expression(check, types, names, parsed, value, expected_element);
-        element = check.value_type(found);
-    } else if expected == Expected::Value {
-        check.report(
-            &parsed.source,
-            DiagnosticCode::TypeNotInferred,
-            name.start,
-            String::from(
-                "nothing gives the type of this `None`: write it, as in `let size: Option<i64> = None`",
-            ),
-        );
-    }
+        check.value_type(found)
+    } else {
+        if expected == Expected::Value {
+            check.report(
+                &parsed.source,
+                DiagnosticCode::TypeNotInferred,
+                name.start,
+                String::from(
+                    "nothing gives the type of this `None`: write it, as in `let size: Option<i64> = None`",
+                ),
+            );
+        }
+        expected.element_of_an_empty_value(arena, BuiltInType::Option)
+    };
     types.declared.arena.add(CheckedType::Option(element))
 }

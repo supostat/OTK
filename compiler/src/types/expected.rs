@@ -58,6 +58,19 @@ impl Expected {
         }
     }
 
+    pub fn element_of_an_empty_value(
+        self,
+        arena: &TypeArena,
+        container: BuiltInType,
+    ) -> CheckedTypeId {
+        if self.expected_type().is_none() {
+            return TypeArena::UNKNOWN;
+        }
+        self.of_first_argument(arena, container)
+            .expected_type()
+            .unwrap_or(TypeArena::UNDECIDED)
+    }
+
     pub fn without_giver(self) -> Expected {
         match self {
             Expected::TypeOfAValue { given, .. } => Expected::Type(given),

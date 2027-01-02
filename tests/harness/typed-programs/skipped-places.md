@@ -559,5 +559,10 @@ have found, and it may lack some.
   `tests/compile-fail/types/method_of_another_built_in_type.otk`.
 - The operand of `-` and of `!`: a value of another type (`E0213` and `E0209`). Pinned by
   `tests/compile-fail/types/negated_text.otk`, `tests/compile-fail/types/negation_of_a_number.otk`.
+- `None` and `[]` where another type is needed (`E0209`). When a value beside it gives the type, the answer names the
+  place of that value. Pinned by `tests/compile-fail/types/none_where_a_number_is_returned.otk`,
+  `tests/compile-fail/types/empty_vector_where_an_option_is_returned.otk` and
+  `none_and_an_empty_vector_are_reported_beside_a_value_of_another_type` in
+  `compiler/tests/empty_values_of_another_type.rs`.
 - The value after `fail`: a value of another type (`E0401`). Pinned by
   `tests/compile-fail/errors/fail_with_another_type.otk`.

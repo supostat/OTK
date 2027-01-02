@@ -218,7 +218,7 @@ fn type_of_vector(
     span: Span,
     expected: Expected,
 ) -> CheckedTypeId {
-    let expected_element = expected.of_first_argument(&types.declared.arena, BuiltInType::Vector);
+    let arena = &types.declared.arena;
     if elements.is_empty() {
         if expected == Expected::Value {
             check.report(
@@ -230,11 +230,10 @@ fn type_of_vector(
                 ),
             );
         }
-        let element = expected_element
-            .expected_type()
-            .unwrap_or(TypeArena::UNKNOWN);
+        let element = expected.element_of_an_empty_value(arena, BuiltInType::Vector);
         return types.declared.arena.add(CheckedType::Vector(element));
     }
+    let expected_element = expected.of_first_argument(arena, BuiltInType::Vector);
     let values = Vec::from_iter(elements.iter().copied().map(ComparedValue::Expression));
     let element = type_shared_by(check, types, names, parsed, &values, expected_element);
     let element = check.value_type(element);
