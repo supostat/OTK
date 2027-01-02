@@ -253,6 +253,25 @@ fn a_name_of_several_alternatives_is_one_name() {
 }
 
 #[test]
+fn a_parameter_name_in_one_of_two_alternatives_gives_two_diagnostics() {
+    assert_check(
+        "parameter_name_in_one_alternative",
+        concat!(
+            "pub enum Shape {\n    Square(i64),\n    Circle(i64),\n}\n\n",
+            "pub fn f(a: Shape, b: i64) -> i64 {\n    return match a {\n",
+            "        Shape.Square(b) | Shape.Circle(_) => b,\n    }\n}\n",
+        ),
+        concat!(
+            "main.otk:8:22: error[E0702] shadowed_name: ",
+            "`b` is already visible here: it is declared on line 6\n",
+            "main.otk:8:27: error[E0219] invalid_pattern: ",
+            "`Shape.Circle` does not bind `b`, and `Shape.Square` does: ",
+            "the alternatives of an arm bind the same names\n",
+        ),
+    );
+}
+
+#[test]
 fn unreachable_code_is_reported_once_in_every_block() {
     let text = concat!(
         "pub fn f(a: i64) -> i64 {\n",

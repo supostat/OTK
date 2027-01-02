@@ -15,9 +15,6 @@ These conditions have no entry:
 - The guard has never held an error back: `first < first_piece[line_count]` in `offer_change` of `planted-errors.awk`,
   and `level < POSTFIX_LEVEL` in `put_literal` of `values.awk`. No program of 1500 on seeds 1 to 5 met them.
 
-`a question for the owner` means that the answer breaks the rule "one cause produces one diagnostic", and that nobody
-has decided whether it stays.
-
 ## tests/harness/typed-programs/wrong-sets.awk: `if (is_mentioned_elsewhere(words[place]))`
 
 - Not planted: `E0401`, when only the set mentions an imported error type and the name is taken out of the set.
@@ -102,9 +99,11 @@ has decided whether it stays.
 ## tests/harness/typed-programs/values.awk: `if (is_anchored)`
 
 - Not planted: `E0209` in a value beside a bare literal, whose type the value may decide.
-- Answer of check: one `E0209` at a value that is no number, with the place of the literal. None, when the literal
-  takes the type of the value. An `E0224` at the literal, when it does not fit that type. Beside an `f64` an `E0209` at
-  every integer literal, as decided on 2026-12-31.
+- Answer of check: one `E0209` at a value that is no number. Among the values of a vector, an `if` or a `match` it
+  stands at the first such value and names the place of the literal. When another one of them is an `i64` or a literal
+  too, an `E0209` at every such value. None, when the literal takes the type of the value. An `E0224` at the literal,
+  when it does not fit that type. Beside an `f64` an `E0209` at every integer literal, as decided on 2026-12-31. A sum
+  of literals gives one.
 - Pinned by: `an_integer_literal_takes_the_type_of_a_number_beside_it_and_of_nothing_else` in
   `compiler/tests/type_conformance.rs`, `an_integer_literal_beside_a_fraction_is_reported_at_every_place` in the same
   file, `tests/check-pass/types/literals_beside_values.otk`,
@@ -113,31 +112,37 @@ has decided whether it stays.
 ## tests/harness/typed-programs/values.awk: `if (is_known || position > 1)`
 
 - Not planted: `E0209` in the first element of a vector without an expected type.
-- Answer of check: the first element gives the type. One `E0209` at the first element that differs from it, with the
-  place of the first one. When another element has the type of the first one, an `E0209` at every element that differs.
-  A variable that holds the vector has the wrong type too, and gives an `E0209` at every place that needs the right one.
-- Pinned by: `tests/compile-fail/types/element_beside_a_first_element_of_another_type.otk`,
+- Answer of check: the first element whose type is known gives the type, so a `None` or a `[]` before it does not. One
+  `E0209` at the first element of another type, with the place of the giver. When a third element has the type of the
+  giver, an `E0209` at every element of another type. A variable that holds the vector has the wrong type too, and gives
+  an `E0209` at every place that needs the right one.
+- Pinned by: `a_value_without_a_type_of_its_own_gives_none_to_the_others` in `compiler/tests/type_conformance.rs`,
+  `tests/compile-fail/types/element_beside_a_first_element_of_another_type.otk`,
   `tests/compile-fail/types/element_before_two_of_another_type.otk`,
   `one_value_that_shares_the_type_brings_every_wrong_place_back` in `compiler/tests/type_conformance.rs`,
-  `tests/compile-fail/types/variable_used_as_another_type.otk`
+  `tests/compile-fail/types/variable_used_as_another_type.otk`,
+  `a_variable_of_a_wrong_type_is_reported_at_every_use` in `compiler/tests/type_conformance.rs`
 
 ## tests/harness/typed-programs/values.awk: `if (is_known)`
 
 - Not planted: `E0209` in the value of a `Some` and in the first branch of an `if`, both without an expected type.
-- Answer of check: the first branch gives the type. One `E0209` at the first branch that differs from it, with the place
-  of the first one. When another branch has the type of the first one, an `E0209` at every branch that differs. A `Some`
-  gives none, and the place that uses its value gives one.
-- Pinned by: `tests/compile-fail/types/branch_of_another_type.otk`,
+- Answer of check: the first branch whose type is known gives the type. One `E0209` at the first branch of another type,
+  with the place of the giver. When a third branch has the type of the giver, an `E0209` at every branch of another
+  type. A variable that holds the value of the `if` or of the `Some` gives an `E0209` at every place that needs another
+  type.
+- Pinned by: `a_value_without_a_type_of_its_own_gives_none_to_the_others` in `compiler/tests/type_conformance.rs`,
+  `tests/compile-fail/types/branch_of_another_type.otk`,
   `tests/compile-fail/types/branch_before_two_of_another_type.otk`,
   `one_value_that_shares_the_type_brings_every_wrong_place_back` in `compiler/tests/type_conformance.rs`,
-  `tests/compile-fail/types/variable_used_as_another_type.otk`
+  `tests/compile-fail/types/variable_used_as_another_type.otk`,
+  `a_variable_of_a_wrong_type_is_reported_at_every_use` in `compiler/tests/type_conformance.rs`
 
 ## tests/harness/typed-programs/values.awk: `} else if (is_known)`
 
 - Not planted: `E0209` in the value of a variable without a type.
-- Answer of check: none at the variable, an `E0209` at every place that needs another type.
-- Pinned by: `tests/compile-fail/types/variable_used_as_another_type.otk`; the second `E0209` of a variable with two
-  uses is a question for the owner.
+- Answer of check: none at the variable, an `E0209` at every place that needs another type, as decided on 2026-12-31.
+- Pinned by: `tests/compile-fail/types/variable_used_as_another_type.otk`,
+  `a_variable_of_a_wrong_type_is_reported_at_every_use` in `compiler/tests/type_conformance.rs`
 
 ## tests/harness/typed-programs/values.awk: `if (local > 0 && form < 40)`
 
@@ -299,8 +304,8 @@ has decided whether it stays.
 
 - Not planted: `E0218`, when a function matches on a call of itself, or of a function after it, and the arm for an error
   of this call is the first place that raises the same error.
-- Answer of check: one `E0403` at the function, when nothing else raises the error, and no `E0218`. Otherwise one `E0218`
-  at the `match`.
+- Answer of check: one `E0403` at the function, when nothing else raises the error, and no `E0218`. Otherwise one
+  `E0218` at the `match`.
 - Pinned by: `tests/compile-fail/errors/unused_error_without_an_arm_that_raised_it.otk`,
   `tests/compile-fail/errors/missing_arm_for_an_error_of_the_function_itself.otk`
 
@@ -309,14 +314,13 @@ has decided whether it stays.
 - Not planted: the removal of an arm before a last arm `_`. No `E0218` follows, and most programs stay right. An error
   follows only when the arm did something that nothing else does.
 - Answer of check: the diagnostic of what is gone. Among others, an `E0706` at the statement after the `match` when the
-  arm alone continued, an `E0212`, or an `E0209` at every use, when it alone gave a type, an `E0703`, `E0303` or `E0403`
-  when it held the only use of a name, an effect or an error.
+  arm alone continued, an `E0212`, or an `E0209` at every use, as decided on 2026-12-31, when it alone gave a type, an
+  `E0703`, `E0303` or `E0403` when it held the only use of a name, an effect or an error.
 - Pinned by: `tests/compile-fail/names/code_after_a_match_that_never_ends.otk`,
   `tests/compile-fail/types/empty_vectors_in_every_arm.otk`,
-  `tests/compile-fail/types/variable_used_as_another_type.otk`, `tests/compile-fail/names/unused_parameter.otk`,
-  `tests/compile-fail/effects/unused_effect_beside_a_used_one.otk`,
-  `tests/compile-fail/errors/unused_error_beside_a_raised_one.otk`; the second `E0209` of a variable with two uses is a
-  question for the owner.
+  `a_variable_of_a_wrong_type_is_reported_at_every_use` in `compiler/tests/type_conformance.rs`,
+  `tests/compile-fail/names/unused_parameter.otk`, `tests/compile-fail/effects/unused_effect_beside_a_used_one.otk`,
+  `tests/compile-fail/errors/unused_error_beside_a_raised_one.otk`
 
 ## tests/harness/typed-programs/matches.awk: `if (local > 0)`
 
@@ -337,10 +341,11 @@ has decided whether it stays.
 - Not planted: `E0702` and `E0703` by a name in the place of `_`, in one of several alternatives and in the pattern of
   an error.
 - Answer of check: one `E0219` at the alternative that lacks the name. When a parameter has the same name, an `E0702` at
-  it as well. In the pattern of an error one `E0702` or one `E0703`.
+  the name as well, as decided on 2026-12-31. In the pattern of an error one `E0702` or one `E0703`.
 - Pinned by: `tests/compile-fail/types/alternative_without_the_names_of_another.otk`,
+  `a_parameter_name_in_one_of_two_alternatives_gives_two_diagnostics` in `compiler/tests/name_conformance.rs`,
   `tests/compile-fail/names/name_of_an_error_named_like_a_parameter.otk`,
-  `tests/compile-fail/names/unused_name_of_an_error.otk`; the `E0702` beside the `E0219` is a question for the owner.
+  `tests/compile-fail/names/unused_name_of_an_error.otk`
 
 ## tests/harness/typed-programs/matches.awk: `} else if (is_finite(subject) && subject != "bool" && word != "Ok")`
 
@@ -369,11 +374,15 @@ has decided whether it stays.
 ## tests/harness/typed-programs/matches.awk: `if (is_first && !is_anchored)`
 
 - Not planted: `E0209` in the first arm of a `match` without an expected type.
-- Answer of check: the first arm gives the type. One `E0209` at the first arm that differs from it, with the place of
-  the first one. When another arm has the type of the first one, an `E0209` at every arm that differs.
-- Pinned by: `tests/compile-fail/types/arm_beside_a_first_arm_of_another_type.otk`,
+- Answer of check: the first arm whose type is known gives the type. One `E0209` at the first arm of another type, with
+  the place of the giver. When a third arm has the type of the giver, an `E0209` at every arm of another type. A
+  variable that holds the value of the `match` gives an `E0209` at every place that needs another type.
+- Pinned by: `a_value_without_a_type_of_its_own_gives_none_to_the_others` in `compiler/tests/type_conformance.rs`,
+  `tests/compile-fail/types/arm_beside_a_first_arm_of_another_type.otk`,
   `tests/compile-fail/types/arm_before_two_of_another_type.otk`,
-  `one_value_that_shares_the_type_brings_every_wrong_place_back` in `compiler/tests/type_conformance.rs`
+  `one_value_that_shares_the_type_brings_every_wrong_place_back` in `compiler/tests/type_conformance.rs`,
+  `tests/compile-fail/types/variable_used_as_another_type.otk`,
+  `a_variable_of_a_wrong_type_is_reported_at_every_use` in `compiler/tests/type_conformance.rs`
 
 ## tests/harness/typed-programs/statements.awk: `if (place > 0)`
 

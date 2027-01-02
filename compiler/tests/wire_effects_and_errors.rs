@@ -164,6 +164,21 @@ const PROGRAM: [(&str, &str); 3] = [
     (SHELF, SHELF_PROGRAM),
 ];
 
+const TITLE_IN_A_TEXT: &str = r#"
+/// Names a text by its first line.
+@spec(requires: { note.words_in(text) > 0 })
+fn title_in(text: Str) -> Str {
+    return match try note.note_of(text) {
+        Ok(named) => named.title,
+        Err(error: note.NoteError) => error.text_of(),
+    }
+}
+
+test "a text is named by its first line" {
+    assert title_in("Tea\nTwo spoons.") == "Tea"
+}
+"#;
+
 const RUNS_WITH_FIXES: usize = 6;
 const CODES_OF_MISSING_NAMES: [&str; 2] = ["E0301", "E0401"];
 
@@ -277,6 +292,21 @@ const CODES_OF_EVERY_ROUND: [&[&str]; 3] = [
     &["E0703"],
 ];
 
+const NAMES_THAT_NO_CALLER_LISTS: [(&str, &str, &str); 2] = [
+    (
+        NOTE,
+        "@spec(fails: { NoteError })",
+        "@spec(\n    needs: { time },\n    fails: { NoteError, Str },\n)",
+    ),
+    (
+        NOTE,
+        "pub fn words_in",
+        "@spec(\n    needs: { time },\n    fails: { Str },\n)\npub fn words_in",
+    ),
+];
+const CODES_WITHOUT_A_WORD_TO_THE_CALLERS: [&[&str]; 2] =
+    [&["E0303", "E0403", "E0303", "E0403"], &["E0403"]];
+
 fn without_sets(canonical_text: &str) -> String {
     let mut text = String::new();
     let mut is_inside_a_block = false;
@@ -319,11 +349,21 @@ fn apply_the_fixes(directory: &Path, report: &str) {
 }
 
 #[track_caller]
-fn assert_right_and_canonical(directory: &Path) {
+fn assert_repaired_by_rounds(directory: &Path, codes_of_every_round: &[&[&str]]) {
+    for codes in codes_of_every_round {
+        let report = report_of(directory);
+        assert_eq!(codes_in(&report), *codes, "{report}");
+        apply_the_fixes(directory, &report);
+        assert_output(&run_in(directory, &["fmt", "src"]), 0, "", "");
+    }
+}
+
+#[track_caller]
+fn assert_right_and_canonical(directory: &Path, program: &[(&str, &str)]) {
     assert_reported(directory, SHOW, &[]);
     assert_output(&run_in(directory, &["fmt", "--check", "src"]), 0, "", "");
-    for (file, canonical_text) in PROGRAM {
-        assert_eq!(text_of(directory, file), canonical_text);
+    for (file, canonical_text) in program {
+        assert_eq!(text_of(directory, file), *canonical_text);
     }
 }
 
@@ -346,7 +386,7 @@ fn a_program_without_sets_is_repaired_by_its_fixes_and_then_shows_one_error_of_e
         }
         apply_the_fixes(&directory, &report);
     }
-    assert_right_and_canonical(&directory);
+    assert_right_and_canonical(&directory, &PROGRAM);
 
     for (file, wrong, right) in CORRECTIONS_IN_THE_SAME_ORDER {
         replace_the_only(&directory, file, right, wrong);
@@ -364,11 +404,23 @@ fn unused_names_and_marks_leave_a_program_by_rounds_of_fixes_and_formatting() {
     for (file, right, wrong) in UNUSED_NAMES_AND_MARKS {
         replace_the_only(&directory, file, right, wrong);
     }
-    for codes in CODES_OF_EVERY_ROUND {
-        let report = report_of(&directory);
-        assert_eq!(codes_in(&report), codes, "{report}");
-        apply_the_fixes(&directory, &report);
-        assert_output(&run_in(&directory, &["fmt", "src"]), 0, "", "");
+    assert_repaired_by_rounds(&directory, &CODES_OF_EVERY_ROUND);
+    assert_right_and_canonical(&directory, &PROGRAM);
+}
+
+#[test]
+fn unused_names_are_reported_where_they_are_listed_and_not_in_the_modules_that_call() {
+    let show_program = format!("{SHOW_PROGRAM}{TITLE_IN_A_TEXT}");
+    let program = [
+        (SHOW, &*show_program),
+        (NOTE, NOTE_PROGRAM),
+        (SHELF, SHELF_PROGRAM),
+    ];
+    let directory = directory_with("wire_names_that_no_caller_lists", &program);
+    assert_right_and_canonical(&directory, &program);
+    for (file, right, wrong) in NAMES_THAT_NO_CALLER_LISTS {
+        replace_the_only(&directory, file, right, wrong);
     }
-    assert_right_and_canonical(&directory);
+    assert_repaired_by_rounds(&directory, &CODES_WITHOUT_A_WORD_TO_THE_CALLERS);
+    assert_right_and_canonical(&directory, &program);
 }

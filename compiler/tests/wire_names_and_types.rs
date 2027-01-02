@@ -5,6 +5,7 @@ mod program_report;
 mod source_directory;
 
 use std::fs;
+use std::path::Path;
 
 use corrected_file::replace_the_only;
 use file_text::text_of;
@@ -205,6 +206,67 @@ const FIX_THEN_FOUR_CORRECTIONS: [(&str, &str, &str, &str); 5] = [
     (WRONG_TYPE, REGISTER, "count: number", "count: count"),
 ];
 
+const TYPE_THAT_NO_OTHER_BRANCH_SHARES: &str = concat!(
+    r#"{"code":"E0209","kind":"type_mismatch","severity":"error","#,
+    r#""file":"src/commands/report.otk","line":27,"col":81,"#,
+    r#""message":"expected `Str`, found `i64`; the type comes from the value at 27:46"}"#,
+    "\n",
+);
+const WRONG_OPERAND: &str = concat!(
+    r#"{"code":"E0209","kind":"type_mismatch","severity":"error","#,
+    r#""file":"src/commands/report.otk","line":28,"col":63,"#,
+    r#""message":"expected `bool`, found `i64`"}"#,
+    "\n",
+);
+const UNKNOWN_TYPE_OF_SELF: &str = concat!(
+    r#"{"code":"E0206","kind":"unknown_type","severity":"error","#,
+    r#""file":"src/stock/item.otk","line":18,"col":27,"#,
+    r#""message":"there is no type `Items`"}"#,
+    "\n",
+);
+const MISSING_ARM_THAT_GIVES_THE_TYPE: &str = concat!(
+    r#"{"code":"E0218","kind":"non_exhaustive_match","severity":"error","#,
+    r#""file":"src/stock/register.otk","line":22,"col":17,"#,
+    r#""message":"this `match` has no arm for `Some`"}"#,
+    "\n",
+);
+const ONE_DIAGNOSTIC_FOR_EACH_CAUSE: [&str; 4] = [
+    TYPE_THAT_NO_OTHER_BRANCH_SHARES,
+    WRONG_OPERAND,
+    UNKNOWN_TYPE_OF_SELF,
+    MISSING_ARM_THAT_GIVES_THE_TYPE,
+];
+
+const CORRECTIONS_OF_THE_CAUSES: [(&str, &str, &str, &str); 4] = [
+    (
+        UNKNOWN_TYPE_OF_SELF,
+        ITEM,
+        "mut self: Items",
+        "mut self: Item",
+    ),
+    (
+        WRONG_OPERAND,
+        REPORT,
+        "width: !TAB_WIDTH",
+        "width: 2 * TAB_WIDTH",
+    ),
+    (
+        MISSING_ARM_THAT_GIVES_THE_TYPE,
+        REGISTER,
+        concat!(
+            "let found = match line.find(\":\") {\n        None => None,\n    }\n",
+            "    let colon = match found {",
+        ),
+        "let colon = match line.find(\":\") {",
+    ),
+    (
+        TYPE_THAT_NO_OTHER_BRANCH_SHARES,
+        REPORT,
+        "else if pieces > 99 { 99 } else { pieces }",
+        "else { \"${pieces}\" }",
+    ),
+];
+
 const MODULES_MISSING_WITHOUT_THE_ROOT: &str = concat!(
     "src/commands/report.otk:3:8: error[E0201] unknown_module: ",
     "there is no module `stock.item`: no file `src/commands/stock/item.otk`\n",
@@ -212,20 +274,42 @@ const MODULES_MISSING_WITHOUT_THE_ROOT: &str = concat!(
     "there is no module `stock.register`: no file `src/commands/stock/register.otk`\n",
 );
 
+#[track_caller]
+fn assert_each_correction_takes_its_diagnostic(
+    directory: &Path,
+    sorted_diagnostics: &[&str],
+    corrections: &[(&str, &str, &str, &str)],
+) {
+    for (_, file, wrong, right) in corrections {
+        replace_the_only(directory, file, right, wrong);
+    }
+    let mut remaining = sorted_diagnostics.to_vec();
+    for (diagnostic, file, wrong, right) in corrections {
+        assert_reported(directory, REPORT, &remaining);
+        replace_the_only(directory, file, wrong, right);
+        remaining.retain(|line| line != diagnostic);
+    }
+    assert_reported(directory, REPORT, &[]);
+}
+
+#[test]
+fn four_causes_over_three_modules_give_four_diagnostics() {
+    let directory = directory_with("wire_one_diagnostic_for_each_cause", &PROGRAM);
+    assert_each_correction_takes_its_diagnostic(
+        &directory,
+        &ONE_DIAGNOSTIC_FOR_EACH_CAUSE,
+        &CORRECTIONS_OF_THE_CAUSES,
+    );
+}
+
 #[test]
 fn a_program_of_three_modules_goes_from_five_errors_to_a_clean_check() {
     let directory = directory_with("wire_names_and_types", &PROGRAM);
-    for (_, file, wrong, right) in FIX_THEN_FOUR_CORRECTIONS {
-        replace_the_only(&directory, file, right, wrong);
-    }
-
-    let mut remaining = SORTED_DIAGNOSTICS.to_vec();
-    for (diagnostic, file, wrong, right) in FIX_THEN_FOUR_CORRECTIONS {
-        assert_reported(&directory, REPORT, &remaining);
-        replace_the_only(&directory, file, wrong, right);
-        remaining.retain(|line| *line != diagnostic);
-    }
-    assert_reported(&directory, REPORT, &[]);
+    assert_each_correction_takes_its_diagnostic(
+        &directory,
+        &SORTED_DIAGNOSTICS,
+        &FIX_THEN_FOUR_CORRECTIONS,
+    );
 
     assert_output(
         &run_in(&directory, &["check", REPORT]),

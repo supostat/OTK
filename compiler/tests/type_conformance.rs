@@ -1841,6 +1841,30 @@ fn a_type_goes_down_into_vectors_and_options_with_the_place_of_its_giver() {
 }
 
 #[test]
+fn a_value_without_a_type_of_its_own_gives_none_to_the_others() {
+    assert_check(
+        "values_that_give_no_type",
+        concat!(
+            "pub fn show(size: i64) {\n    debug([None, Some(size), Some(\"one\")])\n",
+            "    debug([[], [size], [\"one\"]])\n",
+            "    debug(if size > 1 { None } else if size > 0 { Some(size) } else { Some(\"one\") })\n",
+            "    debug(match size {\n        0 => [],\n        1 => [size],\n",
+            "        _ => [\"one\"],\n    })\n}\n",
+        ),
+        concat!(
+            "main.otk:2:35: error[E0209] type_mismatch: ",
+            "expected `i64`, found `Str`; the type comes from the value at 2:18\n",
+            "main.otk:3:25: error[E0209] type_mismatch: ",
+            "expected `i64`, found `Str`; the type comes from the value at 3:16\n",
+            "main.otk:4:76: error[E0209] type_mismatch: ",
+            "expected `i64`, found `Str`; the type comes from the value at 4:51\n",
+            "main.otk:8:15: error[E0209] type_mismatch: ",
+            "expected `i64`, found `Str`; the type comes from the value at 7:14\n",
+        ),
+    );
+}
+
+#[test]
 fn a_value_without_a_type_of_its_own_shares_nothing() {
     assert_check(
         "values_without_a_type_of_their_own",
@@ -1913,6 +1937,27 @@ fn an_integer_literal_beside_a_fraction_is_reported_at_every_place() {
             "main.otk:7:33: error[E0209] type_mismatch: expected `f64`, found `i64`\n",
             "main.otk:9:9: error[E0209] type_mismatch: ",
             "expected `f64`, found `i64`; the type comes from the value at 8:11\n",
+        ),
+    );
+}
+
+#[test]
+fn a_variable_of_a_wrong_type_is_reported_at_every_use() {
+    assert_check(
+        "uses_of_a_wrong_variable",
+        concat!(
+            "pub fn width_of(size: i64) -> i64 {\n    let width = \"wide\"\n",
+            "    if size == 0 {\n        return width\n    }\n",
+            "    return size + width\n}\n\n",
+            "pub fn height_of(size: Option<u8>) -> u8 {\n",
+            "    let height = match size {\n        _ => 1,\n    }\n",
+            "    debug(height == size.unwrap())\n    return height\n}\n",
+        ),
+        concat!(
+            "main.otk:4:16: error[E0209] type_mismatch: expected `i64`, found `Str`\n",
+            "main.otk:6:19: error[E0209] type_mismatch: expected `i64`, found `Str`\n",
+            "main.otk:13:21: error[E0209] type_mismatch: expected `i64`, found `u8`\n",
+            "main.otk:14:12: error[E0209] type_mismatch: expected `u8`, found `i64`\n",
         ),
     );
 }
